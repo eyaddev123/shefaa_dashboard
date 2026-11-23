@@ -51,7 +51,7 @@ html:has(.ob), body:has(.ob) { background: #dde7e5; }
   -webkit-mask-image: linear-gradient(to bottom, #000 10%, transparent 90%); mask-image: linear-gradient(to bottom, #000 10%, transparent 90%);
 }
 .ob-hero > * { position: relative; z-index: 1; }
-.ob-hero-tall { min-height: 54vh; display: flex; align-items: flex-end; padding-bottom: 48px; }
+.ob-hero-tall { min-height: 54vh; display: flex; align-items: flex-end; padding-top: 84px; padding-bottom: 48px; }
 .ob-bar { display: flex; align-items: center; gap: 12px; padding: 16px 18px 16px; }
 .ob-back, .ob-logo-sm {
   width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; display: grid; place-items: center;
@@ -305,7 +305,7 @@ button.ob-card:active:not(:disabled) { transform: scale(.985); border-color: var
 .ob-tabs button { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 58px; padding: 6px 4px; border: 0; background: none;
   color: var(--muted); font-size: 12.5px; font-weight: 800; border-radius: 14px; transition: background .2s, color .2s; }
 .ob-tabs button.on { color: var(--t700); background: var(--t50); }
-.ob-tabs em { position: absolute; top: 4px; left: calc(50% - 22px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; font-style: normal;
+.ob-tabs em { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; font-style: normal;
   display: grid; place-items: center; font-size: 11.5px; font-weight: 800; color: #fff; background: var(--t600); border: 2px solid #fff; }
 
 /* جوّالٌ ضيّق: شارة الأماكن تنزل سطراً تحت الاسم كي لا ينكسر «عيادة جلدية» كلمةً كلمة */
@@ -319,3 +319,79 @@ button.ob-card:active:not(:disabled) { transform: scale(.985); border-color: var
   .ob-login h1 { font-size: 27px; } .ob-bar-text h2 { font-size: 19px; }
   .ob-eta-v b { font-size: 44px; } .ob-how li { font-size: 11.5px; padding: 8px; }
 }
+
+/* ── زرّ الوضع ── */
+.ob-theme { width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .16); color: #fff; }
+.ob-theme:active { background: rgba(255, 255, 255, .2); }
+.ob-theme-float { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 16px; z-index: 3; }
+/* أزرار النظام الثلاثة (فاتح/داكن/تلقائي) أعلى شاشة الترحيب — نسخة النظام نفسها بلونها الداكن */
+.ob-theme-bar { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 16px; right: 16px; z-index: 3; display: flex; justify-content: flex-start; }
+.ob-theme-bar .theme-toggle { margin: 0; width: auto; }
+
+/* ═══ الوضع الداكن — بألوان داكن النظام نفسها (styles.css: --page #0d1514، --surface-1 #16211f) ═══ */
+:root[data-theme='dark'] .ob {
+  --page: #0d1514; --card: #16211f; --ink: #eef7f5; --ink2: #b3c6c2; --muted: #7d938f; --line: rgba(255, 255, 255, .09);
+  --t50: rgba(20, 184, 166, .12); --t100: rgba(20, 184, 166, .2); --t700: #2dd4bf; --t800: #14b8a6; --t900: #e6fffa;
+  --good: #4ade80; --good-bg: rgba(74, 222, 128, .13); --bad: #f08c8c; --bad-bg: rgba(240, 140, 140, .13);
+  --warn: #f5a848; --warn-bg: rgba(245, 168, 72, .14); --gold-ink: #f0d084;
+  --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 10px 28px rgba(0, 0, 0, .35);
+  color-scheme: dark;
+}
+html:has(:root[data-theme='dark'] .ob), :root[data-theme='dark']:has(.ob), :root[data-theme='dark']:has(.ob) body { background: #060d0c; }
+:root[data-theme='dark'] .ob-hero {
+  background:
+    radial-gradient(460px 280px at 95% -10%, rgba(127, 214, 184, .16), transparent 70%),
+    radial-gradient(340px 240px at -10% 110%, rgba(20, 184, 166, .14), transparent 70%),
+    linear-gradient(165deg, #0b2f2c 0%, #071f1d 50%, #041412 100%);
+}
+:root[data-theme='dark'] .ob-days button.on { background: #e6fffa; color: #0b3d3a; }
+:root[data-theme='dark'] .ob-days button.on span { color: #0f766e; }
+:root[data-theme='dark'] .ob-input { background: #111c1a; }
+:root[data-theme='dark'] .ob-input input::placeholder { color: #4f6662; }
+:root[data-theme='dark'] .ob-count { background: rgba(255, 255, 255, .07); }
+:root[data-theme='dark'] .ob-btn { background: linear-gradient(160deg, #14b8a6, #0d7f74); box-shadow: 0 12px 26px rgba(20, 184, 166, .22), inset 0 1px 0 rgba(255, 255, 255, .18); }
+:root[data-theme='dark'] .ob-done .ob-btn-glass, :root[data-theme='dark'] .ob-btn-glass { background: rgba(255, 255, 255, .07); box-shadow: none; }
+:root[data-theme='dark'] .ob-spin.dark { border-color: rgba(45, 212, 191, .2); border-top-color: #2dd4bf; }
+:root[data-theme='dark'] button.ob-card:active:not(:disabled) { box-shadow: 0 0 0 4px rgba(45, 212, 191, .15), var(--shadow); }
+@media (hover: hover) { :root[data-theme='dark'] button.ob-card:hover:not(:disabled) { border-color: rgba(45, 212, 191, .35); } }
+:root[data-theme='dark'] .ob-av.t1 { color: #5eead4; background: rgba(45, 212, 191, .13); }
+:root[data-theme='dark'] .ob-av.t2 { color: #fcd34d; background: rgba(252, 211, 77, .12); }
+:root[data-theme='dark'] .ob-av.t3 { color: #93b4fd; background: rgba(147, 180, 253, .13); }
+:root[data-theme='dark'] .ob-av.t4 { color: #f9a8d4; background: rgba(249, 168, 212, .12); }
+:root[data-theme='dark'] .ob-av.t5 { color: #d4d4d8; background: rgba(212, 212, 216, .1); }
+:root[data-theme='dark'] .ob-add { background: rgba(255, 255, 255, .02); border-color: rgba(45, 212, 191, .3); }
+:root[data-theme='dark'] .ob-note, :root[data-theme='dark'] .ob-empty-card { background: var(--card); }
+:root[data-theme='dark'] .ob-note-warn { background: var(--warn-bg); border-color: rgba(245, 168, 72, .25); }
+:root[data-theme='dark'] .ob-skel { background: linear-gradient(90deg, #121d1b 0%, #1a2826 45%, #121d1b 90%); background-size: 200% 100%; }
+:root[data-theme='dark'] .ob-chip { background: var(--card); }
+:root[data-theme='dark'] .ob-chip.on { background: #14b8a6; border-color: #14b8a6; color: #04201d; box-shadow: none; }
+:root[data-theme='dark'] .ob-doc-ic { background: rgba(45, 212, 191, .1); border-color: rgba(45, 212, 191, .18); }
+:root[data-theme='dark'] .ob-tag-full { color: #9fb0ac; background: rgba(255, 255, 255, .06); }
+:root[data-theme='dark'] .ob-doc.is-full { background: #121b1a; }
+:root[data-theme='dark'] .ob-clock { background: var(--card); box-shadow: none; }
+:root[data-theme='dark'] .ob-big-time { color: #5eead4; }
+:root[data-theme='dark'] .ob-ticket-pre, :root[data-theme='dark'] .ob-ticket {
+  background: radial-gradient(320px 160px at 50% -20%, rgba(233, 196, 106, .12), transparent 70%), var(--card); }
+:root[data-theme='dark'] .ob-dash { border-top-color: rgba(255, 255, 255, .12); }
+:root[data-theme='dark'] .ob-ticket .ob-dash::before, :root[data-theme='dark'] .ob-ticket .ob-dash::after { background: #041412; }
+:root[data-theme='dark'] .ob-eta-v b { color: #f2fffc; }
+:root[data-theme='dark'] .ob-eta-v span { color: #f0d084; }
+:root[data-theme='dark'] .ob-vt { background: rgba(20, 184, 166, .08); border-color: rgba(45, 212, 191, .2); }
+:root[data-theme='dark'] .ob-vt-v { color: #e6fffa; }
+:root[data-theme='dark'] .ob-price { background: rgba(255, 255, 255, .05); border-color: rgba(45, 212, 191, .22); color: #5eead4; }
+:root[data-theme='dark'] .ob-done { background: #041412; }
+:root[data-theme='dark'] .ob-todo li span { background: rgba(45, 212, 191, .12); }
+:root[data-theme='dark'] .ob-mine-eta { background: rgba(233, 196, 106, .1); border-color: rgba(233, 196, 106, .28); }
+:root[data-theme='dark'] .ob-mine-eta b { color: #f6dc97; }
+:root[data-theme='dark'] .ob-ask { color: #fecaca; }
+:root[data-theme='dark'] .ob-mini { background: rgba(255, 255, 255, .05); border-color: rgba(240, 140, 140, .3); color: var(--ink); }
+:root[data-theme='dark'] .ob-mini.danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+:root[data-theme='dark'] .ob-now { background: linear-gradient(160deg, #0f766e, #0b3d3a); }
+:root[data-theme='dark'] .ob-nums i { border-color: rgba(45, 212, 191, .2); color: #5eead4; }
+:root[data-theme='dark'] .ob-nums i.ret { border-color: rgba(245, 168, 72, .3); }
+:root[data-theme='dark'] .ob-nums i.done { background: rgba(255, 255, 255, .04); color: #5f7470; }
+:root[data-theme='dark'] .ob-nums i.is-mine { background: #fcd34d; color: #422006; border-color: #f59e0b; }
+:root[data-theme='dark'] .ob-tabs { background: rgba(13, 21, 20, .9); border-top-color: rgba(255, 255, 255, .07); }
+:root[data-theme='dark'] .ob-tabs em { border-color: #0d1514; }
+:root[data-theme='dark'] .ob-sheet { background: var(--page); }

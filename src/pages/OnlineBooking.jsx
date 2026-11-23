@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import './online-booking.css'
 import { latinize } from '../latin-input.js'
+import { setThemePref } from '../theme.js'
+import ThemeToggle from '../components/ThemeToggle.jsx'
 
 // ═══════════════════════════════════════════════════════════════════
 // موقع الحجز أونلاين للمريض — /book (فرع online-booking، تجربة محلّية 2026-11-23)
@@ -69,6 +71,8 @@ const I = {
   book: sv(<><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5" /></>, 24),
   list: sv(<><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>, 24),
   live: sv(<path d="M3 12h4l3-7 4 14 3-7h4" />, 24),
+  sun: sv(<><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4" /></>, 21),
+  moon: sv(<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z" />, 21),
   share: sv(<><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" /></>, 20),
   logo: (
     <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
@@ -93,6 +97,26 @@ const specIcon = (spec) => (SPEC_ICONS.find(([re]) => re.test(spec || '')) || [n
 const clinicTitle = (spec) => (spec ? `عيادة ${spec.replace(/^عيادة\s+/, '')}` : 'العيادة العامة')
 const AV_TONES = ['t1', 't2', 't3', 't4', 't5']
 
+// ═══ داكن / فاتح — ثيم النظام نفسه (طلب المستخدم: «مثل السيستم كامل») ═══
+// theme.js يضبط data-theme على <html> لكلّ الصفحات (initTheme في main.jsx)، بالمفتاح نفسه «theme»
+// وبالخيارات نفسها: فاتح / داكن / تلقائي (= وضع الجوال). شاشة الترحيب تعرض الأزرار الثلاثة كشاشة دخول
+// النظام، وداخل الموقع زرّ شمس/قمر صغير يبدّل بين الفاتح والداكن.
+const isDarkNow = () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'
+function ThemeBtn({ className = '' }) {
+  const [dark, setDark] = useState(isDarkNow)
+  useEffect(() => {
+    const mo = new MutationObserver(() => setDark(isDarkNow()))
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => mo.disconnect()
+  }, [])
+  const toggle = () => { setThemePref(dark ? 'light' : 'dark'); setDark(!dark) }
+  return (
+    <button type="button" className={`ob-theme ${className}`} onClick={toggle} aria-label={dark ? 'الوضع الفاتح' : 'الوضع الداكن'} title={dark ? 'الوضع الفاتح' : 'الوضع الداكن'}>
+      {dark ? I.sun : I.moon}
+    </button>
+  )
+}
+
 // ── هياكل التحميل: شكل المحتوى قبل وصوله بدل «جارٍ التحميل» ──
 const Skeleton = ({ n = 3, h = 92 }) => (
   <div className="ob-body" aria-busy="true" aria-label="جارٍ التحميل">
@@ -116,6 +140,7 @@ function Login({ onIn }) {
   return (
     <div className="ob ob-login">
       <div className="ob-hero ob-hero-tall">
+        <div className="ob-theme-bar"><ThemeToggle /></div>
         <div className="ob-login-intro ob-rise">
           <div className="ob-logo">{I.logo}</div>
           <div className="ob-kicker">جمعية الشفاء الخيرية · العيادات</div>
@@ -151,6 +176,7 @@ function Head({ title, sub, onBack, step, children, onLogout, mobile }) {
       <div className="ob-bar">
         {onBack ? <button type="button" className="ob-back" onClick={onBack} aria-label="رجوع">{I.back}</button> : <div className="ob-logo-sm">{I.logo}</div>}
         <div className="ob-bar-text"><h2>{title}</h2>{sub && <small>{sub}</small>}</div>
+        <ThemeBtn />
         {onLogout && (
           <button type="button" className="ob-num" onClick={onLogout} aria-label="الدخول برقمٍ آخر">
             <bdi dir="ltr">{mobile}</bdi><span>تغيير الرقم</span>
@@ -245,7 +271,7 @@ function NewPersonStep({ initial, onDone }) {
   )
 }
 
-// ═══ ٢) أيّ عيادة؟ — الاختصاص أوّلاً، والوقت التقريبي على كلّ بطاقة ═══
+// ═══ ٢) أيّ عيادة؟ — الاختصاص أوّلاً. لا «تعال حوالي» هنا (قرار المستخدم): الوقت بعد اختيار العيادة وحده ═══
 function DoctorStep({ data, day, onPick, busyId }) {
   const [spec, setSpec] = useState('')
   const current = data.days.find((x) => x.day === day) || data.days[0]
@@ -274,7 +300,6 @@ function DoctorStep({ data, day, onPick, busyId }) {
             </span>
             <span className="ob-doc-meta">
               <span className="ob-doc-hours">{I.clock}<span>الدوام {fmtRange(s.start_time, s.end_time)}</span></span>
-              {!s.full && <span className="ob-eta-pill">تعال حوالي <b>{fmtTime(s.eta)}</b></span>}
             </span>
             {s.full && <span className="ob-full-note">اكتملت حجوزات الموقع لهذا اليوم</span>}
             {busyId === s.session_id && <span className="ob-card-spin"><span className="ob-spin dark" /></span>}
@@ -362,6 +387,7 @@ function DoneScreen({ done, today, tomorrow, onAnother, onMine }) {
   return (
     <div className="ob ob-done">
       <div className="ob-hero ob-hero-fill">
+        <ThemeBtn className="ob-theme-float" />
         <div className="ob-done-head ob-rise">
           <div className="ob-ok-ring"><div>{I.check}</div></div>
           <h1>تمّ الحجز</h1>
@@ -570,7 +596,7 @@ export default function OnlineBooking() {
 
   let head
   if (tab === 'mine') head = <Head title="حجوزاتي" sub="لكلّ الأسماء على رقمك" onLogout={logout} mobile={mobile} />
-  else if (tab === 'live') head = <Head title="العيادة الآن" sub="أرقام الدور فقط — بلا أسماء" onLogout={logout} mobile={mobile} />
+  else if (tab === 'live') head = <Head title="العيادة الآن" sub="أرقام فقط، بلا أسماء" onLogout={logout} mobile={mobile} />
   else if (step === 'person') head = <Head title="لمن الحجز؟" sub="اختر المريض" step={1} onLogout={logout} mobile={mobile} />
   else if (step === 'new') head = <Head title="مريض جديد" sub="اكتب بياناته كما في الهوية" step={1} onBack={() => setStep('person')} />
   else if (step === 'doctor') {
