@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import './online-booking.css'
 import { latinize } from '../latin-input.js'
 
 // ═══════════════════════════════════════════════════════════════════
 // موقع الحجز أونلاين للمريض — /book (فرع online-booking، تجربة محلّية 2026-11-23)
 // ═══════════════════════════════════════════════════════════════════
-// الجوال أوّلاً. الدخول برقم الموبايل ⇒ الأشخاص على الرقم ⇒ الطبيب ⇒ التأكيد (النوع يقرّره الخادم).
-// بلا وقتٍ ولا موعد: رقم الدور عند الوصول. و«العيادة الآن» أرقامٌ فقط.
-// صفحةٌ مستقلّة عن لوحة الموظفين: توكنها غير توكنهم (ob_token) وطلباتها إلى /api/public/online.
+// لمن لا خبرة له بالتقنية: سؤالٌ واحد في كلّ شاشة بخطٍّ كبير، بطاقاتٌ تُلمس كلّها، والزرّ الأساسي أسفل
+// الإبهام. العيادة تُعرف باختصاصها أوّلاً (أيقونة + «عيادة الأطفال») ثمّ الطبيب.
+// «تعال حوالي الساعة 4:40» = دوام الطبيب ÷ سعته الكلّية (يحسبه الخادم). الدخول لمن يصل أوّلاً.
+// صفحةٌ مستقلّة عن لوحة الموظفين: توكنها ob_token وطلباتها /api/public/online.
 
 const BASE = '/api/public/online'
 const store = {
@@ -21,46 +22,54 @@ async function call(path, { token, method = 'GET', body } = {}) {
       method, body: body ? JSON.stringify(body) : undefined,
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     })
-  } catch { throw Object.assign(new Error('لا اتصال بالإنترنت — حاول مرّة أخرى'), { code: 'NETWORK' }) }
+  } catch { throw Object.assign(new Error('لا يوجد اتصال بالإنترنت — حاول مرّة أخرى'), { code: 'NETWORK' }) }
   let data = null
   try { data = await r.json() } catch { /* ردّ بلا JSON */ }
   if (!r.ok) throw Object.assign(new Error(data?.error || 'تعذّر الطلب — حاول مرّة أخرى'), { status: r.status, code: data?.code })
   return data
 }
 
-// ── تنسيق: أرقام إنجليزية (قرار النظام)، تاريخ «الثلاثاء 24/11»، ساعة «4:00 م» ──
-const toLatin = (s) => String(s ?? '').replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
+// ── تنسيق: أرقام إنجليزية (قرار النظام)، «الثلاثاء 24/11»، «4:40 مساءً» ──
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
 const dayDate = (day) => new Date(`${day}T12:00:00Z`)
 const fmtDay = (day) => { if (!day) return ''; const d = dayDate(day); return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}` }
 const relDay = (day, today, tomorrow) => (day === today ? 'اليوم' : day === tomorrow ? 'غداً' : '')
-const parts12 = (hhmm) => { const [h, m] = String(hhmm || '0:0').split(':').map(Number); return { t: `${h % 12 || 12}:${String(m).padStart(2, '0')}`, ap: h < 12 ? 'ص' : 'م' } }
+const parts12 = (hhmm) => {
+  const [h, m] = String(hhmm || '0:0').split(':').map(Number)
+  return { t: `${h % 12 || 12}:${String(m).padStart(2, '0')}`, ap: h < 12 ? 'ص' : 'م', long: h < 12 ? 'صباحاً' : h < 17 ? 'ظهراً' : 'مساءً' }
+}
 const fmtTime = (hhmm) => { const p = parts12(hhmm); return `${p.t} ${p.ap}` }
 const fmtRange = (a, b) => { const x = parts12(a), y = parts12(b); return x.ap === y.ap ? `${x.t} – ${y.t} ${y.ap}` : `${x.t} ${x.ap} – ${y.t} ${y.ap}` }
 const fmtMoney = (n) => `${Number(n || 0).toLocaleString('en-US')} ل.س`
 const VISIT = { consultation: 'معاينة', followup: 'مراجعة' }
-const seatsText = (n) => (n === 1 ? 'بقي مكانٌ واحد' : n === 2 ? 'بقي مكانان' : n <= 10 ? `بقي ${n} أماكن` : `بقي ${n} مكاناً`)
+const seatsText = (n) => (n === 1 ? 'بقي مكانٌ واحد' : n === 2 ? 'بقي مكانان' : n <= 10 ? `بقي ${n} أماكن` : 'متاح')
+const firstName = (n) => String(n || '').trim().split(/\s+/)[0]
 const nameError = (v) => {
   const t = String(v || '').replace(/\s+/g, ' ').trim()
   if (!t) return 'اكتب الاسم الثلاثي'
-  if (!/^[ء-ي٠-٩ٱ-ۓ\s]+$/.test(t) || /[٠-٩]/.test(t)) return 'الاسم بالأحرف العربية فقط'
+  if (!/^[ء-يٱ-ۓ\s]+$/.test(t)) return 'الاسم بالأحرف العربية فقط'
   if (t.split(' ').length < 3) return 'اكتب الاسم ثلاثياً: الاسم واسم الأب والكنية'
   return null
 }
 
 // ── أيقونات ──
+const sv = (d, w = 24, sw = 2) => (
+  <svg width={w} height={w} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+)
 const I = {
-  back: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>,
-  next: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg>,
-  phone: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M11 18h2" /></svg>,
-  plus: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>,
-  check: <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>,
-  info: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M12 8v5M12 16.5v.5" strokeLinecap="round" /></svg>,
-  clock: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9.5" /><path d="M12 6.5V12l3.5 2" /></svg>,
-  steth: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 3v6a4 4 0 008 0V3" /><path d="M10 13v3a5 5 0 0010 0v-2" /><circle cx="20" cy="12" r="2" /></svg>,
-  book: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5" /></svg>,
-  list: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></svg>,
-  live: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 12h4l3-7 4 14 3-7h4" /></svg>,
+  back: sv(<path d="M9 6l6 6-6 6" />, 20, 2.4),
+  next: sv(<path d="M15 6l-6 6 6 6" />, 20, 2.4),
+  phone: sv(<><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M11 18h2" /></>, 22),
+  plus: sv(<path d="M12 5v14M5 12h14" />, 22, 2.6),
+  check: sv(<path d="M5 12.5l4.5 4.5L19 7.5" />, 36, 3),
+  info: sv(<><circle cx="12" cy="12" r="10" /><path d="M12 8v5M12 16.5v.5" /></>, 22),
+  clock: sv(<><circle cx="12" cy="12" r="9.5" /><path d="M12 6.5V12l3.5 2" /></>, 22),
+  id: sv(<><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="11" r="2.2" /><path d="M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14.5 10h4M14.5 13.5h3" /></>, 22),
+  ticket: sv(<><path d="M4 7a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2a2 2 0 000-4z" /><path d="M10 9h4M10 13h4" /></>, 22),
+  book: sv(<><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5" /></>, 24),
+  list: sv(<><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>, 24),
+  live: sv(<path d="M3 12h4l3-7 4 14 3-7h4" />, 24),
+  share: sv(<><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" /></>, 20),
   logo: (
     <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
       <rect x="15" y="5" width="10" height="30" rx="3.5" fill="#7fd6b8" /><rect x="5" y="15" width="30" height="10" rx="3.5" fill="#7fd6b8" />
@@ -68,47 +77,74 @@ const I = {
     </svg>
   ),
 }
+// أيقونة الاختصاص: المريض يبحث عن «عيادة الأطفال» قبل اسم الطبيب
+const SPEC_ICONS = [
+  [/أطفال|اطفال/, sv(<><circle cx="12" cy="7" r="3.2" /><path d="M7 21v-4.5a5 5 0 0110 0V21M9.5 5.5c.8.6 1.6.9 2.5.9" /></>, 26)],
+  [/جلد/, sv(<><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z" /><path d="M9.5 15a2.5 2.5 0 002.5 2.5" /></>, 26)],
+  [/عظم|مفاصل/, sv(<path d="M7 4.5a2.5 2.5 0 014 1.8l2.7 2.7a2.5 2.5 0 112.3 4L19.5 16a2.5 2.5 0 11-2 4 2.5 2.5 0 01-4-1.8L10.8 15.5a2.5 2.5 0 11-2.3-4L5 8a2.5 2.5 0 112-3.5z" />, 26)],
+  [/نسائ|توليد/, sv(<><circle cx="12" cy="9" r="5" /><path d="M12 14v7M9 18h6" /></>, 26)],
+  [/قلب/, sv(<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" />, 26)],
+  [/أسنان|اسنان/, sv(<path d="M7 3.5c-2 0-3.5 1.6-3.5 4 0 3 1.5 4 2 7s1 6 2.5 6 1.5-4.5 4-4.5 2.5 4.5 4 4.5 2-3 2.5-6 2-4 2-7c0-2.4-1.5-4-3.5-4-2 0-3 1-5 1s-3-1-5-1z" />, 26)],
+  [/عين|عيون/, sv(<><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.8" /></>, 26)],
+  [/أذن|اذن|أنف|حنجرة/, sv(<path d="M7 9a5 5 0 0110 0c0 3-3 3.5-3 6.5a3 3 0 01-6 .5M10 9.5a2 2 0 014 0" />, 26)],
+]
+const DEFAULT_ICON = sv(<><path d="M6 3v6a4 4 0 008 0V3" /><path d="M10 13v3a5 5 0 0010 0v-2" /><circle cx="20" cy="12" r="2" /></>, 26)
+const specIcon = (spec) => (SPEC_ICONS.find(([re]) => re.test(spec || '')) || [null, DEFAULT_ICON])[1]
+const clinicTitle = (spec) => (spec ? `عيادة ${spec.replace(/^عيادة\s+/, '')}` : 'العيادة العامة')
+const AV_TONES = ['t1', 't2', 't3', 't4', 't5']
 
-// ═══ الدخول برقم الموبايل ═══
+// ── هياكل التحميل: شكل المحتوى قبل وصوله بدل «جارٍ التحميل» ──
+const Skeleton = ({ n = 3, h = 92 }) => (
+  <div className="ob-body" aria-busy="true" aria-label="جارٍ التحميل">
+    {Array.from({ length: n }, (_, i) => <div key={i} className="ob-skel" style={{ height: h }} />)}
+  </div>
+)
+
+// ═══ الترحيب والدخول ═══
 function Login({ onIn }) {
   const [mobile, setMobile] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
+  const digits = latinize(mobile).replace(/\D/g, '')
   const submit = async (e) => {
     e.preventDefault()
-    const m = toLatin(mobile).replace(/[\s-]/g, '')
-    if (!/^09\d{8}$/.test(m)) { setErr('رقم الموبايل يبدأ بـ 09 ويتكوّن من 10 أرقام'); return }
+    if (!/^09\d{8}$/.test(digits)) { setErr('اكتب رقم الموبايل كاملاً: 10 أرقام تبدأ بـ 09'); return }
     setBusy(true); setErr(null)
-    try { const r = await call('/login', { method: 'POST', body: { mobile: m } }); onIn(r.token, r.mobile) }
+    try { const r = await call('/login', { method: 'POST', body: { mobile: digits } }); onIn(r.token, r.mobile) }
     catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
   return (
     <div className="ob ob-login">
       <div className="ob-hero ob-hero-tall">
-        <div className="ob-login-intro">
+        <div className="ob-login-intro ob-rise">
           <div className="ob-logo">{I.logo}</div>
           <div className="ob-kicker">جمعية الشفاء الخيرية · العيادات</div>
           <h1>احجز دورك<br />وأنت في بيتك</h1>
-          <p className="ob-lead">اكتب رقم موبايلك لتظهر لك الأسماء المسجّلة عليه، ثمّ اختر الطبيب.</p>
+          <ol className="ob-how">
+            <li><span>1</span>رقم موبايلك</li>
+            <li><span>2</span>المريض والعيادة</li>
+            <li><span>3</span>تعال بالوقت</li>
+          </ol>
         </div>
       </div>
       <form className="ob-sheet ob-body" onSubmit={submit} noValidate>
-        <label className="ob-label" htmlFor="ob-mobile">رقم الموبايل</label>
-        <div className={`ob-input${err ? ' is-error' : ''}`} dir="ltr">
+        <label className="ob-q" htmlFor="ob-mobile">ما رقم موبايلك؟</label>
+        <div className={`ob-input ob-input-phone${err ? ' is-error' : ''}`} dir="ltr">
           <span className="ob-input-icon">{I.phone}</span>
           <input id="ob-mobile" type="tel" inputMode="numeric" autoComplete="tel" placeholder="09XX XXX XXX" maxLength={14}
-            value={mobile} onChange={(e) => { setMobile(e.target.value); setErr(null) }} autoFocus />
+            value={mobile} onChange={(e) => { setMobile(latinize(e.target.value).replace(/[^\d\s]/g, '')); setErr(null) }} />
+          {digits.length > 0 && <span className={`ob-count${digits.length === 10 ? ' ok' : ''}`}>{digits.length === 10 ? '✓' : `${digits.length}/10`}</span>}
         </div>
-        {err && <p className="ob-error" role="alert">{err}</p>}
-        <button className="ob-btn" disabled={busy}>{busy ? 'لحظة…' : <>متابعة {I.next}</>}</button>
+        {err ? <p className="ob-error" role="alert">{err}</p> : <p className="ob-hint">نعرض لك الأسماء المسجّلة على هذا الرقم.</p>}
         <div className="ob-grow" />
-        <p className="ob-foot">للحالات الإسعافية لا تنتظر الحجز — توجّه إلى العيادة مباشرة</p>
+        <button className="ob-btn" disabled={busy}>{busy ? <span className="ob-spin" /> : <>متابعة {I.next}</>}</button>
+        <p className="ob-foot">الحالات الإسعافية لا تنتظر الحجز — توجّه إلى العيادة مباشرة</p>
       </form>
     </div>
   )
 }
 
-// ═══ الرأس الداكن: رجوع + عنوان + سطرٌ تحته + شريط الخطوات ═══
+// ═══ الرأس الداكن: رجوع + السؤال + سطرٌ تحته + الخطوات ═══
 function Head({ title, sub, onBack, step, children, onLogout, mobile }) {
   return (
     <header className="ob-hero">
@@ -116,12 +152,18 @@ function Head({ title, sub, onBack, step, children, onLogout, mobile }) {
         {onBack ? <button type="button" className="ob-back" onClick={onBack} aria-label="رجوع">{I.back}</button> : <div className="ob-logo-sm">{I.logo}</div>}
         <div className="ob-bar-text"><h2>{title}</h2>{sub && <small>{sub}</small>}</div>
         {onLogout && (
-          <button type="button" className="ob-num" onClick={onLogout} title="الدخول برقمٍ آخر">
-            <bdi dir="ltr">{mobile}</bdi><span>تغيير</span>
+          <button type="button" className="ob-num" onClick={onLogout} aria-label="الدخول برقمٍ آخر">
+            <bdi dir="ltr">{mobile}</bdi><span>تغيير الرقم</span>
           </button>
         )}
       </div>
-      {step != null && <div className="ob-steps" aria-hidden="true">{[1, 2, 3].map((i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>}
+      {step != null && (
+        <div className="ob-steps" aria-label={`الخطوة ${step} من 3`}>
+          {['المريض', 'العيادة', 'التأكيد'].map((t, i) => (
+            <div key={t} className={i + 1 < step ? 'done' : i + 1 === step ? 'on' : ''}><i /><span>{t}</span></div>
+          ))}
+        </div>
+      )}
       {children}
     </header>
   )
@@ -132,37 +174,38 @@ function PersonStep({ me, onPick, onNew }) {
   const booked = (pid) => me.bookings.filter((b) => String(b.patient_id) === String(pid))
   if (!me.persons.length) {
     return (
-      <div className="ob-body">
+      <div className="ob-body ob-anim">
         <div className="ob-empty-card">
-          <div className="ob-empty-icon">{I.info}</div>
-          <b>لا أسماء مسجّلة على هذا الرقم</b>
-          <p>أضف المريض باسمه الثلاثي كما في الهوية وتاريخ ميلاده.</p>
+          <div className="ob-empty-icon">{I.id}</div>
+          <b>لا أسماء مسجّلة على هذا الرقم بعد</b>
+          <p>أضف المريض باسمه الثلاثي كما في الهوية وسنة ميلاده — مرّةً واحدة، ويظهر بعدها هنا دائماً.</p>
         </div>
+        <div className="ob-grow" />
         <button type="button" className="ob-btn" onClick={onNew}>{I.plus} إضافة المريض</button>
       </div>
     )
   }
   return (
-    <div className="ob-body">
-      {me.persons.map((p) => (
+    <div className="ob-body ob-anim">
+      {me.persons.map((p, i) => (
         <button key={p.id} type="button" className="ob-card ob-person" onClick={() => onPick(p)}>
-          <span className="ob-av">{p.full_name.trim()[0]}</span>
+          <span className={`ob-av ${AV_TONES[i % AV_TONES.length]}`}>{p.full_name.trim()[0]}</span>
           <span className="ob-person-text">
             <b>{p.full_name}</b>
             {p.birth_year && <span className="ob-muted">مواليد {p.birth_year}</span>}
             {booked(p.id).map((b) => (
-              <span key={b.id} className="ob-pill ok">● محجوز {fmtDay(b.day)} عند د. {b.doctor_name}</span>
+              <span key={b.id} className="ob-pill ok">✓ محجوز {relDay(b.day, me.today, me.tomorrow) || fmtDay(b.day)} — {clinicTitle(b.specialty)}</span>
             ))}
           </span>
           <span className="ob-chev">{I.next}</span>
         </button>
       ))}
-      <button type="button" className="ob-add" onClick={onNew}>{I.plus} شخص آخر غير موجود في القائمة</button>
+      <button type="button" className="ob-add" onClick={onNew}><span>{I.plus}</span>مريض آخر غير موجود في القائمة</button>
     </div>
   )
 }
 
-// ═══ ١-ب) شخص جديد: الاسم الثلاثي كما في الهوية + سنة الميلاد (السنة وحدها — قرار المستخدم) ═══
+// ═══ ١-ب) مريض جديد: الاسم الثلاثي كما في الهوية + سنة الميلاد (تُكتب باليد، بأرقام إنجليزية) ═══
 function NewPersonStep({ initial, onDone }) {
   const nowY = new Date().getFullYear()
   const [name, setName] = useState(initial?.full_name || '')
@@ -178,67 +221,63 @@ function NewPersonStep({ initial, onDone }) {
     onDone({ full_name: name.replace(/\s+/g, ' ').trim(), birth_year: yr })
   }
   return (
-    <form className="ob-body ob-gap" onSubmit={submit} noValidate>
+    <form className="ob-body ob-gap ob-anim" onSubmit={submit} noValidate>
       <div>
         <label className="ob-label" htmlFor="ob-name">الاسم الثلاثي</label>
         <div className={`ob-input ob-input-text${err?.field === 'name' ? ' is-error' : ''}`}>
           <input id="ob-name" value={name} autoComplete="name" placeholder="مثال: رنا محمد العلي"
             onChange={(e) => { setName(e.target.value); setErr(null) }} autoFocus />
         </div>
-        <p className="ob-hint">الاسم، ثمّ اسم الأب، ثمّ الكنية — كما في الهوية، بالأحرف العربية</p>
+        <p className="ob-hint">كما في الهوية: الاسم، ثمّ اسم الأب، ثمّ الكنية</p>
       </div>
       <div>
         <label className="ob-label" htmlFor="ob-year">سنة الميلاد</label>
-        {/* تُكتب باليد (قرار المستخدم: لا قائمة منسدلة)، وبأرقام إنجليزية دائماً: «٢٠٠٤» تصير «2004»
-            لحظة الكتابة (حارس latin-input العامّ + latinize هنا)، وما ليس رقماً لا يُكتب */}
         <div className={`ob-input ob-input-year${err?.field === 'year' ? ' is-error' : ''}`} dir="ltr">
           <input id="ob-year" type="text" inputMode="numeric" autoComplete="bday-year" maxLength={4} placeholder="2004"
             value={y} onChange={(e) => { setY(latinize(e.target.value).replace(/\D/g, '').slice(0, 4)); setErr(null) }} />
         </div>
       </div>
       {err && <p className="ob-error" role="alert">{err.msg}</p>}
-      <div className="ob-note">{I.info}<span>إن كان مسجّلاً عندنا من قبل، يُربط بملفّه وتُحسب له المراجعة إن كانت له. والاستقبال تتحقّق من الهوية عند الوصول.</span></div>
+      <div className="ob-note">{I.info}<span>إن كان مسجّلاً عندنا من قبل، يُربط بملفّه وتُحسب له المراجعة إن كانت له.</span></div>
       <div className="ob-grow" />
       <button className="ob-btn">متابعة {I.next}</button>
     </form>
   )
 }
 
-// ═══ ٢) الطبيب — من جلسات اليوم والغد المفتوحة للموقع ═══
-function DoctorStep({ data, day, setDay, onPick, busyId }) {
+// ═══ ٢) أيّ عيادة؟ — الاختصاص أوّلاً، والوقت التقريبي على كلّ بطاقة ═══
+function DoctorStep({ data, day, onPick, busyId }) {
   const [spec, setSpec] = useState('')
   const current = data.days.find((x) => x.day === day) || data.days[0]
   const specs = useMemo(() => [...new Set((current?.sessions || []).map((s) => s.specialty).filter(Boolean))], [current])
-  if (!current) {
-    return (
-      <div className="ob-body">
-        <ClosedState data={data} />
-      </div>
-    )
-  }
+  useEffect(() => { if (spec && !specs.includes(spec)) setSpec('') }, [specs, spec])
+  if (!current) return <div className="ob-body ob-anim"><ClosedState data={data} /></div>
   const list = current.sessions.filter((s) => !spec || s.specialty === spec)
   return (
-    <div className="ob-body">
+    <div className="ob-body ob-anim">
       {specs.length > 1 && (
-        <div className="ob-chips" role="tablist">
-          <button type="button" className={`ob-chip${!spec ? ' on' : ''}`} onClick={() => setSpec('')}>الكل</button>
+        <div className="ob-chips" role="group" aria-label="الاختصاص">
+          <button type="button" className={`ob-chip${!spec ? ' on' : ''}`} onClick={() => setSpec('')}>كلّ العيادات</button>
           {specs.map((s) => <button type="button" key={s} className={`ob-chip${spec === s ? ' on' : ''}`} onClick={() => setSpec(s)}>{s}</button>)}
         </div>
       )}
       {list.map((s) => {
-        const pct = s.full ? 100 : Math.max(8, Math.min(92, 100 - s.left * 10))
+        const low = !s.full && s.left <= 3
         return (
           <button key={s.session_id} type="button" className={`ob-card ob-doc${s.full ? ' is-full' : ''}`} disabled={s.full || busyId != null}
             onClick={() => onPick(s)} aria-busy={busyId === s.session_id}>
             <span className="ob-doc-top">
-              <span className="ob-doc-ic">{I.steth}</span>
-              <span className="ob-doc-name"><b>د. {s.doctor_name}</b><span className="ob-muted">{s.specialty || 'عيادة عامة'}</span></span>
-              {s.full ? <span className="ob-tag-full">اكتملت حجوزات الموقع</span> : <span className="ob-chev">{busyId === s.session_id ? '…' : I.next}</span>}
+              <span className="ob-doc-ic">{specIcon(s.specialty)}</span>
+              <span className="ob-doc-name"><b>{clinicTitle(s.specialty)}</b><span>د. {s.doctor_name}</span></span>
+              {s.full ? <span className="ob-tag-full">مكتمل</span>
+                : <span className={`ob-tag-left${low ? ' low' : ''}`}>{seatsText(s.left)}</span>}
             </span>
             <span className="ob-doc-meta">
-              <span>الدوام {fmtRange(s.start_time, s.end_time)}</span>
-              {!s.full && <span className="ob-seats">{seatsText(s.left)}<span className="ob-meter"><i style={{ width: `${pct}%` }} /></span></span>}
+              <span className="ob-doc-hours">{I.clock}<span>الدوام {fmtRange(s.start_time, s.end_time)}</span></span>
+              {!s.full && <span className="ob-eta-pill">تعال حوالي <b>{fmtTime(s.eta)}</b></span>}
             </span>
+            {s.full && <span className="ob-full-note">اكتملت حجوزات الموقع لهذا اليوم</span>}
+            {busyId === s.session_id && <span className="ob-card-spin"><span className="ob-spin dark" /></span>}
           </button>
         )
       })}
@@ -269,64 +308,83 @@ function ClosedState({ data }) {
   )
 }
 
-// ═══ ٣) التأكيد — النوع والأجر من الخادم مع سببه ═══
+// ═══ الوقت التقريبي — أكبر ما في الشاشة: هو ما سيتذكّره المريض ═══
+function EtaBlock({ eta, day, today, tomorrow }) {
+  const p = parts12(eta)
+  const rel = relDay(day, today, tomorrow)
+  return (
+    <div className="ob-eta">
+      <span className="ob-eta-k">تعال {rel ? `${rel} ` : ''}حوالي الساعة</span>
+      <span className="ob-eta-v"><b>{p.t}</b><span>{p.long}</span></span>
+      <span className="ob-eta-d">{fmtDay(day)}</span>
+    </div>
+  )
+}
+
+// ═══ ٣) التأكيد ═══
 function ConfirmStep({ preview, person, today, tomorrow, onConfirm, busy, err }) {
   const s = preview.session
   const why = preview.visit_type === 'followup'
-    ? `لأنّ المعاينة السابقة عند د. ${s.doctor_name} كانت يوم ${fmtDay(preview.last_consultation_day)}، والمراجعة متاحة حتى ${fmtDay(preview.followup_until)}.`
+    ? `المعاينة السابقة عند د. ${s.doctor_name} كانت ${fmtDay(preview.last_consultation_day)}، والمراجعة متاحة حتى ${fmtDay(preview.followup_until)}.`
     : person.patient_id ? 'لا معاينة سابقة عند هذا الطبيب خلال مدّة المراجعة.'
-      : 'إن تبيّن عند الوصول أنّ له معاينةً قريبة عند هذا الطبيب، يحوّلها الاستقبال إلى مراجعة.'
-  const rel = relDay(s.day, today, tomorrow)
+      : 'إن كانت له معاينةٌ قريبة عند هذا الطبيب، يحوّلها الاستقبال إلى مراجعة.'
   return (
-    <div className="ob-body ob-gap-sm">
+    <div className="ob-body ob-gap-sm ob-anim">
+      <div className="ob-card ob-ticket-pre">
+        <EtaBlock eta={s.eta} day={s.day} today={today} tomorrow={tomorrow} />
+        <div className="ob-dash" />
+        <div className="ob-tk-g">
+          <div><span>المريض</span><b>{preview.full_name}</b></div>
+          <div><span>العيادة</span><b>{clinicTitle(s.specialty)}</b></div>
+          <div><span>الطبيب</span><b>د. {s.doctor_name}</b></div>
+          <div><span>الدوام</span><b>{fmtRange(s.start_time, s.end_time)}</b></div>
+        </div>
+      </div>
       <div className="ob-vt">
-        <div className="ob-vt-k">نوع الزيارة</div>
-        <div className="ob-vt-v">{VISIT[preview.visit_type]}<span className="ob-price">{fmtMoney(preview.fee)}</span></div>
+        <div className="ob-vt-row"><span className="ob-vt-k">نوع الزيارة</span><b className="ob-vt-v">{VISIT[preview.visit_type]}</b><span className="ob-price">{fmtMoney(preview.fee)}</span></div>
         <p>{why}</p>
       </div>
-      <div className="ob-card ob-sum">
-        <div><span>المريض</span><b>{preview.full_name}</b></div>
-        <div><span>الطبيب</span><b>د. {s.doctor_name}{s.specialty ? ` · ${s.specialty}` : ''}</b></div>
-        <div><span>اليوم</span><b>{rel ? `${rel} · ` : ''}{fmtDay(s.day)}</b></div>
-        <div><span>الدوام</span><b>{fmtRange(s.start_time, s.end_time)}</b></div>
-      </div>
-      <div className="ob-note">{I.clock}<span>رقم الدور يُعطى عند وصولك إلى العيادة، والأسبقية لمن يصل أوّلاً. أحضر الهوية.</span></div>
+      <div className="ob-note">{I.info}<span><b>الدور لمن يصل أوّلاً.</b> الوقت تقريبي لتعرف متى تأتي — تعال قبله بقليل، وأحضر الهوية.</span></div>
       {err && <p className="ob-error" role="alert">{err}</p>}
       <div className="ob-grow" />
-      <button type="button" className="ob-btn" disabled={busy} onClick={onConfirm}>{busy ? 'جارٍ الحجز…' : 'تأكيد الحجز'}</button>
+      <button type="button" className="ob-btn" disabled={busy} onClick={onConfirm}>{busy ? <span className="ob-spin" /> : 'تأكيد الحجز'}</button>
     </div>
   )
 }
 
 // ═══ تمّ ═══
+function shareText(done) {
+  const s = done.session
+  return `حجز في عيادات جمعية الشفاء الخيرية\nالمريض: ${done.full_name}\n${clinicTitle(s.specialty)} — د. ${s.doctor_name}\n${fmtDay(s.day)}، تعال حوالي الساعة ${fmtTime(done.eta)}\nالدور لمن يصل أوّلاً — أحضر الهوية`
+}
 function DoneScreen({ done, today, tomorrow, onAnother, onMine }) {
   const s = done.session
-  const rel = relDay(s.day, today, tomorrow)
   return (
     <div className="ob ob-done">
       <div className="ob-hero ob-hero-fill">
-        <div className="ob-done-head">
+        <div className="ob-done-head ob-rise">
           <div className="ob-ok-ring"><div>{I.check}</div></div>
-          <h1>تمّ حجزك</h1>
-          <p className="ob-lead">ننتظرك {rel ? `${rel} ` : ''}{fmtDay(s.day)} — الدوام من {fmtTime(s.start_time)}</p>
+          <h1>تمّ الحجز</h1>
+          <p className="ob-lead">لـ {done.full_name} في {clinicTitle(s.specialty)}</p>
         </div>
         <div className="ob-done-body">
-          <div className="ob-card ob-ticket">
-            <div className="ob-tk-h">
-              <div><b>{done.full_name}</b><span>{VISIT[done.visit_type]} · {fmtMoney(done.fee)}</span></div>
-              <span className="ob-pill t">أونلاين</span>
-            </div>
+          <div className="ob-card ob-ticket ob-rise d1">
+            <EtaBlock eta={done.eta} day={s.day} today={today} tomorrow={tomorrow} />
             <div className="ob-dash" />
-            <div className="ob-tk-g">
-              <div><span>الطبيب</span><b>د. {s.doctor_name}</b></div>
-              <div><span>الاختصاص</span><b>{s.specialty || '—'}</b></div>
-              <div><span>اليوم</span><b>{fmtDay(s.day)}</b></div>
-              <div><span>الدوام</span><b>{fmtRange(s.start_time, s.end_time)}</b></div>
-            </div>
-            <p className="ob-tk-note">رقم الدور عند الوصول · أحضر الهوية</p>
+            <ol className="ob-todo">
+              <li><span>{I.clock}</span>تعال قبل الوقت بقليل — الدور لمن يصل أوّلاً</li>
+              <li><span>{I.id}</span>أحضر الهوية الشخصية</li>
+              <li><span>{I.ticket}</span>خذ رقم دورك من الاستقبال عند وصولك</li>
+            </ol>
+            <div className="ob-tk-foot"><span>{VISIT[done.visit_type]} · {fmtMoney(done.fee)}</span><span>د. {s.doctor_name}</span></div>
           </div>
-          <button type="button" className="ob-btn ob-btn-glass" onClick={onAnother}>حجز لشخص آخر</button>
-          <button type="button" className="ob-link-light" onClick={onMine}>حجوزاتي</button>
+          <a className="ob-btn ob-btn-glass ob-rise d2" href={`https://wa.me/?text=${encodeURIComponent(shareText(done))}`} target="_blank" rel="noopener noreferrer">
+            {I.share} أرسل تفاصيل الحجز لعائلتك
+          </a>
+          <div className="ob-done-links ob-rise d3">
+            <button type="button" className="ob-link-light" onClick={onAnother}>حجز لشخص آخر</button>
+            <button type="button" className="ob-link-light" onClick={onMine}>حجوزاتي</button>
+          </div>
         </div>
       </div>
     </div>
@@ -336,13 +394,12 @@ function DoneScreen({ done, today, tomorrow, onAnother, onMine }) {
 // ═══ حجوزاتي ═══
 const STATUS_LINE = (b) => {
   if (b.apologized && b.status === 'waiting') return { cls: 'bad', text: 'الطبيب معتذر عن هذا اليوم — تواصل مع العيادة' }
-  if (b.status === 'waiting') return { cls: 'wait', text: 'بانتظار وصولك — رقم الدور يُعطى عند الوصول' }
   if (b.status === 'arrived') return { cls: 'ok', text: b.ahead > 0 ? `رقمك ${b.arrival_number} — قبلك ${b.ahead}` : `رقمك ${b.arrival_number} — أنت التالي` }
   if (b.status === 'in_service') return { cls: 'ok', text: 'أنت عند الطبيب الآن' }
   if (b.status === 'waiting_return') return { cls: 'wait', text: `رقمك ${b.arrival_number} — خروج مؤقت، عد حين تُنادى` }
-  return { cls: '', text: '' }
+  return null
 }
-function MineView({ me, today, tomorrow, token, onChanged, onBook }) {
+function MineView({ me, token, onChanged, onBook }) {
   const [asking, setAsking] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
@@ -353,34 +410,39 @@ function MineView({ me, today, tomorrow, token, onChanged, onBook }) {
   }
   if (!me.bookings.length) {
     return (
-      <div className="ob-body">
+      <div className="ob-body ob-anim">
         <div className="ob-empty-card"><div className="ob-empty-icon">{I.book}</div><b>لا حجوزات قائمة</b><p>احجز دوراً لك أو لأحد أفراد عائلتك.</p></div>
+        <div className="ob-grow" />
         <button type="button" className="ob-btn" onClick={onBook}>احجز الآن</button>
       </div>
     )
   }
   return (
-    <div className="ob-body">
+    <div className="ob-body ob-anim">
       {me.bookings.map((b) => {
-        const st = STATUS_LINE(b), rel = relDay(b.day, today, tomorrow)
+        const st = STATUS_LINE(b), rel = relDay(b.day, me.today, me.tomorrow)
         return (
           <div key={b.id} className="ob-card ob-mine">
             <div className="ob-mine-h">
-              <div><b>{b.full_name}</b><span className="ob-muted">د. {b.doctor_name}{b.specialty ? ` · ${b.specialty}` : ''}</span></div>
+              <span className="ob-doc-ic sm">{specIcon(b.specialty)}</span>
+              <div><b>{b.full_name}</b><span className="ob-muted">{clinicTitle(b.specialty)} · د. {b.doctor_name}</span></div>
               <span className="ob-pill t">{VISIT[b.visit_type] || 'زيارة'}</span>
             </div>
-            <div className="ob-mine-meta">
-              <span>{rel ? `${rel} · ` : ''}{fmtDay(b.day)}</span><span>{fmtRange(b.start_time, b.end_time)}</span><span>{fmtMoney(b.fee)}</span>
-            </div>
-            {st.text && <div className={`ob-status ${st.cls}`}>{st.text}</div>}
+            {st ? <div className={`ob-status ${st.cls}`}>{st.text}</div> : (
+              <div className="ob-mine-eta">
+                <span>{rel ? `${rel} · ` : ''}{fmtDay(b.day)}</span>
+                <b>{b.eta ? <>تعال حوالي {fmtTime(b.eta)}</> : <>الدوام {fmtRange(b.start_time, b.end_time)}</>}</b>
+              </div>
+            )}
             {b.can_cancel && (asking === b.id ? (
               <div className="ob-ask">
-                <span>إلغاء حجز {b.full_name.split(' ')[0]}؟ يتحرّر مكانه لغيره.</span>
-                <div><button type="button" className="ob-mini danger" disabled={busy} onClick={() => cancel(b.id)}>{busy ? '…' : 'نعم، ألغِ'}</button>
-                  <button type="button" className="ob-mini" disabled={busy} onClick={() => setAsking(null)}>لا</button></div>
+                <span>إلغاء حجز {firstName(b.full_name)}؟ يتحرّر مكانه لمريضٍ آخر.</span>
+                <div><button type="button" className="ob-mini danger" disabled={busy} onClick={() => cancel(b.id)}>{busy ? '…' : 'نعم، ألغِ الحجز'}</button>
+                  <button type="button" className="ob-mini" disabled={busy} onClick={() => setAsking(null)}>لا، أبقِه</button></div>
               </div>
             ) : (
-              <button type="button" className="ob-cancel" onClick={() => { setAsking(b.id); setErr(null) }}>إلغاء الحجز</button>
+              <div className="ob-mine-f"><span className="ob-muted">{fmtMoney(b.fee)}</span>
+                <button type="button" className="ob-cancel" onClick={() => { setAsking(b.id); setErr(null) }}>إلغاء الحجز</button></div>
             ))}
           </div>
         )
@@ -406,11 +468,11 @@ function LiveView({ mineToday }) {
     document.addEventListener('visibilitychange', v)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', v) }
   }, [load])
-  if (!data) return <div className="ob-body"><p className="ob-hint ob-center">{err || 'جارٍ التحميل…'}</p></div>
+  if (!data) return err ? <div className="ob-body"><p className="ob-error">{err}</p></div> : <Skeleton n={3} h={170} />
   const mine = (doctor) => new Set(mineToday.filter((b) => b.doctor_name === doctor && b.arrival_number != null).map((b) => b.arrival_number))
   return (
-    <div className="ob-body">
-      <p className="ob-live-stamp"><span className="ob-dot" /> يتحدّث وحده كلّ 20 ثانية{at ? ` · آخر تحديث ${fmtTime(`${at.getHours()}:${at.getMinutes()}`)}` : ''}</p>
+    <div className="ob-body ob-anim">
+      <p className="ob-live-stamp"><span className="ob-dot" /> مباشر — يتحدّث وحده{at ? ` · ${fmtTime(`${at.getHours()}:${at.getMinutes()}`)}` : ''}</p>
       {data.urgent_present && <div className="ob-note ob-note-warn">{I.info}<span>في العيادة حالةٌ إسعافية الآن — قد يتأخّر الدور قليلاً.</span></div>}
       {!data.board.length && <div className="ob-empty-card"><div className="ob-empty-icon">{I.live}</div><b>لا عيادات تعمل الآن</b><p>تظهر هنا أرقام الدور عند بدء الدوام.</p></div>}
       {data.board.map((c) => {
@@ -418,7 +480,8 @@ function LiveView({ mineToday }) {
         return (
           <div key={`${c.doctor_name}-${c.room}`} className={`ob-card ob-live${c.closed ? ' is-closed' : ''}`}>
             <div className="ob-live-h">
-              <div><b>د. {c.doctor_name}</b><span className="ob-muted">{c.specialty}{c.room ? ` · العيادة ${c.room}` : ''}</span></div>
+              <span className="ob-doc-ic sm">{specIcon(c.specialty)}</span>
+              <div><b>{clinicTitle(c.specialty)}</b><span className="ob-muted">د. {c.doctor_name}{c.room ? ` · غرفة ${c.room}` : ''}</span></div>
               <div className="ob-now">
                 <span>عند الطبيب</span>
                 <b className={c.current && my.has(c.current.queue_number) ? 'is-mine' : ''}>{c.closed ? '—' : c.current ? c.current.queue_number : '—'}</b>
@@ -464,7 +527,6 @@ export default function OnlineBooking() {
   const [busyId, setBusyId] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
-  const top = useRef(null)
 
   const logout = useCallback(() => {
     store.set('ob_token', null); store.set('ob_mobile', null)
@@ -482,81 +544,81 @@ export default function OnlineBooking() {
     } catch (ex) { if (!guard(ex)) setErr(ex.message) }
   }, [token, guard])
   useEffect(() => { if (token) loadMe() }, [token, loadMe])
-  useEffect(() => { top.current?.scrollTo?.(0, 0); window.scrollTo(0, 0) }, [step, tab])
+  useEffect(() => { window.scrollTo({ top: 0 }) }, [step, tab])
 
   if (!token) return <Login onIn={(t, m) => { store.set('ob_token', t); store.set('ob_mobile', m); setToken(t); setMobile(m) }} />
 
   const today = me?.today || sessions?.today || null
   const tomorrow = me?.tomorrow || sessions?.tomorrow || null
   const restart = () => { setPerson(null); setPreview(null); setDone(null); setErr(null); setStep('person'); setTab('book'); loadMe() }
-  const pickPerson = (p) => { setPerson(p); setErr(null); setStep('doctor'); loadSessions() }
+  const who = (p) => (p.patient_id ? { patient_id: p.patient_id } : { full_name: p.full_name, birth_year: p.birth_year })
+  const pickPerson = (p) => { setPerson(p); setErr(null); setSessions(null); setStep('doctor'); loadSessions() }
   const pickSession = async (s) => {
     setBusyId(s.session_id); setErr(null)
-    try {
-      const body = { session_id: s.session_id, ...(person.patient_id ? { patient_id: person.patient_id } : { full_name: person.full_name, birth_year: person.birth_year }) }
-      setPreview(await call('/preview', { token, method: 'POST', body })); setStep('confirm')
-    } catch (ex) { if (!guard(ex)) { setErr(ex.message); loadSessions() } } finally { setBusyId(null) }
+    try { setPreview(await call('/preview', { token, method: 'POST', body: { session_id: s.session_id, ...who(person) } })); setStep('confirm') }
+    catch (ex) { if (!guard(ex)) { setErr(ex.message); loadSessions() } } finally { setBusyId(null) }
   }
   const confirm = async () => {
     setBusy(true); setErr(null)
-    try {
-      const body = { session_id: preview.session.session_id, ...(person.patient_id ? { patient_id: person.patient_id } : { full_name: person.full_name, birth_year: person.birth_year }) }
-      const r = await call('/book', { token, method: 'POST', body })
-      setDone(r); setStep('done'); loadMe()
-    } catch (ex) { if (!guard(ex)) setErr(ex.message) } finally { setBusy(false) }
+    try { setDone(await call('/book', { token, method: 'POST', body: { session_id: preview.session.session_id, ...who(person) } })); setStep('done'); loadMe() }
+    catch (ex) { if (!guard(ex)) setErr(ex.message) } finally { setBusy(false) }
   }
 
   if (tab === 'book' && step === 'done' && done) {
     return <DoneScreen done={done} today={today} tomorrow={tomorrow} onAnother={restart} onMine={() => { restart(); setTab('mine') }} />
   }
 
-  const who = person ? (person.full_name || '') : ''
   let head
   if (tab === 'mine') head = <Head title="حجوزاتي" sub="لكلّ الأسماء على رقمك" onLogout={logout} mobile={mobile} />
   else if (tab === 'live') head = <Head title="العيادة الآن" sub="أرقام الدور فقط — بلا أسماء" onLogout={logout} mobile={mobile} />
-  else if (step === 'person') head = <Head title="لمن الحجز؟" sub="اختر من الأسماء المسجّلة على رقمك" step={1} onLogout={logout} mobile={mobile} />
-  else if (step === 'new') head = <Head title="بيانات المريض" sub="اكتبها كما هي في الهوية الشخصية" step={1} onBack={() => setStep('person')} />
+  else if (step === 'person') head = <Head title="لمن الحجز؟" sub="اختر المريض" step={1} onLogout={logout} mobile={mobile} />
+  else if (step === 'new') head = <Head title="مريض جديد" sub="اكتب بياناته كما في الهوية" step={1} onBack={() => setStep('person')} />
   else if (step === 'doctor') {
     const days = sessions?.days || []
     head = (
-      <Head title="اختر الطبيب" sub={`الحجز لـ ${who}`} step={2} onBack={() => setStep(person?.patient_id ? 'person' : 'new')}>
-        {days.length > 1 ? (
-          <div className="ob-days" role="tablist">
+      <Head title="أيّ عيادة؟" sub={`الحجز لـ ${person?.full_name || ''}`} step={2} onBack={() => setStep(person?.patient_id ? 'person' : 'new')}>
+        {days.length > 1 && (
+          <div className="ob-days" role="tablist" aria-label="اليوم">
             {days.map((x) => (
               <button type="button" key={x.day} role="tab" aria-selected={x.day === day} className={x.day === day ? 'on' : ''} onClick={() => setDay(x.day)}>
-                <span>{relDay(x.day, today, tomorrow)}</span><b>{fmtDay(x.day)}</b>
+                <b>{relDay(x.day, today, tomorrow) || fmtDay(x.day)}</b><span>{fmtDay(x.day)}</span>
               </button>
             ))}
           </div>
-        ) : days.length === 1 ? (
-          <div className="ob-day-one"><span>{relDay(days[0].day, today, tomorrow) || 'يوم الحجز'}</span><b>{fmtDay(days[0].day)}</b></div>
-        ) : null}
+        )}
+        {days.length === 1 && (
+          <div className="ob-day-one"><b>{relDay(days[0].day, today, tomorrow) || 'يوم الحجز'}</b><span>{fmtDay(days[0].day)}</span></div>
+        )}
       </Head>
     )
-  } else head = <Head title="تأكيد الحجز" sub="راجع التفاصيل ثمّ أكّد" step={3} onBack={() => { setStep('doctor'); loadSessions() }} />
+  } else head = <Head title="راجع وأكّد" sub="هذا هو حجزك" step={3} onBack={() => { setStep('doctor'); loadSessions() }} />
 
   let body
-  if (tab === 'mine') body = me ? <MineView me={me} today={today} tomorrow={tomorrow} token={token} onChanged={loadMe} onBook={() => setTab('book')} /> : null
+  if (tab === 'mine') body = me ? <MineView me={me} token={token} onChanged={loadMe} onBook={() => setTab('book')} /> : <Skeleton n={2} h={150} />
   else if (tab === 'live') body = <LiveView mineToday={(me?.bookings || []).filter((b) => b.day === today)} />
-  else if (step === 'person') body = me ? <PersonStep me={me} onPick={(p) => pickPerson({ patient_id: p.id, full_name: p.full_name })} onNew={() => setStep('new')} /> : null
+  else if (step === 'person') body = me ? <PersonStep me={me} onPick={(p) => pickPerson({ patient_id: p.id, full_name: p.full_name })} onNew={() => setStep('new')} /> : <Skeleton n={3} h={84} />
   else if (step === 'new') body = <NewPersonStep initial={person?.patient_id ? null : person} onDone={pickPerson} />
-  else if (step === 'doctor') body = sessions ? <DoctorStep data={sessions} day={day} setDay={setDay} onPick={pickSession} busyId={busyId} /> : null
+  else if (step === 'doctor') body = sessions ? <DoctorStep data={sessions} day={day} onPick={pickSession} busyId={busyId} /> : <Skeleton n={3} h={128} />
   else if (step === 'confirm' && preview) body = <ConfirmStep preview={preview} person={person} today={today} tomorrow={tomorrow} onConfirm={confirm} busy={busy} err={err} />
 
   const mineCount = me?.bookings?.length || 0
+  // داخل خطوات الحجز (بعد اختيار المريض) يختفي الشريط السفلي: شاشةٌ واحدة بزرٍّ واحد، والرجوع من الرأس
+  const focused = tab === 'book' && ['new', 'doctor', 'confirm'].includes(step)
   return (
-    <div className="ob ob-app" ref={top}>
+    <div className={`ob ob-app${focused ? ' is-focused' : ''}`}>
       {head}
-      <main className="ob-sheet">
-        {!body && <div className="ob-body"><p className="ob-hint ob-center">جارٍ التحميل…</p></div>}
+      <main className="ob-sheet" key={`${tab}-${step}`}>
         {body}
         {err && step !== 'confirm' && tab === 'book' && <p className="ob-error ob-error-float" role="alert">{err}</p>}
       </main>
-      <nav className="ob-tabs" aria-label="أقسام الموقع">
-        <button type="button" className={tab === 'book' ? 'on' : ''} onClick={() => { setTab('book'); if (step === 'done') restart() }}>{I.book}<span>احجز</span></button>
-        <button type="button" className={tab === 'mine' ? 'on' : ''} onClick={() => { setTab('mine'); loadMe() }}>{I.list}<span>حجوزاتي{mineCount ? ` (${mineCount})` : ''}</span></button>
-        <button type="button" className={tab === 'live' ? 'on' : ''} onClick={() => { setTab('live'); if (!sessions) loadSessions() }}>{I.live}<span>العيادة الآن</span></button>
-      </nav>
+      {!focused && <nav className="ob-tabs" aria-label="أقسام الموقع">
+        <button type="button" className={tab === 'book' ? 'on' : ''} aria-current={tab === 'book' ? 'page' : undefined}
+          onClick={() => { setTab('book'); if (step === 'done') restart() }}>{I.book}<span>احجز</span></button>
+        <button type="button" className={tab === 'mine' ? 'on' : ''} aria-current={tab === 'mine' ? 'page' : undefined}
+          onClick={() => { setTab('mine'); loadMe() }}>{I.list}<span>حجوزاتي</span>{mineCount > 0 && <em>{mineCount}</em>}</button>
+        <button type="button" className={tab === 'live' ? 'on' : ''} aria-current={tab === 'live' ? 'page' : undefined}
+          onClick={() => setTab('live')}>{I.live}<span>العيادة الآن</span></button>
+      </nav>}
     </div>
   )
 }
