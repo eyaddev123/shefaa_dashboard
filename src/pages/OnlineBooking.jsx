@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './online-booking.css'
+import { latinize } from '../latin-input.js'
 
 // ═══════════════════════════════════════════════════════════════════
 // موقع الحجز أونلاين للمريض — /book (فرع online-booking، تجربة محلّية 2026-11-23)
@@ -30,7 +31,6 @@ async function call(path, { token, method = 'GET', body } = {}) {
 // ── تنسيق: أرقام إنجليزية (قرار النظام)، تاريخ «الثلاثاء 24/11»، ساعة «4:00 م» ──
 const toLatin = (s) => String(s ?? '').replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
-const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول']
 const dayDate = (day) => new Date(`${day}T12:00:00Z`)
 const fmtDay = (day) => { if (!day) return ''; const d = dayDate(day); return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}` }
 const relDay = (day, today, tomorrow) => (day === today ? 'اليوم' : day === tomorrow ? 'غداً' : '')
@@ -162,24 +162,20 @@ function PersonStep({ me, onPick, onNew }) {
   )
 }
 
-// ═══ ١-ب) شخص جديد: الاسم الثلاثي كما في الهوية + تاريخ الميلاد ═══
+// ═══ ١-ب) شخص جديد: الاسم الثلاثي كما في الهوية + سنة الميلاد (السنة وحدها — قرار المستخدم) ═══
 function NewPersonStep({ initial, onDone }) {
   const nowY = new Date().getFullYear()
   const [name, setName] = useState(initial?.full_name || '')
-  const [d, setD] = useState(initial?.birth_date ? Number(initial.birth_date.slice(8)) : '')
-  const [m, setM] = useState(initial?.birth_date ? Number(initial.birth_date.slice(5, 7)) : '')
-  const [y, setY] = useState(initial?.birth_date ? Number(initial.birth_date.slice(0, 4)) : '')
+  const [y, setY] = useState(initial?.birth_year ? String(initial.birth_year) : '')
   const [err, setErr] = useState(null)
-  const years = useMemo(() => Array.from({ length: 111 }, (_, i) => nowY - i), [nowY])
-  const daysIn = y && m ? new Date(Date.UTC(y, m, 0)).getUTCDate() : 31
   const submit = (e) => {
     e.preventDefault()
     const ne = nameError(name)
     if (ne) { setErr({ field: 'name', msg: ne }); return }
-    if (!d || !m || !y || d > daysIn) { setErr({ field: 'date', msg: 'اختر تاريخ الميلاد كاملاً: اليوم والشهر والسنة' }); return }
-    const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-    if (dayDate(iso) > new Date()) { setErr({ field: 'date', msg: 'تاريخ الميلاد في المستقبل' }); return }
-    onDone({ full_name: name.replace(/\s+/g, ' ').trim(), birth_date: iso })
+    const yr = Number(y)
+    if (!/^\d{4}$/.test(String(y))) { setErr({ field: 'year', msg: 'اكتب سنة الميلاد بأربعة أرقام، مثل 2004' }); return }
+    if (yr > nowY || yr < nowY - 125) { setErr({ field: 'year', msg: `سنة الميلاد بين ${nowY - 125} و${nowY}` }); return }
+    onDone({ full_name: name.replace(/\s+/g, ' ').trim(), birth_year: yr })
   }
   return (
     <form className="ob-body ob-gap" onSubmit={submit} noValidate>
@@ -192,20 +188,12 @@ function NewPersonStep({ initial, onDone }) {
         <p className="ob-hint">الاسم، ثمّ اسم الأب، ثمّ الكنية — كما في الهوية، بالأحرف العربية</p>
       </div>
       <div>
-        <span className="ob-label">تاريخ الميلاد</span>
-        <div className={`ob-date${err?.field === 'date' ? ' is-error' : ''}`}>
-          <select aria-label="اليوم" value={d} onChange={(e) => { setD(Number(e.target.value)); setErr(null) }}>
-            <option value="">اليوم</option>
-            {Array.from({ length: daysIn }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-          <select aria-label="الشهر" value={m} onChange={(e) => { setM(Number(e.target.value)); setErr(null) }}>
-            <option value="">الشهر</option>
-            {MONTHS.map((n, i) => <option key={n} value={i + 1}>{n} ({i + 1})</option>)}
-          </select>
-          <select aria-label="السنة" value={y} onChange={(e) => { setY(Number(e.target.value)); setErr(null) }}>
-            <option value="">السنة</option>
-            {years.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+        <label className="ob-label" htmlFor="ob-year">سنة الميلاد</label>
+        {/* تُكتب باليد (قرار المستخدم: لا قائمة منسدلة)، وبأرقام إنجليزية دائماً: «٢٠٠٤» تصير «2004»
+            لحظة الكتابة (حارس latin-input العامّ + latinize هنا)، وما ليس رقماً لا يُكتب */}
+        <div className={`ob-input ob-input-year${err?.field === 'year' ? ' is-error' : ''}`} dir="ltr">
+          <input id="ob-year" type="text" inputMode="numeric" autoComplete="bday-year" maxLength={4} placeholder="2004"
+            value={y} onChange={(e) => { setY(latinize(e.target.value).replace(/\D/g, '').slice(0, 4)); setErr(null) }} />
         </div>
       </div>
       {err && <p className="ob-error" role="alert">{err.msg}</p>}
@@ -470,7 +458,7 @@ export default function OnlineBooking() {
   const [me, setMe] = useState(null)
   const [sessions, setSessions] = useState(null)
   const [day, setDay] = useState(null)
-  const [person, setPerson] = useState(null)        // { patient_id, full_name } أو { full_name, birth_date }
+  const [person, setPerson] = useState(null)        // { patient_id, full_name } أو { full_name, birth_year }
   const [preview, setPreview] = useState(null)
   const [done, setDone] = useState(null)
   const [busyId, setBusyId] = useState(null)
@@ -505,14 +493,14 @@ export default function OnlineBooking() {
   const pickSession = async (s) => {
     setBusyId(s.session_id); setErr(null)
     try {
-      const body = { session_id: s.session_id, ...(person.patient_id ? { patient_id: person.patient_id } : { full_name: person.full_name, birth_date: person.birth_date }) }
+      const body = { session_id: s.session_id, ...(person.patient_id ? { patient_id: person.patient_id } : { full_name: person.full_name, birth_year: person.birth_year }) }
       setPreview(await call('/preview', { token, method: 'POST', body })); setStep('confirm')
     } catch (ex) { if (!guard(ex)) { setErr(ex.message); loadSessions() } } finally { setBusyId(null) }
   }
   const confirm = async () => {
     setBusy(true); setErr(null)
     try {
-      const body = { session_id: preview.session.session_id, ...(person.patient_id ? { patient_id: person.patient_id } : { full_name: person.full_name, birth_date: person.birth_date }) }
+      const body = { session_id: preview.session.session_id, ...(person.patient_id ? { patient_id: person.patient_id } : { full_name: person.full_name, birth_year: person.birth_year }) }
       const r = await call('/book', { token, method: 'POST', body })
       setDone(r); setStep('done'); loadMe()
     } catch (ex) { if (!guard(ex)) setErr(ex.message) } finally { setBusy(false) }

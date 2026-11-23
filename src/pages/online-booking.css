@@ -101,6 +101,8 @@ html:has(.ob) , body:has(.ob) { background: #dfe8e6; }
   padding: 0 12px; -webkit-appearance: none; appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a9d99' stroke-width='2.6'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: left 10px center; }
+.ob-input-year { max-width: 200px; }
+.ob-input-year input { letter-spacing: 3px; text-align: left; }
 .ob-date select:focus { outline: 0; border-color: var(--t600); box-shadow: 0 0 0 4px rgba(13, 148, 136, .12); }
 
 .ob-btn { height: 58px; border-radius: 16px; border: 0; color: #fff; font-weight: 800; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 10px;
