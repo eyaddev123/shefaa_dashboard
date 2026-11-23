@@ -94,8 +94,9 @@ function ScheduleForm({ doctorId, schedule, onSaved, onCancel }) {
   const blank = editing
     ? { weekday: String(schedule.weekday), start_time: fmtTime(schedule.start_time),
         end_time: fmtTime(schedule.end_time), capacity: schedule.capacity ? String(schedule.capacity) : '',
+        online_capacity: schedule.online_capacity ? String(schedule.online_capacity) : '',
         repeat_weeks: String(schedule.repeat_weeks || 1), anchor_date: schedule.anchor_ymd || '' }
-    : { weekday: '3', start_time: '16:00', end_time: '19:00', capacity: '', repeat_weeks: '1', anchor_date: '' }
+    : { weekday: '3', start_time: '16:00', end_time: '19:00', capacity: '', online_capacity: '', repeat_weeks: '1', anchor_date: '' }
   const [form, setForm] = useState(blank)
   const [hasBreak, setHasBreak] = useState(editing && !!schedule.break_start)
   const [breakTimes, setBreakTimes] = useState(editing && schedule.break_start
@@ -114,6 +115,7 @@ function ScheduleForm({ doctorId, schedule, onSaved, onCancel }) {
         ...form,
         weekday: Number(form.weekday),
         capacity: form.capacity ? Number(form.capacity) : null,
+        online_capacity: form.online_capacity ? Number(form.online_capacity) : null,
         break_start: hasBreak ? breakTimes.break_start : null,
         break_end: hasBreak ? breakTimes.break_end : null,
         repeat_weeks: biweekly ? 2 : 1,
@@ -153,7 +155,11 @@ function ScheduleForm({ doctorId, schedule, onSaved, onCancel }) {
       </div>
       <div className="field"><label>من</label><input type="time" value={form.start_time} onChange={set('start_time')} required /></div>
       <div className="field"><label>إلى</label><input type="time" value={form.end_time} onChange={set('end_time')} required /></div>
-      <div className="field"><label>السعة (اختياري)</label><input type="number" min="1" value={form.capacity} onChange={set('capacity')} /></div>
+      {/* السعة صارت حدّاً (فرع online-booking): عند بلوغها لا حجز إلا «فوري». وحجوزات الموقع جزءٌ منها */}
+      <div className="field"><label>السعة (أقصى عدد)</label><input type="number" min="1" value={form.capacity} onChange={set('capacity')}
+        title="أقصى عدد حجوزات لهذا الدوام — بعدها لا حجز إلا «حجز فوري». فارغ = بلا حدّ" /></div>
+      <div className="field"><label>منها حجوزات الموقع</label><input type="number" min="0" value={form.online_capacity} onChange={set('online_capacity')}
+        title="كم مريضاً يحجز من موقع الحجز أونلاين. فارغ أو صفر = الطبيب لا يظهر في الموقع" /></div>
       {/* ═══ التكرار: دكتوران يتناوبان على السبت يأخذ كلٌّ منهما مرساةً تبعد أسبوعاً ═══ */}
       <div className="field">
         <label>التكرار</label>
@@ -348,6 +354,7 @@ function DoctorCard({ doctor, onChanged, onSchedulesChanged }) {
                           {s.repeat_weeks === 2 && <span className="badge warn sm">كل أسبوعين</span>}
                           {s.break_start && <span className="dc-sched-meta">استراحة <bdi dir="ltr">{fmtTime(s.break_start)}–{fmtTime(s.break_end)}</bdi></span>}
                           {s.capacity && <span className="dc-sched-meta">السعة {s.capacity}</span>}
+                          {s.online_capacity > 0 && <span className="dc-sched-meta">الموقع {s.online_capacity}</span>}
                           {!s.is_active && (
                             <span className="badge sm"
                               title={s.toggled_by_name ? `أوقفه ${s.toggled_by_name} — ${fmtDateTime(s.toggled_at)}` : undefined}>

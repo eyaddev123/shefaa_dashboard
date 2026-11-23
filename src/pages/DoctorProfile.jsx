@@ -387,6 +387,10 @@ export default function DoctorProfile() {
                   <div className="pf-shift-meta">
                     {s.break_start ? <span>استراحة {ltr(`${fmtTime(s.break_start)}–${fmtTime(s.break_end)}`)}</span> : <span>بلا استراحة</span>}
                     <SlotPreview schedule={s} minutes={doctor.expected_visit_minutes} />
+                    {/* السعة حدٌّ للحجز، وحصّة الموقع منها (فرع online-booking) */}
+                    {(s.capacity || s.online_capacity > 0) && (
+                      <span>{s.capacity ? `السعة ${s.capacity}` : 'بلا حدّ'}{s.online_capacity > 0 ? ` · منها الموقع ${s.online_capacity}` : ' · لا يظهر في الموقع'}</span>
+                    )}
                   </div>
                 </article>
               ))}

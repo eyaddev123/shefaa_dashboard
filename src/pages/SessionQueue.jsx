@@ -4,7 +4,7 @@ import { Modal } from '../components/inventory/shared.jsx'
 import { loadPrinter, ticketFrom } from '../ticket-print.js'
 import { printViaHelper } from '../print-helper.js'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, APPOINTMENT_STATUSES, BOOKING_TYPES, VISIT_TYPES, REGULAR_VISIT_TYPES, PROCEDURE_ONLY, PRIORITIES, DELAY_CAUSES, WEEKDAYS, addDays, todayLocal, fmtMoney, fmtTime, fmtDay, toLatinDigits, cleanMobile, mobileError } from '../api.js'
+import { api, APPOINTMENT_STATUSES, STAFF_BOOKING_TYPES, VISIT_TYPES, REGULAR_VISIT_TYPES, PROCEDURE_ONLY, PRIORITIES, DELAY_CAUSES, WEEKDAYS, addDays, todayLocal, fmtMoney, fmtTime, fmtDay, toLatinDigits, cleanMobile, mobileError } from '../api.js'
 import MobileInput from '../components/MobileInput.jsx'
 import { openNoShowWhatsApp, NoShowHistoryBadge } from '../components/NoShowWhatsApp.jsx'
 import { usePatientSearch, PatientDropdown, SameNameConfirm, MobileUpdateAsk, blockedName, nameCharsError } from '../components/PatientPicker.jsx'
@@ -382,7 +382,7 @@ function BookingForm({ sessionId, slotTime, fees, onBooked, onCancel, urgent = f
           <div className="field">
             <label>طريقة الحجز</label>
             <select value={form.booking_type} onChange={set('booking_type')}>
-              {Object.entries(BOOKING_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {Object.entries(STAFF_BOOKING_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
         )}
@@ -928,13 +928,26 @@ function FlowModeMismatch({ data, onChanged, onError }) {
 // بعرض الصفحة **تحت** الصفّ (AttendanceBookingForm) — نفس النموذج بلا تغيير.
 
 // بطاقة الحجز: الزرّان فقط
-function AttendanceBookingCard({ acceptsUrgent, open, onOpen }) {
+function AttendanceBookingCard({ acceptsUrgent, open, onOpen, data }) {
+  // ═══ السعة (فرع online-booking): عند بلوغها يختفي «حجز جديد» ويبقى «حجز فوري» — الخادم هو الحارس (SESSION_FULL) ═══
+  const cap = data.capacity == null ? null : Number(data.capacity)
+  const used = Number(data.capacity_used) || 0
+  const full = cap != null && used >= cap
+  const onlineCap = Number(data.online_capacity) || 0
   return (
     <div className="card attn-compact">
       <h3>حجز دور</h3>
       <p className="attn-compact-hint">حجزُ مكانٍ لا وقت — الدور بترتيب الحضور</p>
+      {(cap != null || onlineCap > 0) && (
+        <p className={`ob-cap-line${full ? ' is-full' : ''}`}>
+          {cap != null ? <>المحجوز <b>{used}</b> من <b>{cap}</b></> : <>المحجوز <b>{used}</b></>}
+          {onlineCap > 0 && <> · الموقع <b>{Number(data.online_used) || 0}</b> من <b>{onlineCap}</b></>}
+        </p>
+      )}
       <div className="attn-compact-actions">
-        <button disabled={!!open} onClick={() => onOpen('normal')}>+ حجز جديد</button>
+        {full
+          ? <span className="ob-cap-full">اكتمل العدد — الحجز الفوري وحده</span>
+          : <button disabled={!!open} onClick={() => onOpen('normal')}>+ حجز جديد</button>}
         {/* الخادم هو الحارس (DOCTOR_NO_URGENT) — الإخفاء تجميل */}
         {acceptsUrgent && <button className="urgent-btn" disabled={!!open} onClick={() => onOpen('urgent')}>حجز فوري</button>}
       </div>
@@ -1203,6 +1216,19 @@ export const missingOf = (appt) => MISSING_FIELDS.filter((f) => !appt[f.key])
 
 // شارة «بيانات ناقصة» على صفّ الطابور — تُفصح عن الناقص في tooltip فلا يحتاج
 // الموظف فتح التفاصيل ليعرف ما ينقص.
+// ═══ «أونلاين» (فرع online-booking): حُجز من موقع المريض. والاسم الذي كتبه المريض بنفسه
+// (شخص جديد، أو اسمٌ طابق ملفّاً مسجَّلاً) يحتاج تحقّقاً من الهوية عند الوصول ═══
+export function OnlineBadge({ appt }) {
+  if (appt.booking_type !== 'online') return null
+  const verify = ['new', 'matched'].includes(appt.online_identity) && appt.status === 'waiting'
+  return (
+    <span className={`badge sm ob-badge${verify ? ' verify' : ''}`}
+      title={verify ? `كتب المريض الاسم بنفسه من الرقم ${appt.online_mobile || ''} — تحقّقي من الهوية عند الوصول` : `حُجز من الموقع بالرقم ${appt.online_mobile || ''}`}>
+      أونلاين{verify ? ' · تحقّق من الهوية' : ''}
+    </span>
+  )
+}
+
 export function MissingBadge({ appt }) {
   const m = missingOf(appt)
   if (m.length === 0) return null
@@ -1237,7 +1263,7 @@ function AttendanceQueueTable({ data, rows, tab, actions }) {
               <td className="num" data-label="الدور"><AttendanceNumber appt={a} /><AttendanceBadge priority={a.priority} /></td>
               <td className="rt-title">
                 <div className="qx-who">
-                  <span className="qx-name"><VisitLink appt={a} /> <MissingBadge appt={a} /> <NoShowHistoryBadge count={a.prior_no_shows} /></span>
+                  <span className="qx-name"><VisitLink appt={a} /> <MissingBadge appt={a} /> <NoShowHistoryBadge count={a.prior_no_shows} /> <OnlineBadge appt={a} /></span>
                   <span className="qx-sub">
                     <bdi dir="ltr">{a.mobile || '—'}</bdi>
                     <span className="qx-kind">
@@ -1782,7 +1808,7 @@ export default function SessionQueue() {
               يتكدّس عمودياً على الشاشات الضيّقة (CSS) */}
           <div className={`attn-top-row${canAct ? '' : ' is-view'}`}>
             {canAct && <AttendanceBookingCard acceptsUrgent={data.accepts_urgent !== false}
-              open={bookingOpen} onOpen={setBookingOpen} />}
+              open={bookingOpen} onOpen={setBookingOpen} data={data} />}
             <AttendanceCurrentCard current={data.appointments.find((a) => a.status === 'in_service')}
               returning={waitingReturnOf(data.appointments)}
               recalled={recalled} onRecalled={() => setRecalled(Date.now())} onError={showToast} canAct={canAct} />

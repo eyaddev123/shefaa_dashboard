@@ -51,6 +51,7 @@ import MySettingsPage from './pages/MySettings.jsx'
 import PublicDisplay from './pages/PublicDisplay.jsx'
 import OrderDisplay from './pages/OrderDisplay.jsx'
 import PatientTurn from './pages/PatientTurn.jsx'
+import OnlineBooking from './pages/OnlineBooking.jsx'
 
 const I = {
   home: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
@@ -292,7 +293,7 @@ function Shell() {
   )
 }
 
-const PUBLIC_PATHS = ['/display', '/order', '/my-turn']
+const PUBLIC_PATHS = ['/display', '/order', '/my-turn', '/book']
 
 // الصفحتان العامتان (شاشة التابلت وموقع المريض) بلا مصادقة إطلاقاً — تُلتقطان
 // قبل RoleProvider/Shell كي لا تُفرض عليهما شاشة تسجيل الدخول أو الشريط الجانبي
@@ -305,6 +306,8 @@ function Root() {
         {/* الشاشة الثانية: ترتيب الدور كاملاً — بلا صوت، ونفس حارس الرمز */}
         <Route path="/order" element={<OrderDisplay />} />
         <Route path="/my-turn" element={<PatientTurn />} />
+        {/* موقع الحجز أونلاين للمريض (فرع online-booking) — توكنه برقم الموبايل لا بحساب */}
+        <Route path="/book" element={<OnlineBooking />} />
       </Routes>
     )
   }

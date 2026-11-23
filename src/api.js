@@ -418,6 +418,8 @@ export const api = {
     call: (appointmentId) => http(`/clinic/appointments/${appointmentId}/call`, { method: 'POST' }),
     done: (appointmentId) => http(`/clinic/appointments/${appointmentId}/done`, { method: 'POST' }),
     noShow: (appointmentId) => http(`/clinic/appointments/${appointmentId}/no-show`, { method: 'POST' }),
+    // السعة وحصّة الموقع لجلسة يومٍ بعينه (فرع online-booking) — المشرفة
+    updateSessionCapacity: (sessionId, body) => http(`/clinic/sessions/${sessionId}/capacity`, { method: 'PATCH', body: JSON.stringify(body) }),
     // رسالة واتساب «لم يحضر»: النصّ والرابط من الخادم، و«فُتحت» أثرٌ في الخط الزمني
     noShowMessage: (appointmentId) => http(`/clinic/appointments/${appointmentId}/no-show-message`),
     noShowMessageOpened: (appointmentId) => http(`/clinic/appointments/${appointmentId}/no-show-message/opened`, { method: 'POST' }),
@@ -763,7 +765,9 @@ export const APPOINTMENT_STATUSES = {
   done: 'انتهى', no_show: 'لم يحضر', cancelled: 'ملغى',
 }
 
-export const BOOKING_TYPES = { walk_in: 'حضر شخصياً', phone: 'اتصال هاتفي' }
+export const BOOKING_TYPES = { walk_in: 'حضر شخصياً', phone: 'اتصال هاتفي', online: 'من الموقع (أونلاين)' }
+// ما تختاره الموظفة في نموذج الحجز — «أونلاين» يأتي من الموقع وحده
+export const STAFF_BOOKING_TYPES = { walk_in: BOOKING_TYPES.walk_in, phone: BOOKING_TYPES.phone }
 
 // نوع الزيارة — لكلٍّ سعره في بروفايل الدكتور
 export const REGULAR_VISIT_TYPES = { consultation: 'معاينة', followup: 'مراجعة' }

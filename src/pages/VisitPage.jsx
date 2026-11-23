@@ -31,7 +31,7 @@ import Combobox from '../components/Combobox.jsx'
 import BottomSheet from '../components/BottomSheet.jsx'
 import VisitTimeline from '../components/VisitTimeline.jsx'
 import { openNoShowWhatsApp, NoShowHistoryBadge } from '../components/NoShowWhatsApp.jsx'
-import { MissingBadge, StatusCell, VisitActions, missingOf, priorityBadge, useVisitActions } from './SessionQueue.jsx'
+import { MissingBadge, OnlineBadge, StatusCell, VisitActions, missingOf, priorityBadge, useVisitActions } from './SessionQueue.jsx'
 
 // ═══ اختيارٌ بأزرارٍ جنب بعض — للقوائم القصيرة (طلب المستخدم 2026-11-18: «أزرار جنب بعض») ═══
 // كلّ الخيارات ظاهرة، وكبسةٌ واحدة تختار. options: [[value, label, disabled?]]
@@ -138,6 +138,7 @@ function VisitHeader({ appt, data, actions, onBack, onDone, onError, onChanged, 
             : <StatusCell appt={appt} offset={serverOffsetOf(data)} />}
           {priorityBadge(appt.priority)}
           <NoShowHistoryBadge count={appt.prior_no_shows} />
+          <OnlineBadge appt={appt} />
         </h2>
         <p className="visit-where">
           {data.doctor_name}{data.specialty ? ` · ${data.specialty}` : ''}
@@ -351,7 +352,9 @@ function PatientCard({ appt, session, onChanged, onToast, onArrived }) {
     ['رمز الوصول', appt.access_code, 'ltr'],
     // رمز البطاقة يظهر حين تكون البطاقة مفعَّلة فقط — وإلّا فهو سطرٌ بلا معنى
     ...(session.show_booking_ticket && appt.ticket_code ? [['رمز البطاقة', appt.ticket_code, 'ltr']] : []),
-    ['طريقة الحجز', BOOKING_TYPES[appt.booking_type] || appt.booking_type, null],
+    ['طريقة الحجز', appt.booking_type === 'online' && appt.online_mobile
+      ? <>{BOOKING_TYPES.online} <span className="muted">من الرقم <bdi dir="ltr">{appt.online_mobile}</bdi></span></>
+      : (BOOKING_TYPES[appt.booking_type] || appt.booking_type), null],
     ['وقت الحجز', appt.booked_at ? fmtClock(appt.booked_at) : '—', 'ltr'],
     ['وقت الحضور', appt.arrived_at ? fmtClock(appt.arrived_at) : '—', 'ltr'],
   ]

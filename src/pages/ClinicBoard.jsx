@@ -7,6 +7,7 @@ import { FlowModeTag } from '../attendance-ui.jsx'
 import RoomBadge from '../components/RoomBadge.jsx'
 import RoomPicker from '../components/RoomPicker.jsx'
 import CloseSweepDialog from '../components/CloseSweepDialog.jsx'
+import { Modal } from '../components/inventory/shared.jsx'
 import { useToast } from '../action-feedback.jsx'
 import { nowHHMM, roomOccupants } from '../room-occupancy.js'
 import { generateLabel, generateSummary } from '../generate-summary.js'
@@ -354,6 +355,7 @@ function ClinicsTab({ sessions, rooms, role, date, canCloseSession, onOpen, onCh
   const [err, setErr] = useState(null)
   const [ask, setAsk] = useState(null)       // جلسةٌ تنتظر «تسكّري؟»
   const [sweep, setSweep] = useState(null)   // { session, pending } — نافذة الإغلاق الكانس
+  const [capFor, setCapFor] = useState(null) // جلسةٌ تُعدَّل سعتها لهذا اليوم (فرع online-booking)
   const close = async (s) => {
     setBusyId(s.id); setErr(null)
     try { await api.clinic.closeSession(s.id); setAsk(null); await onChanged() }
@@ -383,7 +385,7 @@ function ClinicsTab({ sessions, rooms, role, date, canCloseSession, onOpen, onCh
       {err && <p className="error">{err}</p>}
       <table className="rtable cbx-table">
         <thead>
-          <tr><th>الدكتور</th><th>الوقت</th><th>الحالة</th><th className="num">باقي</th><th className="num">خلصوا</th><th></th></tr>
+          <tr><th>الدكتور</th><th>الوقت</th><th>الحالة</th><th className="num">العدد</th><th className="num">باقي</th><th className="num">خلصوا</th><th></th></tr>
         </thead>
         <tbody>
           {sessions.map((s) => {
@@ -403,6 +405,14 @@ function ClinicsTab({ sessions, rooms, role, date, canCloseSession, onOpen, onCh
                   {s.flow_mode !== 'attendance' && <div className="cbx-mode"><FlowModeTag mode={s.flow_mode} /></div>}
                 </td>
                 <td data-label="الحالة"><span className={`cbx-state is-${st.tone}`}>{st.label}</span></td>
+                <td className="num cbx-cap" data-label="العدد">
+                  <span className={s.capacity != null && s.capacity_used >= s.capacity ? 'is-full' : ''}>
+                    {s.capacity_used}{s.capacity != null ? ` من ${s.capacity}` : ''}</span>
+                  {s.online_capacity > 0 && <small>الموقع {s.online_used} من {s.online_capacity}</small>}
+                  {role === 'clinic_admin' && (
+                    <button type="button" className="link-btn cbx-cap-edit" onClick={() => setCapFor(s)}>تعديل</button>
+                  )}
+                </td>
                 <td className="num cbx-n" data-label="باقي">{s.pending_count}</td>
                 <td className="num cbx-n" data-label="خلصوا">{s.done_count}</td>
                 <td className="rt-actions cbx-actions">
@@ -426,12 +436,45 @@ function ClinicsTab({ sessions, rooms, role, date, canCloseSession, onOpen, onCh
           confirmLabel="إغلاق العيادة" cancelLabel="رجوع" busy={busyId === ask.id}
           onConfirm={() => close(ask)} onClose={() => setAsk(null)} />
       )}
+      {capFor && <CapacityDialog session={capFor} onClose={() => setCapFor(null)} onSaved={() => { setCapFor(null); onChanged() }} />}
       {sweep && (
         <CloseSweepDialog session={sweep.session} pending={sweep.pending}
           onClose={() => setSweep(null)}
           onDone={() => { setSweep(null); onChanged() }} />
       )}
     </div>
+  )
+}
+
+// ═══ سعة اليوم وحصّة الموقع (فرع online-booking) ═══
+// السطر في صفحة الدكتور يبقى للأيّام القادمة؛ هذا لليوم وحده. لا تنزلان عمّا حُجز (الخادم يقول ذلك).
+function CapacityDialog({ session: s, onClose, onSaved }) {
+  const [cap, setCap] = useState(s.capacity ?? '')
+  const [online, setOnline] = useState(s.online_capacity ?? '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const save = async (e) => {
+    e.preventDefault(); setBusy(true); setErr(null)
+    try {
+      await api.clinic.updateSessionCapacity(s.id, { capacity: cap === '' ? null : Number(cap), online_capacity: online === '' ? null : Number(online) })
+      onSaved()
+    } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
+  return (
+    <Modal title={`عدد مرضى ${s.doctor_name} لهذا اليوم`} onClose={onClose} busy={busy}
+      subtitle={`المحجوز الآن ${s.capacity_used}${s.online_used ? `، منهم ${s.online_used} من الموقع` : ''}. الحجز الفوري لا يُحسب.`}>
+      <form onSubmit={save} className="cbx-cap-form">
+        <div className="field"><label>السعة (أقصى عدد)</label>
+          <input type="number" min="1" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="بلا حدّ" autoFocus /></div>
+        <div className="field"><label>منها حجوزات الموقع</label>
+          <input type="number" min="0" value={online} onChange={(e) => setOnline(e.target.value)} placeholder="لا يظهر في الموقع" /></div>
+        {err && <p className="error">{err}</p>}
+        <div className="cbx-cap-actions">
+          <button type="button" className="ghost" onClick={onClose} disabled={busy}>رجوع</button>
+          <button disabled={busy}>{busy ? '…' : 'حفظ'}</button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 
