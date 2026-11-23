@@ -117,6 +117,17 @@ function ThemeBtn({ className = '' }) {
   )
 }
 
+// ═══ الإضاءة الخلفية: ثلاث هالات تنساب ببطء + شرارات ضوء صاعدة — CSS وحده (transform/opacity) ═══
+// لا filter blur ولا canvas: تبقى خفيفة على جوّالٍ قديم، وتتوقّف لمن طلب «حركة مخفّفة».
+function Aurora({ sparks = 7 }) {
+  return (
+    <div className="ob-aurora" aria-hidden="true">
+      <i className="a1" /><i className="a2" /><i className="a3" />
+      {Array.from({ length: sparks }, (_, n) => <b key={n} className={`sp sp${n + 1}`} />)}
+    </div>
+  )
+}
+
 // ── هياكل التحميل: شكل المحتوى قبل وصوله بدل «جارٍ التحميل» ──
 const Skeleton = ({ n = 3, h = 92 }) => (
   <div className="ob-body" aria-busy="true" aria-label="جارٍ التحميل">
@@ -140,11 +151,12 @@ function Login({ onIn }) {
   return (
     <div className="ob ob-login">
       <div className="ob-hero ob-hero-tall">
+        <Aurora sparks={9} />
         <div className="ob-theme-bar"><ThemeToggle /></div>
         <div className="ob-login-intro ob-rise">
-          <div className="ob-logo">{I.logo}</div>
+          <div className="ob-logo"><span className="ob-ring" /><span className="ob-ring r2" />{I.logo}</div>
           <div className="ob-kicker">جمعية الشفاء الخيرية · العيادات</div>
-          <h1>احجز دورك<br />وأنت في بيتك</h1>
+          <h1>احجز دورك<br /><span className="ob-shine-text">وأنت في بيتك</span></h1>
           <ol className="ob-how">
             <li><span>1</span>رقم موبايلك</li>
             <li><span>2</span>المريض والعيادة</li>
@@ -173,6 +185,7 @@ function Login({ onIn }) {
 function Head({ title, sub, onBack, step, children, onLogout, mobile }) {
   return (
     <header className="ob-hero">
+      <Aurora sparks={4} />
       <div className="ob-bar">
         {onBack ? <button type="button" className="ob-back" onClick={onBack} aria-label="رجوع">{I.back}</button> : <div className="ob-logo-sm">{I.logo}</div>}
         <div className="ob-bar-text"><h2>{title}</h2>{sub && <small>{sub}</small>}</div>
@@ -384,12 +397,18 @@ function shareText(done) {
 }
 function DoneScreen({ done, today, tomorrow, onAnother, onMine }) {
   const s = done.session
+  useEffect(() => { try { navigator.vibrate?.([18, 40, 28]) } catch { /* لا اهتزاز */ } }, [])
   return (
     <div className="ob ob-done">
       <div className="ob-hero ob-hero-fill">
+        <Aurora sparks={10} />
         <ThemeBtn className="ob-theme-float" />
         <div className="ob-done-head ob-rise">
-          <div className="ob-ok-ring"><div>{I.check}</div></div>
+          <div className="ob-ok-ring">
+            <span className="ob-ripple" /><span className="ob-ripple r2" />
+            <span className="ob-burst" aria-hidden="true">{Array.from({ length: 12 }, (_, n) => <i key={n} style={{ '--a': `${n * 30}deg` }} />)}</span>
+            <div>{I.check}</div>
+          </div>
           <h1>تمّ الحجز</h1>
           <p className="ob-lead">لـ {done.full_name} في {clinicTitle(s.specialty)}</p>
         </div>

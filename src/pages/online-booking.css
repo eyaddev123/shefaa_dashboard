@@ -395,3 +395,148 @@ html:has(:root[data-theme='dark'] .ob), :root[data-theme='dark']:has(.ob), :root
 :root[data-theme='dark'] .ob-tabs { background: rgba(13, 21, 20, .9); border-top-color: rgba(255, 255, 255, .07); }
 :root[data-theme='dark'] .ob-tabs em { border-color: #0d1514; }
 :root[data-theme='dark'] .ob-sheet { background: var(--page); }
+
+/* ═══════════════════════════════════════════════════════════════════
+   طبقة الفخامة: إضاءةٌ خلفية متحرّكة، حدودٌ مضيئة، لمعة، وانفجار ضوء عند النجاح
+   كلّه transform/opacity — بلا filter blur — فيبقى سلساً على جوّالٍ ضعيف، ويُطفأ بـ«حركة مخفّفة»
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── الهالات الثلاث في الرأس ── */
+.ob-hero > .ob-aurora { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.ob-aurora i { position: absolute; border-radius: 50%; will-change: transform; mix-blend-mode: screen; }
+.ob-aurora .a1 { width: 380px; height: 380px; top: -160px; right: -120px;
+  background: radial-gradient(circle, rgba(127, 214, 184, .55) 0%, rgba(127, 214, 184, .14) 38%, transparent 68%);
+  animation: ob-drift1 16s ease-in-out infinite alternate; }
+.ob-aurora .a2 { width: 320px; height: 320px; bottom: -150px; left: -110px;
+  background: radial-gradient(circle, rgba(20, 184, 166, .5) 0%, rgba(20, 184, 166, .12) 40%, transparent 68%);
+  animation: ob-drift2 19s ease-in-out infinite alternate; }
+.ob-aurora .a3 { width: 260px; height: 260px; top: 20%; left: 30%;
+  background: radial-gradient(circle, rgba(233, 196, 106, .32) 0%, rgba(233, 196, 106, .08) 42%, transparent 70%);
+  animation: ob-drift3 23s ease-in-out infinite alternate; }
+@keyframes ob-drift1 { from { transform: translate(0, 0) scale(1) } to { transform: translate(-70px, 60px) scale(1.18) } }
+@keyframes ob-drift2 { from { transform: translate(0, 0) scale(1.1) } to { transform: translate(80px, -50px) scale(.92) } }
+@keyframes ob-drift3 { from { transform: translate(-30px, -10px) scale(.9); opacity: .6 } to { transform: translate(60px, 40px) scale(1.2); opacity: 1 } }
+
+/* ── شرارات ضوءٍ صاعدة ── */
+.ob-aurora .sp { position: absolute; bottom: -10px; width: 4px; height: 4px; border-radius: 50%; background: #d9fff2;
+  box-shadow: 0 0 10px 2px rgba(127, 214, 184, .8); opacity: 0; animation: ob-rise-spark 9s linear infinite; will-change: transform, opacity; }
+.ob-aurora .sp1 { left: 8%; animation-delay: 0s; } .ob-aurora .sp2 { left: 22%; animation-delay: 2.4s; width: 3px; height: 3px; }
+.ob-aurora .sp3 { left: 37%; animation-delay: 5.1s; } .ob-aurora .sp4 { left: 52%; animation-delay: 1.2s; width: 3px; height: 3px; }
+.ob-aurora .sp5 { left: 66%; animation-delay: 3.8s; background: #fff3cf; box-shadow: 0 0 10px 2px rgba(233, 196, 106, .8); }
+.ob-aurora .sp6 { left: 79%; animation-delay: 6.3s; } .ob-aurora .sp7 { left: 91%; animation-delay: 4.4s; width: 3px; height: 3px; }
+.ob-aurora .sp8 { left: 14%; animation-delay: 7.2s; background: #fff3cf; box-shadow: 0 0 10px 2px rgba(233, 196, 106, .8); }
+.ob-aurora .sp9 { left: 58%; animation-delay: 8.1s; } .ob-aurora .sp10 { left: 45%; animation-delay: 3.1s; width: 5px; height: 5px; }
+@keyframes ob-rise-spark {
+  0% { transform: translateY(0) translateX(0); opacity: 0 }
+  12% { opacity: .9 } 60% { opacity: .55 }
+  100% { transform: translateY(-62vh) translateX(18px); opacity: 0 }
+}
+.ob-hero-tall .ob-aurora .sp { animation-duration: 11s; }
+
+/* ── الشعار: حلقتان تنبضان حوله ── */
+.ob-logo { position: relative; }
+.ob-ring { position: absolute; inset: -2px; border-radius: 26px; border: 1.5px solid rgba(127, 214, 184, .55); animation: ob-ring 3.2s ease-out infinite; }
+.ob-ring.r2 { animation-delay: 1.6s; }
+@keyframes ob-ring { from { transform: scale(1); opacity: .8 } to { transform: scale(1.55); opacity: 0 } }
+
+/* ── عنوان الترحيب: لمعةٌ تمرّ على «وأنت في بيتك» ── */
+.ob-shine-text {
+  background: linear-gradient(100deg, #ffffff 0%, #ffffff 35%, #b8f5df 45%, #f6dc97 52%, #ffffff 62%, #ffffff 100%);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #fff;
+  animation: ob-shine 5.5s ease-in-out infinite; }
+@keyframes ob-shine { 0%, 30% { background-position: 100% 0 } 70%, 100% { background-position: 0 0 } }
+
+/* ── الورقة: ضوءٌ خافت في زواياها بدل لونٍ مسطّح ── */
+.ob-sheet { background:
+  radial-gradient(520px 260px at 105% -2%, rgba(20, 184, 166, .09), transparent 70%),
+  radial-gradient(420px 300px at -10% 40%, rgba(233, 196, 106, .07), transparent 70%),
+  radial-gradient(520px 320px at 100% 100%, rgba(127, 214, 184, .08), transparent 70%),
+  var(--page); }
+.ob-sheet { animation: ob-sheet-in .45s var(--ease) both; }
+@keyframes ob-sheet-in { from { transform: translateY(14px); opacity: .4 } to { transform: none; opacity: 1 } }
+
+/* ── البطاقات: حدٌّ مضيء متدرّج (زجاجي) ── */
+.ob-card, .ob-note, .ob-empty-card {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(150deg, rgba(20, 184, 166, .38), rgba(226, 235, 233, .9) 35%, rgba(226, 235, 233, .9) 65%, rgba(233, 196, 106, .4)) border-box;
+}
+.ob-ticket-pre, .ob-ticket {
+  background:
+    radial-gradient(320px 160px at 50% -20%, rgba(233, 196, 106, .22), transparent 70%) padding-box,
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(150deg, rgba(233, 196, 106, .7), rgba(226, 235, 233, .9) 40%, rgba(20, 184, 166, .5)) border-box;
+}
+.ob-doc.is-full { background: linear-gradient(#f7f9f9, #f7f9f9) padding-box, linear-gradient(#e7eeec, #e7eeec) border-box; }
+button.ob-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(400px 120px at var(--mx, 50%) 0%, rgba(20, 184, 166, .12), transparent 70%); transition: opacity .25s; }
+@media (hover: hover) { button.ob-card:hover:not(:disabled)::after { opacity: 1; } }
+button.ob-card:active:not(:disabled)::after { opacity: 1; }
+
+/* ── الزرّ الأساسي: توهّجٌ ولمعةٌ تمرّ كلّ بضع ثوانٍ ── */
+.ob-btn { position: relative; overflow: hidden; isolation: isolate; }
+.ob-btn::before { content: ""; position: absolute; top: 0; bottom: 0; width: 45%; left: -60%; z-index: -1;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .28), transparent); transform: skewX(-18deg);
+  animation: ob-sheen 4.2s ease-in-out infinite; }
+@keyframes ob-sheen { 0%, 55% { left: -60% } 100% { left: 130% } }
+.ob-btn:not(.ob-btn-glass) { box-shadow: 0 12px 30px rgba(13, 148, 136, .38), 0 0 0 1px rgba(255, 255, 255, .06) inset, inset 0 1px 0 rgba(255, 255, 255, .25); }
+
+/* ── الخطوة الحالية تلمع ── */
+.ob-steps .on i { background: linear-gradient(90deg, #7fd6b8, #e6fff6, #7fd6b8); background-size: 200% 100%; animation: ob-bar 2.4s linear infinite; }
+@keyframes ob-bar { from { background-position: 200% 0 } to { background-position: 0 0 } }
+
+/* ── الوقت التقريبي: يظهر بنعومة وبهالة ذهبية ── */
+.ob-eta-v b { animation: ob-eta-in .7s .15s var(--ease) both; text-shadow: 0 6px 30px rgba(233, 196, 106, .35); }
+@keyframes ob-eta-in { from { opacity: 0; transform: translateY(8px) scale(.96); letter-spacing: 2px } to { opacity: 1; transform: none; letter-spacing: -1px } }
+
+/* ── تمّ: تموّجات + انفجار ضوء من علامة الصحّ ── */
+.ob-ok-ring { position: relative; }
+.ob-ripple { position: absolute; inset: 13px; border-radius: 50%; border: 2px solid rgba(127, 214, 184, .6); animation: ob-ripple 2.4s .4s ease-out infinite; }
+.ob-ripple.r2 { animation-delay: 1.6s; }
+@keyframes ob-ripple { from { transform: scale(1); opacity: .9 } to { transform: scale(2.1); opacity: 0 } }
+.ob-burst { position: absolute; inset: 0; }
+.ob-burst i { position: absolute; top: 50%; left: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%;
+  background: #f6dc97; box-shadow: 0 0 12px 3px rgba(233, 196, 106, .7); opacity: 0;
+  transform: rotate(var(--a)) translateY(0); animation: ob-burst 1.1s .25s cubic-bezier(.15, .75, .3, 1) both; }
+.ob-burst i:nth-child(even) { background: #b8f5df; box-shadow: 0 0 12px 3px rgba(127, 214, 184, .7); width: 5px; height: 5px; animation-delay: .32s; }
+@keyframes ob-burst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1) } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-86px) scale(.4) } }
+.ob-ok-ring > div { position: relative; z-index: 1; }
+
+/* ── شريط الأقسام: الخلفية تنزلق تحت الزرّ المختار ── */
+.ob-tabs button svg { transition: transform .25s var(--ease); }
+.ob-tabs button.on svg { transform: translateY(-1px) scale(1.08); }
+
+/* ── الداكن: الحدود المضيئة والهالات بنسختها الداكنة ── */
+:root[data-theme='dark'] .ob-card, :root[data-theme='dark'] .ob-note, :root[data-theme='dark'] .ob-empty-card {
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(150deg, rgba(45, 212, 191, .4), rgba(255, 255, 255, .06) 35%, rgba(255, 255, 255, .06) 65%, rgba(233, 196, 106, .3)) border-box; }
+:root[data-theme='dark'] .ob-note-warn { background: linear-gradient(#2a2216, #2a2216) padding-box, linear-gradient(rgba(245, 168, 72, .35), rgba(245, 168, 72, .35)) border-box; }
+:root[data-theme='dark'] .ob-ticket-pre, :root[data-theme='dark'] .ob-ticket {
+  background:
+    radial-gradient(320px 160px at 50% -20%, rgba(233, 196, 106, .13), transparent 70%) padding-box,
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(150deg, rgba(233, 196, 106, .55), rgba(255, 255, 255, .07) 40%, rgba(45, 212, 191, .45)) border-box; }
+:root[data-theme='dark'] .ob-doc.is-full { background: linear-gradient(#121b1a, #121b1a) padding-box, linear-gradient(rgba(255, 255, 255, .05), rgba(255, 255, 255, .05)) border-box; }
+:root[data-theme='dark'] .ob-sheet { background:
+  radial-gradient(520px 260px at 105% -2%, rgba(20, 184, 166, .1), transparent 70%),
+  radial-gradient(420px 300px at -10% 40%, rgba(233, 196, 106, .05), transparent 70%),
+  radial-gradient(520px 320px at 100% 100%, rgba(45, 212, 191, .07), transparent 70%),
+  var(--page); }
+:root[data-theme='dark'] .ob-aurora .a1 { background: radial-gradient(circle, rgba(127, 214, 184, .34) 0%, rgba(127, 214, 184, .08) 38%, transparent 68%); }
+:root[data-theme='dark'] .ob-aurora .a2 { background: radial-gradient(circle, rgba(20, 184, 166, .34) 0%, rgba(20, 184, 166, .08) 40%, transparent 68%); }
+:root[data-theme='dark'] .ob-aurora .a3 { background: radial-gradient(circle, rgba(233, 196, 106, .2) 0%, rgba(233, 196, 106, .05) 42%, transparent 70%); }
+:root[data-theme='dark'] .ob-btn:not(.ob-btn-glass) { box-shadow: 0 12px 34px rgba(20, 184, 166, .28), 0 0 0 1px rgba(255, 255, 255, .06) inset, inset 0 1px 0 rgba(255, 255, 255, .22); }
+
+/* الحاسوب: الخلفية خلف الصفحة نفسها تتنفّس ضوءاً */
+@media (min-width: 560px) {
+  body:has(.ob)::before { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+    background: radial-gradient(40% 35% at 20% 20%, rgba(20, 184, 166, .18), transparent 70%),
+                radial-gradient(35% 30% at 80% 70%, rgba(233, 196, 106, .14), transparent 70%);
+    animation: ob-drift1 24s ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-aurora .sp, .ob-ring, .ob-ripple, .ob-burst { display: none; }
+  .ob-shine-text { -webkit-text-fill-color: #fff; background: none; }
+}
