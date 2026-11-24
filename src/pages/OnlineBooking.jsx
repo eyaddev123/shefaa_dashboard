@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './online-booking.css'
 import { latinize } from '../latin-input.js'
 import { setThemePref } from '../theme.js'
@@ -190,7 +190,7 @@ function Head({ title, sub, onBack, step, children, onLogout, mobile }) {
         <div className="ob-side-brand"><span>{I.logo}</span><b>جمعية الشفاء الخيرية</b><small>العيادات · الحجز</small></div>
         <span className="ob-br" aria-hidden="true" />
         {onBack ? <button type="button" className="ob-back" onClick={onBack} aria-label="رجوع">{I.back}</button> : <div className="ob-logo-sm">{I.logo}</div>}
-        <div className="ob-bar-text"><h2>{title}</h2>{sub && <small>{sub}</small>}</div>
+        <div className="ob-bar-text" key={title}><h2>{title}</h2>{sub && <small>{sub}</small>}</div>
         <ThemeBtn />
         {onLogout && (
           <button type="button" className="ob-num" onClick={onLogout} aria-label="الدخول برقمٍ آخر">
@@ -599,6 +599,10 @@ export default function OnlineBooking() {
   }, [token, guard])
   useEffect(() => { if (token) loadMe() }, [token, loadMe])
   useEffect(() => { window.scrollTo({ top: 0 }) }, [step, tab])
+  // اتّجاه الانتقال بين الصفحات: للأمام (خطوة تالية/قسمٌ إلى اليسار) يدخل المحتوى من اليسار، وللخلف من اليمين
+  const pos = tab === 'book' ? ['person', 'new', 'doctor', 'confirm', 'done'].indexOf(step) : tab === 'mine' ? 10 : 20
+  const posRef = useRef(null), dirRef = useRef('fwd')
+  if (posRef.current !== pos) { dirRef.current = posRef.current == null || pos > posRef.current ? 'fwd' : 'back'; posRef.current = pos }
   // شريطٌ علويّ رفيع يظهر حين يخرج الرأس من الشاشة بالتمرير: يبقى اسم الصفحة والرجوع ظاهرين (الجوال والتابلت)
   const [past, setPast] = useState(false)
   useEffect(() => {
@@ -686,7 +690,7 @@ export default function OnlineBooking() {
       {/* الجوال: الرأس فوق والشريط ثابت تحت (ob-side بلا صندوق). الشاشة الكبيرة: عمودٌ جانبيّ داكن ثابت فيه الرأس والأقسام */}
       <div className="ob-side">
         {head}
-        <nav className="ob-tabs" aria-label="أقسام الموقع">
+        <nav className="ob-tabs" aria-label="أقسام الموقع" style={{ '--i': tab === 'book' ? 0 : tab === 'mine' ? 1 : 2 }}>
           <button type="button" className={tab === 'book' ? 'on' : ''} aria-current={tab === 'book' ? 'page' : undefined}
             onClick={() => { setTab('book'); if (step === 'done') restart() }}>{I.book}<span>احجز</span></button>
           <button type="button" className={tab === 'mine' ? 'on' : ''} aria-current={tab === 'mine' ? 'page' : undefined}
@@ -695,7 +699,7 @@ export default function OnlineBooking() {
             onClick={() => setTab('live')}>{I.live}<span>العيادة الآن</span></button>
         </nav>
       </div>
-      <main className="ob-sheet" key={`${tab}-${step}`}>
+      <main className="ob-sheet" key={`${tab}-${step}`} data-dir={dirRef.current}>
         {body}
         {err && step !== 'confirm' && tab === 'book' && <p className="ob-error ob-error-float" role="alert">{err}</p>}
       </main>
