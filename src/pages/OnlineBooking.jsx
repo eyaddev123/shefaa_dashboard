@@ -254,6 +254,23 @@ function NewPersonStep({ initial, onDone }) {
   const [name, setName] = useState(initial?.full_name || '')
   const [y, setY] = useState(initial?.birth_year ? String(initial.birth_year) : '')
   const [err, setErr] = useState(null)
+  // الكيبورد: حين تُكتب البيانات يبقى زرّ «متابعة» ظاهراً فوقه (أندرويد يصغّر النافذة، وiOS يصغّر visualViewport)
+  const formRef = useRef(null), btnRef = useRef(null)
+  useEffect(() => {
+    const show = () => {
+      const bt = btnRef.current, vv = window.visualViewport
+      if (!bt || !formRef.current?.contains(document.activeElement)) return
+      const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight
+      const d = bt.getBoundingClientRect().bottom + 14 - bottom
+      if (d > 0) window.scrollBy({ top: d, behavior: 'smooth' })
+    }
+    const later = () => { setTimeout(show, 300); setTimeout(show, 650) }
+    const f = formRef.current
+    f?.addEventListener('focusin', later)
+    window.visualViewport?.addEventListener('resize', show)
+    window.addEventListener('resize', show)
+    return () => { f?.removeEventListener('focusin', later); window.visualViewport?.removeEventListener('resize', show); window.removeEventListener('resize', show) }
+  }, [])
   const submit = (e) => {
     e.preventDefault()
     const ne = nameError(name)
@@ -264,7 +281,7 @@ function NewPersonStep({ initial, onDone }) {
     onDone({ full_name: name.replace(/\s+/g, ' ').trim(), birth_year: yr })
   }
   return (
-    <form className="ob-body ob-narrow ob-gap ob-anim" onSubmit={submit} noValidate>
+    <form ref={formRef} className="ob-body ob-narrow ob-gap-sm ob-anim" onSubmit={submit} noValidate>
       <div>
         <label className="ob-label" htmlFor="ob-name">الاسم الثلاثي</label>
         <div className={`ob-input ob-input-text${err?.field === 'name' ? ' is-error' : ''}`}>
@@ -281,9 +298,9 @@ function NewPersonStep({ initial, onDone }) {
         </div>
       </div>
       {err && <p className="ob-error" role="alert">{err.msg}</p>}
+      {/* الزرّ تحت الخانتين مباشرةً لا أسفل الشاشة: حين يفتح الكيبورد يبقى ظاهراً فوقه */}
+      <button ref={btnRef} className="ob-btn">متابعة {I.next}</button>
       <div className="ob-note">{I.info}<span>إن كان مسجّلاً عندنا من قبل، يُربط بملفّه وتُحسب له المراجعة إن كانت له.</span></div>
-      <div className="ob-grow" />
-      <button className="ob-btn">متابعة {I.next}</button>
     </form>
   )
 }
