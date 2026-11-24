@@ -599,6 +599,22 @@ export default function OnlineBooking() {
   }, [token, guard])
   useEffect(() => { if (token) loadMe() }, [token, loadMe])
   useEffect(() => { window.scrollTo({ top: 0 }) }, [step, tab])
+  // شريطٌ علويّ رفيع يظهر حين يخرج الرأس من الشاشة بالتمرير: يبقى اسم الصفحة والرجوع ظاهرين (الجوال والتابلت)
+  const [past, setPast] = useState(false)
+  useEffect(() => {
+    let raf = 0
+    const on = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        // يظهر حين يغيب سطر العنوان نفسه (لا الرأس كلّه — قد لا تطول الصفحة بما يكفي لإخفائه)
+        const bar = document.querySelector('.ob-app > .ob-side > .ob-hero > .ob-bar')
+        setPast(!!bar && window.scrollY > bar.offsetTop + bar.offsetHeight - 16)
+      })
+    }
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    return () => { window.removeEventListener('scroll', on); cancelAnimationFrame(raf) }
+  }, [token, tab, step])
 
   if (!token) return <Login onIn={(t, m) => { store.set('ob_token', t); store.set('ob_mobile', m); setToken(t); setMobile(m) }} />
 
@@ -660,6 +676,13 @@ export default function OnlineBooking() {
   const focused = tab === 'book' && ['new', 'doctor', 'confirm'].includes(step)
   return (
     <div className={`ob ob-app${focused ? ' is-focused' : ''}`}>
+      <div className={`ob-topbar${past ? ' on' : ''}`} aria-hidden={!past}>
+        {head.props.onBack && <button type="button" className="ob-back" onClick={head.props.onBack} tabIndex={past ? 0 : -1} aria-label="رجوع">{I.back}</button>}
+        <b>{head.props.title}</b>
+        <button type="button" className="ob-topbar-up" tabIndex={past ? 0 : -1} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="إلى الأعلى">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+        </button>
+      </div>
       {/* الجوال: الرأس فوق والشريط ثابت تحت (ob-side بلا صندوق). الشاشة الكبيرة: عمودٌ جانبيّ داكن ثابت فيه الرأس والأقسام */}
       <div className="ob-side">
         {head}

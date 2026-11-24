@@ -51,7 +51,7 @@ html:has(.ob), body:has(.ob) { background: #dde7e5; }
   -webkit-mask-image: linear-gradient(to bottom, #000 10%, transparent 90%); mask-image: linear-gradient(to bottom, #000 10%, transparent 90%);
 }
 .ob-hero > * { position: relative; z-index: 1; }
-.ob-hero-tall { min-height: 54vh; display: flex; align-items: flex-end; padding-top: 84px; padding-bottom: 48px; }
+.ob-hero-tall { min-height: 54vh; display: flex; align-items: flex-end; padding-top: 104px; padding-bottom: 48px; }
 .ob-bar { display: flex; align-items: center; gap: 12px; padding: 16px 18px 16px; }
 .ob-back, .ob-logo-sm {
   padding: 0; width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; display: grid; place-items: center;
@@ -670,4 +670,30 @@ button.ob-card:active:not(:disabled)::after { opacity: 1; }
   .ob-done-head .ob-lead { font-size: 16px; }
   .ob-ok-ring { transform: scale(1.25); margin-bottom: 18px; }
   .ob-theme-float { left: 32px; top: 28px; }
+}
+
+/* ═══ الترحيب: الشعار والعنوان في الوسط ═══ */
+.ob-login-intro { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ob-login-intro .ob-how { width: 100%; }
+.ob-login-intro .ob-how li { align-items: center; text-align: center; }
+.ob-theme-bar { justify-content: center; }
+
+/* ═══ الشريط العلويّ عند التمرير: زجاجٌ داكن رفيع باسم الصفحة ═══ */
+.ob-topbar { position: fixed; top: 0; left: 50%; z-index: 30; width: 100%; max-width: 520px; display: flex; align-items: center; gap: 10px;
+  height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 14px 0; color: #fff;
+  background: linear-gradient(180deg, rgba(11, 61, 58, .94), rgba(5, 36, 33, .9)); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+  border-bottom: 1px solid rgba(127, 214, 184, .16); box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+  transform: translate(-50%, -110%); opacity: 0; pointer-events: none; transition: transform .3s var(--ease), opacity .2s; }
+.ob-topbar.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.ob-topbar b { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob-topbar .ob-back { width: 38px; height: 38px; border-radius: 12px; }
+.ob-topbar-up { padding: 0; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); color: var(--mint); }
+:root[data-theme='dark'] .ob-topbar { background: linear-gradient(180deg, rgba(13, 30, 28, .92), rgba(8, 20, 19, .9)); }
+@media (min-width: 700px) { .ob-topbar { max-width: none; padding-inline: max(20px, calc((100% - 820px) / 2)); } }
+@media (min-width: 1024px) {
+  .ob-topbar { display: none; }
+  .ob-login-intro { align-items: flex-start; text-align: start; }
+  .ob-login-intro .ob-how li { align-items: flex-start; text-align: start; }
+  .ob-theme-bar { justify-content: flex-start; }
 }
