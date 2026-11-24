@@ -303,7 +303,6 @@ function NewPersonStep({ initial, onDone }) {
   const yr = Number(y)
   const yearOk = /^\d{4}$/.test(y) && yr <= nowY && yr >= nowY - 125
   const ready = nameOk && yearOk
-  const label = !nameOk ? (words.length && !/^[ء-يٱ-ۓ\s]+$/.test(name.trim()) ? 'الاسم بالأحرف العربية' : 'أكمل الاسم الثلاثي') : !yearOk ? 'أضف سنة الميلاد' : 'متابعة'
 
   const submit = (e) => {
     e.preventDefault()
@@ -318,7 +317,7 @@ function NewPersonStep({ initial, onDone }) {
     <form id="ob-new-form" ref={formRef} className="ob-body ob-narrow ob-gap-sm ob-anim ob-has-dock" onSubmit={submit} noValidate>
       <div className="ob-card ob-idcard">
         <div className="ob-field">
-          <label className="ob-label" htmlFor="ob-name">الاسم الثلاثي</label>
+          <label className="ob-label ob-label-id" htmlFor="ob-name">الاسم الثلاثي <span>{I.id} كما هو في الهوية</span></label>
           <div className={`ob-input ob-input-text${err?.field === 'name' ? ' is-error' : ''}`}>
             <input id="ob-name" ref={nameRef} value={name} autoComplete="name" placeholder="مثال: رنا محمد العلي" enterKeyHint="next"
               onChange={(e) => { setName(e.target.value); setErr(null) }}
@@ -351,7 +350,7 @@ function NewPersonStep({ initial, onDone }) {
       {(() => {
         const btn = (
           <button type="submit" form="ob-new-form" className={`ob-btn ob-dock-btn${ready ? ' is-ready' : ''}`}>
-            <span key={label} className="ob-dock-label">{label}</span>{ready && I.next}
+            متابعة {I.next}
           </button>
         )
         if (wide) return btn

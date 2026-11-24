@@ -781,3 +781,8 @@ button.ob-card:active:not(:disabled)::after { opacity: 1; }
 
 @media (min-width: 700px) { .ob-body.ob-has-dock { padding-bottom: 32px; } }
 @media (prefers-reduced-motion: reduce) { .ob-dock { transition: none; } }
+/* «الاسم الثلاثي — كما هو في الهوية» */
+.ob-label-id { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ob-label-id span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 10px; border-radius: 99px;
+  background: var(--t50); color: var(--t700); font-size: 11.5px; font-weight: 800; border: 1px solid rgba(20, 184, 166, .2); }
+.ob-label-id span svg { width: 15px; height: 15px; }
