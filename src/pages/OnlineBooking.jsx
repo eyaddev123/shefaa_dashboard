@@ -187,6 +187,8 @@ function Head({ title, sub, onBack, step, children, onLogout, mobile }) {
     <header className="ob-hero">
       <Aurora sparks={4} />
       <div className="ob-bar">
+        <div className="ob-side-brand"><span>{I.logo}</span><b>جمعية الشفاء الخيرية</b><small>العيادات · الحجز</small></div>
+        <span className="ob-br" aria-hidden="true" />
         {onBack ? <button type="button" className="ob-back" onClick={onBack} aria-label="رجوع">{I.back}</button> : <div className="ob-logo-sm">{I.logo}</div>}
         <div className="ob-bar-text"><h2>{title}</h2>{sub && <small>{sub}</small>}</div>
         <ThemeBtn />
@@ -213,7 +215,7 @@ function PersonStep({ me, onPick, onNew }) {
   const booked = (pid) => me.bookings.filter((b) => String(b.patient_id) === String(pid))
   if (!me.persons.length) {
     return (
-      <div className="ob-body ob-anim">
+      <div className="ob-body ob-narrow ob-anim">
         <div className="ob-empty-card">
           <div className="ob-empty-icon">{I.id}</div>
           <b>لا أسماء مسجّلة على هذا الرقم بعد</b>
@@ -226,6 +228,7 @@ function PersonStep({ me, onPick, onNew }) {
   }
   return (
     <div className="ob-body ob-anim">
+      <div className="ob-grid">
       {me.persons.map((p, i) => (
         <button key={p.id} type="button" className="ob-card ob-person" onClick={() => onPick(p)}>
           <span className={`ob-av ${AV_TONES[i % AV_TONES.length]}`}>{p.full_name.trim()[0]}</span>
@@ -239,6 +242,7 @@ function PersonStep({ me, onPick, onNew }) {
           <span className="ob-chev">{I.next}</span>
         </button>
       ))}
+      </div>
       <button type="button" className="ob-add" onClick={onNew}><span>{I.plus}</span>مريض آخر غير موجود في القائمة</button>
     </div>
   )
@@ -260,7 +264,7 @@ function NewPersonStep({ initial, onDone }) {
     onDone({ full_name: name.replace(/\s+/g, ' ').trim(), birth_year: yr })
   }
   return (
-    <form className="ob-body ob-gap ob-anim" onSubmit={submit} noValidate>
+    <form className="ob-body ob-narrow ob-gap ob-anim" onSubmit={submit} noValidate>
       <div>
         <label className="ob-label" htmlFor="ob-name">الاسم الثلاثي</label>
         <div className={`ob-input ob-input-text${err?.field === 'name' ? ' is-error' : ''}`}>
@@ -290,7 +294,7 @@ function DoctorStep({ data, day, onPick, busyId }) {
   const current = data.days.find((x) => x.day === day) || data.days[0]
   const specs = useMemo(() => [...new Set((current?.sessions || []).map((s) => s.specialty).filter(Boolean))], [current])
   useEffect(() => { if (spec && !specs.includes(spec)) setSpec('') }, [specs, spec])
-  if (!current) return <div className="ob-body ob-anim"><ClosedState data={data} /></div>
+  if (!current) return <div className="ob-body ob-narrow ob-anim"><ClosedState data={data} /></div>
   const list = current.sessions.filter((s) => !spec || s.specialty === spec)
   return (
     <div className="ob-body ob-anim">
@@ -300,6 +304,7 @@ function DoctorStep({ data, day, onPick, busyId }) {
           {specs.map((s) => <button type="button" key={s} className={`ob-chip${spec === s ? ' on' : ''}`} onClick={() => setSpec(s)}>{s}</button>)}
         </div>
       )}
+      <div className="ob-grid">
       {list.map((s) => {
         const low = !s.full && s.left <= 3
         return (
@@ -319,6 +324,7 @@ function DoctorStep({ data, day, onPick, busyId }) {
           </button>
         )
       })}
+      </div>
       {data.days.length === 1 && !data.tomorrow_open && (
         <p className="ob-hint ob-center">حجز الغد يُفتح الساعة {fmtTime(data.open_time)}</p>
       )}
@@ -367,7 +373,7 @@ function ConfirmStep({ preview, person, today, tomorrow, onConfirm, busy, err })
     : person.patient_id ? 'لا معاينة سابقة عند هذا الطبيب خلال مدّة المراجعة.'
       : 'إن كانت له معاينةٌ قريبة عند هذا الطبيب، يحوّلها الاستقبال إلى مراجعة.'
   return (
-    <div className="ob-body ob-gap-sm ob-anim">
+    <div className="ob-body ob-narrow ob-gap-sm ob-anim">
       <div className="ob-card ob-ticket-pre">
         <EtaBlock eta={s.eta} day={s.day} today={today} tomorrow={tomorrow} />
         <div className="ob-dash" />
@@ -455,7 +461,7 @@ function MineView({ me, token, onChanged, onBook }) {
   }
   if (!me.bookings.length) {
     return (
-      <div className="ob-body ob-anim">
+      <div className="ob-body ob-narrow ob-anim">
         <div className="ob-empty-card"><div className="ob-empty-icon">{I.book}</div><b>لا حجوزات قائمة</b><p>احجز دوراً لك أو لأحد أفراد عائلتك.</p></div>
         <div className="ob-grow" />
         <button type="button" className="ob-btn" onClick={onBook}>احجز الآن</button>
@@ -464,6 +470,7 @@ function MineView({ me, token, onChanged, onBook }) {
   }
   return (
     <div className="ob-body ob-anim">
+      <div className="ob-grid">
       {me.bookings.map((b) => {
         const st = STATUS_LINE(b), rel = relDay(b.day, me.today, me.tomorrow)
         return (
@@ -492,6 +499,7 @@ function MineView({ me, token, onChanged, onBook }) {
           </div>
         )
       })}
+      </div>
       {err && <p className="ob-error" role="alert">{err}</p>}
     </div>
   )
@@ -520,6 +528,7 @@ function LiveView({ mineToday }) {
       <p className="ob-live-stamp"><span className="ob-dot" /> مباشر — يتحدّث وحده{at ? ` · ${fmtTime(`${at.getHours()}:${at.getMinutes()}`)}` : ''}</p>
       {data.urgent_present && <div className="ob-note ob-note-warn">{I.info}<span>في العيادة حالةٌ إسعافية الآن — قد يتأخّر الدور قليلاً.</span></div>}
       {!data.board.length && <div className="ob-empty-card"><div className="ob-empty-icon">{I.live}</div><b>لا عيادات تعمل الآن</b><p>تظهر هنا أرقام الدور عند بدء الدوام.</p></div>}
+      <div className="ob-grid ob-grid-live">
       {data.board.map((c) => {
         const my = mine(c.doctor_name)
         return (
@@ -543,6 +552,7 @@ function LiveView({ mineToday }) {
           </div>
         )
       })}
+      </div>
     </div>
   )
 }
@@ -647,23 +657,26 @@ export default function OnlineBooking() {
   else if (step === 'confirm' && preview) body = <ConfirmStep preview={preview} person={person} today={today} tomorrow={tomorrow} onConfirm={confirm} busy={busy} err={err} />
 
   const mineCount = me?.bookings?.length || 0
-  // داخل خطوات الحجز (بعد اختيار المريض) يختفي الشريط السفلي: شاشةٌ واحدة بزرٍّ واحد، والرجوع من الرأس
+  // داخل خطوات الحجز (بعد اختيار المريض) يختفي الشريط السفلي على الجوال (CSS): شاشةٌ واحدة بزرٍّ واحد، والرجوع من الرأس
   const focused = tab === 'book' && ['new', 'doctor', 'confirm'].includes(step)
   return (
     <div className={`ob ob-app${focused ? ' is-focused' : ''}`}>
-      {head}
+      {/* الجوال: الرأس فوق والشريط ثابت تحت (ob-side بلا صندوق). الشاشة الكبيرة: عمودٌ جانبيّ داكن ثابت فيه الرأس والأقسام */}
+      <div className="ob-side">
+        {head}
+        <nav className="ob-tabs" aria-label="أقسام الموقع">
+          <button type="button" className={tab === 'book' ? 'on' : ''} aria-current={tab === 'book' ? 'page' : undefined}
+            onClick={() => { setTab('book'); if (step === 'done') restart() }}>{I.book}<span>احجز</span></button>
+          <button type="button" className={tab === 'mine' ? 'on' : ''} aria-current={tab === 'mine' ? 'page' : undefined}
+            onClick={() => { setTab('mine'); loadMe() }}>{I.list}<span>حجوزاتي</span>{mineCount > 0 && <em>{mineCount}</em>}</button>
+          <button type="button" className={tab === 'live' ? 'on' : ''} aria-current={tab === 'live' ? 'page' : undefined}
+            onClick={() => setTab('live')}>{I.live}<span>العيادة الآن</span></button>
+        </nav>
+      </div>
       <main className="ob-sheet" key={`${tab}-${step}`}>
         {body}
         {err && step !== 'confirm' && tab === 'book' && <p className="ob-error ob-error-float" role="alert">{err}</p>}
       </main>
-      {!focused && <nav className="ob-tabs" aria-label="أقسام الموقع">
-        <button type="button" className={tab === 'book' ? 'on' : ''} aria-current={tab === 'book' ? 'page' : undefined}
-          onClick={() => { setTab('book'); if (step === 'done') restart() }}>{I.book}<span>احجز</span></button>
-        <button type="button" className={tab === 'mine' ? 'on' : ''} aria-current={tab === 'mine' ? 'page' : undefined}
-          onClick={() => { setTab('mine'); loadMe() }}>{I.list}<span>حجوزاتي</span>{mineCount > 0 && <em>{mineCount}</em>}</button>
-        <button type="button" className={tab === 'live' ? 'on' : ''} aria-current={tab === 'live' ? 'page' : undefined}
-          onClick={() => setTab('live')}>{I.live}<span>العيادة الآن</span></button>
-      </nav>}
     </div>
   )
 }

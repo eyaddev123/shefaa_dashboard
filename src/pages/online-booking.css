@@ -540,3 +540,134 @@ button.ob-card:active:not(:disabled)::after { opacity: 1; }
   .ob-aurora .sp, .ob-ring, .ob-ripple, .ob-burst { display: none; }
   .ob-shine-text { -webkit-text-fill-color: #fff; background: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   التابلت واللابتوب — الجوال يبقى كما هو تماماً
+   ٧٠٠–١٠٢٣ (تابلت عمودي / جوال أفقي): الرأس بعرض الشاشة والمحتوى في عمودٍ أوسع، والبطاقات عمودين
+   ١٠٢٤+ (تابلت أفقي / لابتوب): عمودٌ جانبيّ داكن ثابت (الشعار، السؤال، الخطوات، الأقسام) والمحتوى بجانبه
+   ═══════════════════════════════════════════════════════════════════ */
+.ob-side { display: contents; }
+.ob-side-brand, .ob-br { display: none; }
+.ob-grid { display: flex; flex-direction: column; gap: 12px; }
+.ob-app.is-focused .ob-tabs { display: none; }
+
+@media (min-width: 700px) {
+  .ob { max-width: none; box-shadow: none; }
+  .ob-hero > .ob-bar, .ob-hero > .ob-steps { width: min(820px, calc(100% - 56px)); margin-inline: auto; padding-inline: 0; }
+  .ob-hero > .ob-bar { padding-top: 22px; padding-bottom: 20px; }
+  .ob-hero > .ob-days, .ob-hero > .ob-day-one { width: min(820px, calc(100% - 56px)); margin-inline: auto; }
+  .ob-bar-text h2 { font-size: 26px; }
+  .ob-bar-text small { font-size: 14px; }
+  .ob-sheet { border-radius: 30px 30px 0 0; }
+  .ob-sheet > .ob-body { width: min(876px, 100%); margin-inline: auto; padding: 32px 28px 28px; }
+  .ob-sheet > .ob-body.ob-narrow { width: min(620px, 100%); }
+  .ob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: stretch; }
+  .ob-grid > .ob-card { height: 100%; }
+  .ob-error-float { width: min(820px, calc(100% - 56px)); margin: 0 auto 20px; }
+  @media (hover: hover) {
+    button.ob-card:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(15, 31, 29, .05), 0 22px 44px rgba(15, 31, 29, .13); }
+    .ob-btn:hover:not(:disabled) { transform: translateY(-1px); }
+  }
+  /* الشريط السفلي: أزرارٌ بعرضٍ معقول في الوسط بدل تمدّدها على الشاشة كلّها */
+  .ob-tabs { max-width: none; justify-content: center; gap: 10px; }
+  .ob-tabs button { flex: 0 1 210px; flex-direction: row; justify-content: center; gap: 8px; font-size: 14.5px; min-height: 54px; }
+  .ob-tabs em { position: static; border: 0; }
+  /* الترحيب */
+  .ob-login-intro { width: min(820px, 100%); margin-inline: auto; padding: 0 28px; }
+  .ob-login h1 { font-size: 42px; }
+  .ob-how { max-width: 560px; }
+  .ob-how li { font-size: 14px; padding: 14px; }
+  .ob-login .ob-sheet { padding-inline: max(28px, calc((100% - 540px) / 2)); }
+  /* لا فراغ كبير بين الرقم والزرّ: الإبهام ليس عند أسفل التابلت */
+  .ob-login .ob-grow { flex: 0 0 6px; }
+  .ob-login .ob-sheet { padding-top: 40px; }
+  /* تمّ الحجز */
+  .ob-done-head, .ob-done-body { width: min(560px, 100%); margin-inline: auto; }
+  .ob-done-head h1 { font-size: 34px; }
+  .ob-closed { padding: 60px 10px; }
+}
+
+@media (min-width: 1024px) {
+  /* ── الهيكل: عمود جانبي ثابت + المحتوى ── */
+  .ob-app { display: grid; grid-template-columns: clamp(360px, 34vw, 500px) minmax(0, 1fr); align-items: start; min-height: 100vh; }
+  .ob-side { display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden;
+    background: var(--t950); box-shadow: 1px 0 0 rgba(255, 255, 255, .04), 18px 0 60px rgba(6, 39, 36, .18); z-index: 3; }
+  .ob-side > .ob-hero { flex: 1; min-height: 0; overflow-y: auto; padding: 34px 36px 24px; display: flex; flex-direction: column; }
+  .ob-side > .ob-hero::after { -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 70%); mask-image: linear-gradient(to bottom, #000 0%, transparent 70%); }
+  .ob-hero > .ob-bar, .ob-hero > .ob-steps, .ob-hero > .ob-days, .ob-hero > .ob-day-one { width: 100%; margin-inline: 0; }
+
+  /* الشعار فوق، ثمّ الرجوع والسؤال بخطٍّ كبير */
+  .ob-hero > .ob-bar { flex-wrap: wrap; padding: 0; row-gap: 0; }
+  .ob-side-brand { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; flex: 1; min-width: 0; order: 1; }
+  .ob-side-brand > span { grid-row: span 2; width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center;
+    background: linear-gradient(145deg, rgba(127, 214, 184, .35), rgba(20, 184, 166, .12)); border: 1px solid rgba(255, 255, 255, .2);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .22); }
+  .ob-side-brand > span svg { width: 28px; height: 28px; }
+  .ob-side-brand b { font-size: 15.5px; font-weight: 800; line-height: 1.3; }
+  .ob-side-brand small { font-size: 12.5px; color: var(--mint); font-weight: 700; }
+  .ob-bar .ob-theme { order: 2; }
+  .ob-bar .ob-num { order: 3; }
+  .ob-br { display: block; order: 4; flex-basis: 100%; height: 0; }
+  .ob-bar .ob-logo-sm { display: none; }
+  .ob-bar .ob-back { order: 5; margin-top: 44px; align-self: flex-start; }
+  .ob-bar .ob-bar-text { order: 6; flex: 1 1 0; margin-top: 44px; }
+  .ob-bar .ob-back + .ob-bar-text { padding-top: 0; }
+  .ob-bar-text h2 { font-size: 34px; line-height: 1.25; letter-spacing: -.4px; }
+  .ob-bar-text small { font-size: 15px; white-space: normal; margin-top: 6px; line-height: 1.7; }
+  .ob-hero > .ob-steps { padding: 0; margin-top: 30px; }
+  .ob-steps span { font-size: 13px; }
+  .ob-hero > .ob-days, .ob-hero > .ob-day-one { margin: 26px 0 0; }
+  .ob-days button { padding: 12px 6px; }
+
+  /* الأقسام: داخل العمود الداكن، أسفله */
+  .ob-side > .ob-tabs { position: static; transform: none; width: auto; max-width: none; flex-direction: column; gap: 6px; justify-content: flex-start;
+    background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-top: 1px solid rgba(255, 255, 255, .08); padding: 16px 28px 26px; }
+  .ob-app.is-focused .ob-tabs { display: flex; }
+  .ob-side > .ob-tabs button { flex: none; justify-content: flex-start; gap: 14px; min-height: 52px; padding: 0 16px; font-size: 15.5px;
+    color: rgba(255, 255, 255, .66); }
+  .ob-side > .ob-tabs button:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+  .ob-side > .ob-tabs button.on { background: rgba(255, 255, 255, .1); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+  .ob-side > .ob-tabs button.on svg { color: var(--mint); transform: none; }
+  .ob-side > .ob-tabs em { margin-inline-start: auto; background: var(--mint); color: var(--t950); border: 0; }
+  :root[data-theme='dark'] .ob-side > .ob-tabs { background: transparent; border-top-color: rgba(255, 255, 255, .07); }
+  :root[data-theme='dark'] .ob-side > .ob-tabs em { color: #04201d; }
+
+  /* هالاتٌ أكبر تناسب العمود الطويل */
+  .ob-side .ob-aurora .a1 { width: 560px; height: 560px; top: -220px; right: -200px; }
+  .ob-side .ob-aurora .a2 { width: 520px; height: 520px; bottom: -160px; left: -180px; }
+  .ob-side .ob-aurora .a3 { width: 380px; height: 380px; top: 38%; left: 15%; }
+
+  /* المحتوى */
+  .ob-app > .ob-sheet { margin: 0; border-radius: 0; min-height: 100vh; min-height: 100dvh; padding: 0 !important; animation: ob-in .4s var(--ease) both; }
+  .ob-app .ob-sheet > .ob-body { width: min(980px, 100%); padding: 56px 52px 56px; gap: 16px; }
+  .ob-app .ob-sheet > .ob-body.ob-narrow { width: min(640px, 100%); }
+  .ob-app .ob-grow { display: none; }
+  .ob-app .ob-body > .ob-btn { margin-top: 10px; }
+  .ob-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .ob-grid-live { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+  .ob-error-float { width: min(876px, calc(100% - 104px)); }
+
+  /* الترحيب: نصفٌ داكن بالشعار والعنوان، ونصفٌ للرقم */
+  .ob-login { display: grid; grid-template-columns: minmax(440px, 52%) minmax(0, 1fr); min-height: 100vh; }
+  .ob-login .ob-hero-tall { min-height: 100vh; min-height: 100dvh; align-items: center; padding: 90px 0 60px; }
+  .ob-login-intro { padding: 0 clamp(40px, 6vw, 96px); width: 100%; }
+  .ob-login .ob-logo { width: 92px; height: 92px; border-radius: 28px; }
+  .ob-login .ob-logo svg { width: 46px; height: 46px; }
+  .ob-login .ob-kicker { font-size: 15px; margin-top: 30px; }
+  .ob-login h1 { font-size: clamp(44px, 4.2vw, 62px); line-height: 1.22; }
+  .ob-how { margin-top: 34px !important; max-width: 600px; }
+  .ob-theme-bar { left: 32px; right: auto; top: 28px; }
+  .ob-login .ob-sheet { margin: 0; border-radius: 0; justify-content: center; padding: 64px max(56px, calc((100% - 460px) / 2)); }
+  .ob-login .ob-grow { display: none; }
+  .ob-login .ob-q { font-size: 26px; }
+  .ob-login .ob-btn { margin-top: 14px; }
+
+  /* تمّ الحجز: الاحتفال في جهة والتذكرة في الأخرى */
+  .ob-done .ob-hero-fill { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); align-content: center; align-items: center;
+    column-gap: clamp(40px, 6vw, 110px); padding: 60px max(56px, calc((100% - 1160px) / 2)); }
+  .ob-done-head, .ob-done-body { width: 100%; margin: 0; padding: 0; }
+  .ob-done-head h1 { font-size: 46px; }
+  .ob-done-head .ob-lead { font-size: 18px; }
+  .ob-ok-ring { transform: scale(1.25); margin-bottom: 18px; }
+  .ob-theme-float { left: 32px; top: 28px; }
+}
