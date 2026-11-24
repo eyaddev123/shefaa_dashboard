@@ -697,3 +697,24 @@ button.ob-card:active:not(:disabled)::after { opacity: 1; }
   .ob-login-intro .ob-how li { align-items: flex-start; text-align: start; }
   .ob-theme-bar { justify-content: flex-start; }
 }
+
+/* ═══ «العيادة الآن» بلا إطارات: كلّ عيادة قسمٌ مفتوح يفصله خطٌّ رفيع ═══ */
+.ob .ob-live, :root[data-theme='dark'] .ob .ob-live {
+  background: none; border: 0; border-radius: 0; box-shadow: none; padding: 18px 2px 20px; border-bottom: 1px solid var(--line); }
+.ob .ob-grid-live > .ob-live:last-child { border-bottom: 0; }
+.ob .ob-live::after { display: none; }
+.ob-grid-live { gap: 0; }
+.ob-live-stamp + .ob-grid-live, .ob-note + .ob-grid-live { margin-top: -6px; }
+@media (min-width: 700px) {
+  .ob-grid-live { column-gap: 40px; row-gap: 0; }
+  .ob .ob-grid-live > .ob-live:last-child { border-bottom: 1px solid var(--line); }
+}
+
+/* ═══ الشريط العلويّ عند التمرير: بلون الصفحة نفسها (زجاج فاتح/داكن) لا أخضر ═══ */
+.ob-topbar { color: var(--ink); background: rgba(242, 246, 245, .84); border-bottom: 1px solid var(--line); box-shadow: 0 6px 20px rgba(15, 31, 29, .06); }
+.ob-topbar .ob-back, .ob-topbar-up { background: var(--card); border: 1px solid var(--line); color: var(--ink2); box-shadow: none; }
+.ob-topbar-up { color: var(--t700); }
+:root[data-theme='dark'] .ob-topbar { background: rgba(13, 21, 20, .82); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+/* رأسٌ بلا خطوات (حجوزاتي/العيادة الآن): مسافةٌ تحت العنوان كي لا تقصّ الورقةُ السطرَ الثاني */
+.ob-hero > .ob-bar:last-child { padding-bottom: 34px; }
+@media (min-width: 1024px) { .ob-hero > .ob-bar:last-child { padding-bottom: 0; } }
