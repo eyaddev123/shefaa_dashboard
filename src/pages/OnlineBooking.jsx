@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import './online-booking.css'
 import { latinize } from '../latin-input.js'
 import { setThemePref } from '../theme.js'
@@ -249,58 +250,114 @@ function PersonStep({ me, onPick, onNew }) {
 }
 
 // ═══ ١-ب) مريض جديد: الاسم الثلاثي كما في الهوية + سنة الميلاد (تُكتب باليد، بأرقام إنجليزية) ═══
+// بطاقةٌ كالهوية؛ الاسم يتوزّع حيّاً على «الاسم · اسم الأب · الكنية»، والعمر يظهر مع السنة،
+// والزرّ في مرسىً سفليّ يركب فوق الكيبورد حين يفتح ويقول ما الناقص حتى يكتمل.
+const ageText = (n) => (n < 1 ? 'أقلّ من سنة' : n === 1 ? 'سنة واحدة' : n === 2 ? 'سنتان' : n <= 10 ? `${n} سنوات` : `${n} سنة`)
+function useKeyboardInset() {
+  const [kb, setKb] = useState(0)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return undefined
+    const upd = () => { const d = window.innerHeight - vv.height - vv.offsetTop; setKb(d > 80 ? Math.round(d) : 0) }
+    vv.addEventListener('resize', upd); vv.addEventListener('scroll', upd); upd()
+    return () => { vv.removeEventListener('resize', upd); vv.removeEventListener('scroll', upd) }
+  }, [])
+  return kb
+}
 function NewPersonStep({ initial, onDone }) {
   const nowY = new Date().getFullYear()
   const [name, setName] = useState(initial?.full_name || '')
   const [y, setY] = useState(initial?.birth_year ? String(initial.birth_year) : '')
   const [err, setErr] = useState(null)
-  // الكيبورد: حين تُكتب البيانات يبقى زرّ «متابعة» ظاهراً فوقه (أندرويد يصغّر النافذة، وiOS يصغّر visualViewport)
-  const formRef = useRef(null), btnRef = useRef(null)
+  const [host, setHost] = useState(null)
+  const kb = useKeyboardInset()
+  const formRef = useRef(null), dockRef = useRef(null), nameRef = useRef(null), yearRef = useRef(null)
+  // الجوال وحده: مرسى ثابت أسفل الشاشة (يُرسَم في .ob-app كي لا يتحرّك مع انزلاق المحتوى). التابلت واللابتوب: الزرّ تحت البطاقة
+  const [wide, setWide] = useState(() => window.matchMedia?.('(min-width: 700px)').matches || false)
+  useEffect(() => {
+    setHost(document.querySelector('.ob-app'))
+    const mq = window.matchMedia?.('(min-width: 700px)')
+    if (!mq) return undefined
+    const on = () => setWide(mq.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq.removeEventListener?.('change', on)
+  }, [])
+  // الخانة المكتوب فيها تبقى ظاهرةً فوق المرسى والكيبورد
   useEffect(() => {
     const show = () => {
-      const bt = btnRef.current, vv = window.visualViewport
-      if (!bt || !formRef.current?.contains(document.activeElement)) return
-      const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight
-      const d = bt.getBoundingClientRect().bottom + 14 - bottom
+      const el = document.activeElement, vv = window.visualViewport
+      if (!el || !formRef.current?.contains(el)) return
+      const bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight) - (dockRef.current?.offsetHeight || 0) - 14
+      const d = el.getBoundingClientRect().bottom - bottom
       if (d > 0) window.scrollBy({ top: d, behavior: 'smooth' })
     }
-    const later = () => { setTimeout(show, 300); setTimeout(show, 650) }
+    const later = () => { setTimeout(show, 280); setTimeout(show, 620) }
     const f = formRef.current
     f?.addEventListener('focusin', later)
-    window.visualViewport?.addEventListener('resize', show)
-    window.addEventListener('resize', show)
-    return () => { f?.removeEventListener('focusin', later); window.visualViewport?.removeEventListener('resize', show); window.removeEventListener('resize', show) }
+    window.visualViewport?.addEventListener('resize', later)
+    return () => { f?.removeEventListener('focusin', later); window.visualViewport?.removeEventListener('resize', later) }
   }, [])
+
+  const words = name.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
+  const nameOk = !nameError(name)
+  const yr = Number(y)
+  const yearOk = /^\d{4}$/.test(y) && yr <= nowY && yr >= nowY - 125
+  const ready = nameOk && yearOk
+  const label = !nameOk ? (words.length && !/^[ء-يٱ-ۓ\s]+$/.test(name.trim()) ? 'الاسم بالأحرف العربية' : 'أكمل الاسم الثلاثي') : !yearOk ? 'أضف سنة الميلاد' : 'متابعة'
+
   const submit = (e) => {
     e.preventDefault()
     const ne = nameError(name)
-    if (ne) { setErr({ field: 'name', msg: ne }); return }
-    const yr = Number(y)
-    if (!/^\d{4}$/.test(String(y))) { setErr({ field: 'year', msg: 'اكتب سنة الميلاد بأربعة أرقام، مثل 2004' }); return }
-    if (yr > nowY || yr < nowY - 125) { setErr({ field: 'year', msg: `سنة الميلاد بين ${nowY - 125} و${nowY}` }); return }
+    if (ne) { setErr({ field: 'name', msg: ne }); nameRef.current?.focus(); return }
+    if (!/^\d{4}$/.test(String(y))) { setErr({ field: 'year', msg: 'اكتب سنة الميلاد بأربعة أرقام، مثل 2004' }); yearRef.current?.focus(); return }
+    if (yr > nowY || yr < nowY - 125) { setErr({ field: 'year', msg: `سنة الميلاد بين ${nowY - 125} و${nowY}` }); yearRef.current?.focus(); return }
     onDone({ full_name: name.replace(/\s+/g, ' ').trim(), birth_year: yr })
   }
+  const segs = [['الاسم', words[0]], ['اسم الأب', words[1]], ['الكنية', words.slice(2).join(' ')]]
   return (
-    <form ref={formRef} className="ob-body ob-narrow ob-gap-sm ob-anim" onSubmit={submit} noValidate>
-      <div>
-        <label className="ob-label" htmlFor="ob-name">الاسم الثلاثي</label>
-        <div className={`ob-input ob-input-text${err?.field === 'name' ? ' is-error' : ''}`}>
-          <input id="ob-name" value={name} autoComplete="name" placeholder="مثال: رنا محمد العلي"
-            onChange={(e) => { setName(e.target.value); setErr(null) }} autoFocus />
+    <form id="ob-new-form" ref={formRef} className="ob-body ob-narrow ob-gap-sm ob-anim ob-has-dock" onSubmit={submit} noValidate>
+      <div className="ob-card ob-idcard">
+        <div className="ob-field">
+          <label className="ob-label" htmlFor="ob-name">الاسم الثلاثي</label>
+          <div className={`ob-input ob-input-text${err?.field === 'name' ? ' is-error' : ''}`}>
+            <input id="ob-name" ref={nameRef} value={name} autoComplete="name" placeholder="مثال: رنا محمد العلي" enterKeyHint="next"
+              onChange={(e) => { setName(e.target.value); setErr(null) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); yearRef.current?.focus() } }} autoFocus />
+          </div>
+          <div className="ob-segs" aria-hidden="true">
+            {segs.map(([k, w], i) => (
+              <div key={k} className={`ob-seg${w ? ' on' : ''}`} style={{ '--d': `${i * 60}ms` }}>
+                <small>{k}</small>
+                <b key={w || '-'}>{w || '…'}</b>
+              </div>
+            ))}
+          </div>
+          {err?.field === 'name' && <p className="ob-error" role="alert">{err.msg}</p>}
         </div>
-        <p className="ob-hint">كما في الهوية: الاسم، ثمّ اسم الأب، ثمّ الكنية</p>
-      </div>
-      <div>
-        <label className="ob-label" htmlFor="ob-year">سنة الميلاد</label>
-        <div className={`ob-input ob-input-year${err?.field === 'year' ? ' is-error' : ''}`} dir="ltr">
-          <input id="ob-year" type="text" inputMode="numeric" autoComplete="bday-year" maxLength={4} placeholder="2004"
-            value={y} onChange={(e) => { setY(latinize(e.target.value).replace(/\D/g, '').slice(0, 4)); setErr(null) }} />
+        <div className="ob-idcard-line" />
+        <div className="ob-field">
+          <label className="ob-label" htmlFor="ob-year">سنة الميلاد</label>
+          <div className="ob-year-row">
+            <div className={`ob-input ob-input-year${err?.field === 'year' ? ' is-error' : ''}`} dir="ltr">
+              <input id="ob-year" ref={yearRef} type="text" inputMode="numeric" autoComplete="bday-year" maxLength={4} placeholder="2004" enterKeyHint="done"
+                value={y} onChange={(e) => { setY(latinize(e.target.value).replace(/\D/g, '').slice(0, 4)); setErr(null) }} />
+            </div>
+            {yearOk && <span className="ob-age" key={y}><small>العمر</small><b>{ageText(nowY - yr)}</b></span>}
+          </div>
+          {err?.field === 'year' && <p className="ob-error" role="alert">{err.msg}</p>}
         </div>
       </div>
-      {err && <p className="ob-error" role="alert">{err.msg}</p>}
-      {/* الزرّ تحت الخانتين مباشرةً لا أسفل الشاشة: حين يفتح الكيبورد يبقى ظاهراً فوقه */}
-      <button ref={btnRef} className="ob-btn">متابعة {I.next}</button>
-      <div className="ob-note">{I.info}<span>إن كان مسجّلاً عندنا من قبل، يُربط بملفّه وتُحسب له المراجعة إن كانت له.</span></div>
+      <p className="ob-soft">{I.info}<span>إن كان مسجّلاً عندنا من قبل، يُربط بملفّه وتُحسب له المراجعة إن كانت له.</span></p>
+      {(() => {
+        const btn = (
+          <button type="submit" form="ob-new-form" className={`ob-btn ob-dock-btn${ready ? ' is-ready' : ''}`}>
+            <span key={label} className="ob-dock-label">{label}</span>{ready && I.next}
+          </button>
+        )
+        if (wide) return btn
+        return host && createPortal(
+          <div ref={dockRef} className={`ob-dock${kb ? ' kb' : ''}`} style={{ transform: kb ? `translateY(${-kb}px)` : undefined }}>{btn}</div>, host)
+      })()}
     </form>
   )
 }

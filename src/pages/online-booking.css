@@ -725,3 +725,59 @@ button.ob-card:active:not(:disabled)::after { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .ob-tabs::before { transition: none; } }
 .ob-sheet { overflow-x: hidden; overflow-x: clip; }
+
+/* ═══ مريض جديد: بطاقةٌ كالهوية + مرسى سفليّ يركب فوق الكيبورد ═══ */
+.ob-idcard { position: relative; overflow: hidden; padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 4px; }
+.ob-idcard::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px;
+  background: linear-gradient(90deg, var(--t500), var(--mint), var(--gold)); opacity: .9; }
+.ob-idcard-wm { position: absolute; left: -18px; top: -14px; color: var(--t600); opacity: .06; pointer-events: none; }
+.ob-idcard-wm svg { width: 132px; height: 132px; }
+.ob-idcard-line { height: 1px; margin: 10px 0 8px; background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 11px); }
+.ob-field { display: flex; flex-direction: column; gap: 8px; position: relative; }
+.ob-field .ob-label { margin-bottom: 0; }
+
+/* الاسم يتوزّع حيّاً على ثلاث خانات */
+.ob-segs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ob-seg { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 7px 9px 8px; border-radius: 12px; min-width: 0;
+  background: color-mix(in srgb, var(--page) 70%, transparent); border: 1px dashed var(--line);
+  transition: background .35s var(--ease), border-color .35s, transform .35s var(--ease); transition-delay: var(--d, 0ms); }
+.ob-seg small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.ob-seg b { font-size: 13.5px; font-weight: 800; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .55; }
+.ob-seg.on { background: var(--t50); border: 1px solid rgba(20, 184, 166, .32); transform: translateY(-1px); }
+.ob-seg.on small { color: var(--t700); }
+.ob-seg.on b { color: var(--ink); opacity: 1; animation: ob-pop .28s var(--ease) both; }
+.ob-seg.on::after { content: ""; position: absolute; top: 8px; left: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--t500);
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, .18); animation: ob-pop .3s var(--ease) both; }
+@keyframes ob-pop { from { opacity: 0; transform: scale(.85) } to { opacity: 1; transform: none } }
+
+/* السنة والعمر في سطر */
+.ob-year-row { display: flex; align-items: stretch; gap: 10px; }
+.ob-year-row .ob-input-year { flex: 0 1 190px; }
+.ob-age { display: flex; flex-direction: column; justify-content: center; padding: 0 14px; border-radius: 16px; background: var(--t50);
+  border: 1px solid rgba(20, 184, 166, .25); animation: ob-age-in .38s var(--ease) both; }
+.ob-age small { font-size: 11px; font-weight: 700; color: var(--t700); }
+.ob-age b { font-size: 15px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+@keyframes ob-age-in { from { opacity: 0; transform: translateX(-10px) scale(.96) } to { opacity: 1; transform: none } }
+
+.ob-soft { display: flex; gap: 8px; align-items: flex-start; padding: 2px 6px; font-size: 12.5px; line-height: 1.75; color: var(--muted); font-weight: 600; }
+.ob-soft svg { width: 17px; height: 17px; flex-shrink: 0; margin-top: 2px; color: var(--t600); opacity: .8; }
+
+/* المرسى: أسفل الشاشة دائماً، ويصعد فوق الكيبورد بانزلاق */
+.ob-body.ob-has-dock { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+.ob-dock { position: fixed; z-index: 25; bottom: 0; left: 0; right: 0; margin: 0 auto; max-width: 520px;
+  padding: 26px 18px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--page) 58%, color-mix(in srgb, var(--page) 0%, transparent));
+  transition: transform .26s cubic-bezier(.2, .8, .2, 1); animation: ob-dock-in .5s .1s var(--ease) both; pointer-events: none; }
+.ob-dock.kb { padding-bottom: 10px; }
+.ob-dock > * { pointer-events: auto; }
+@keyframes ob-dock-in { from { opacity: 0; transform: translateY(24px) } to { opacity: 1 } }
+.ob-dock-btn { width: 100%; transition: background .35s, box-shadow .35s, color .35s, transform .12s; }
+.ob .ob-dock-btn:not(.is-ready) { background: var(--card); color: var(--ink2); box-shadow: inset 0 0 0 1.5px var(--line), 0 8px 24px rgba(15, 31, 29, .06); }
+.ob .ob-dock-btn:not(.is-ready)::before { display: none; }
+.ob-dock-btn.is-ready { animation: ob-ready .5s var(--ease) both; }
+@keyframes ob-ready { 0% { transform: scale(.98) } 55% { transform: scale(1.015) } 100% { transform: none } }
+.ob-dock-label { display: inline-block; animation: ob-title-in .3s var(--ease) both; }
+:root[data-theme='dark'] .ob .ob-dock-btn:not(.is-ready) { background: #16211f; color: #b3c6c2; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .09); }
+
+@media (min-width: 700px) { .ob-body.ob-has-dock { padding-bottom: 32px; } }
+@media (prefers-reduced-motion: reduce) { .ob-dock { transition: none; } }
