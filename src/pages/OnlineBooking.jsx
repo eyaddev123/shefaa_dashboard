@@ -388,7 +388,6 @@ function ConfirmStep({ preview, person, today, tomorrow, onConfirm, busy, err })
         <div className="ob-vt-row"><span className="ob-vt-k">نوع الزيارة</span><b className="ob-vt-v">{VISIT[preview.visit_type]}</b><span className="ob-price">{fmtMoney(preview.fee)}</span></div>
         <p>{why}</p>
       </div>
-      <div className="ob-note">{I.info}<span><b>الدور لمن يصل أوّلاً.</b> الوقت تقريبي لتعرف متى تأتي — تعال قبله بقليل، وأحضر الهوية.</span></div>
       {err && <p className="ob-error" role="alert">{err}</p>}
       <div className="ob-grow" />
       <button type="button" className="ob-btn" disabled={busy} onClick={onConfirm}>{busy ? <span className="ob-spin" /> : 'تأكيد الحجز'}</button>
