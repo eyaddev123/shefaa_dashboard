@@ -552,6 +552,13 @@ function MineView({ me, token, onChanged, onBook }) {
               <div><b>{b.full_name}</b><span className="ob-muted">{clinicTitle(b.specialty)} · د. {b.doctor_name}</span></div>
               <span className="ob-pill t">{VISIT[b.visit_type] || 'زيارة'}</span>
             </div>
+            {/* تغيّر وقت الطبيب لهذا اليوم بعد أن حجز (تعديل المسؤولة) — والوقت التقريبي أُزيح تلقائياً */}
+            {b.time_was && b.status === 'waiting' && !b.apologized && (
+              <div className="ob-changed" role="status">
+                <span className="ob-changed-ic">{I.clock}</span>
+                <span>تغيّر وقت الطبيب: صار يبدأ <b>{fmtTime(b.start_time)}</b> بدل {fmtTime(b.time_was)}</span>
+              </div>
+            )}
             {st ? <div className={`ob-status ${st.cls}`}>{st.text}</div> : (
               <div className="ob-mine-eta">
                 <span>{rel ? `${rel} · ` : ''}{fmtDay(b.day)}</span>

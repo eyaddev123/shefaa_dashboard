@@ -7,6 +7,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { api, APPOINTMENT_STATUSES, STAFF_BOOKING_TYPES, VISIT_TYPES, REGULAR_VISIT_TYPES, PROCEDURE_ONLY, PRIORITIES, DELAY_CAUSES, WEEKDAYS, addDays, todayLocal, fmtMoney, fmtTime, fmtDay, toLatinDigits, cleanMobile, mobileError } from '../api.js'
 import MobileInput from '../components/MobileInput.jsx'
 import { openNoShowWhatsApp, NoShowHistoryBadge } from '../components/NoShowWhatsApp.jsx'
+import TimeChangeNotice from '../components/TimeChangeNotice.jsx'
 import { usePatientSearch, PatientDropdown, SameNameConfirm, MobileUpdateAsk, blockedName, nameCharsError } from '../components/PatientPicker.jsx'
 import { AttendanceBadge, urgentRowClass, isAttendanceSession, usePolling, fmtClock, FlowModeTag, FLOW_MODE_LABELS,
   AttendanceNumber, turnLabel, fmtTimeOfDay } from '../attendance-ui.jsx'
@@ -1801,6 +1802,7 @@ export default function SessionQueue() {
 
       <FlowModeMismatch data={data} onChanged={load} onError={showToast} />
       <UnstartedAlert data={data} />
+      {canAct && <TimeChangeNotice sessionId={id} refreshKey={`${data.start_time}|${data.end_time}`} />}
 
       {attendance ? (
         <>

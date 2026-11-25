@@ -43,7 +43,7 @@ function WhatsAppIcon() {
 }
 
 // صفٌّ لمريضٍ واحد: الاسم، والسبب إن تعذّر، وزرّ واتساب
-function MessageRow({ m, opened, onOpened, showText }) {
+export function MessageRow({ m, opened, onOpened, showText }) {
   if (m.error) return <div className="nsw-row"><b>{m.full_name || `الحجز ${m.appointment_id}`}</b><p className="error">{m.error}</p></div>
   return (
     <div className="nsw-row">

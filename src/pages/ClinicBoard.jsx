@@ -145,6 +145,7 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(null)
   const [apologizing, setApologizing] = useState(null)   // الدكتور قيد التعليم
+  const [editing, setEditing] = useState(null)           // الدكتور قيد «تعديل اليوم»
   const [askUndo, setAskUndo] = useState(null)           // {doctor, warning} بعد جلسةٍ يدوية
   const [exportTo, setExportTo] = useState('')           // مدى التصدير: فارغ = يومٌ واحد
   const [exporting, setExporting] = useState(null)
@@ -249,7 +250,7 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
       {err && <p className="error">{err}</p>}
       <table className="rtable">
         <thead>
-          <tr><th>الدكتور</th><th>الاختصاص</th><th>الوقت</th><th>الغرفة</th><th>الحالة</th><th></th></tr>
+          <tr><th>الدكتور</th><th>الاختصاص</th><th>الوقت</th><th className="num">العدد</th><th>الغرفة</th><th>الحالة</th><th></th></tr>
         </thead>
         <tbody>
           {data.doctors.map((d) => (
@@ -258,6 +259,14 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
               <td data-label="الاختصاص">{d.specialty || '—'}</td>
               <td className="num" data-label="الوقت">
                 {d.start_time ? <bdi dir="ltr">{d.start_time} – {d.end_time}</bdi> : <span className="muted">جلسة يدوية</span>}
+                {d.day_override?.time_changed && (
+                  <span className="dd-was" title={d.day_override.reason || ''}>بدل <bdi dir="ltr">{d.day_override.orig.start_time} – {d.day_override.orig.end_time}</bdi></span>
+                )}
+              </td>
+              <td className="num dd-cap" data-label="العدد">
+                <span className={d.capacity != null && d.capacity_used >= d.capacity ? 'is-full' : ''}>
+                  {d.session_id ? `${d.capacity_used}${d.capacity != null ? ` من ${d.capacity}` : ''}` : (d.capacity != null ? d.capacity : 'بلا حدّ')}</span>
+                {d.online_capacity > 0 && <small>الموقع {d.session_id ? `${d.online_used} من ` : ''}{d.online_capacity}</small>}
               </td>
               <td className="num" data-label="الغرفة">
                 {canEdit
@@ -276,6 +285,10 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
                 {d.apologized && d.apology_reason && (
                   <span className="muted" style={{ marginInlineStart: 6 }}>{d.apology_reason}</span>
                 )}
+                {!d.apologized && d.day_override?.changed && (
+                  <span className="dd-ov" title={`من جدول الدوام: ${d.day_override.orig.start_time} – ${d.day_override.orig.end_time} · ${capText(d.day_override.orig.capacity, d.day_override.orig.online_capacity)}${d.day_override.by ? ` — عدّلته ${d.day_override.by}` : ''}`}>
+                    معدَّل لهذا اليوم{d.day_override.reason ? `: ${d.day_override.reason}` : ''}</span>
+                )}
               </td>
               <td className="rt-actions">
                 {/* التصدير متاحٌ لمن يراه (مشرف/مدير/مجلس) لا لمن يُعدّل وحده */}
@@ -291,6 +304,10 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
                     disabled={busy === d.doctor_id} onClick={() => undo(d)}>تراجع</button>
                 ) : (
                   <>
+                    {d.start_time && !(d.off_week && !d.session_id) && date >= todayLocal() && (
+                      <button className="ghost dd-edit-btn" disabled={busy === d.doctor_id}
+                        onClick={() => setEditing(d)}>تعديل اليوم</button>
+                    )}
                     <button className="ghost" style={{ padding: '3px 10px', fontSize: 11.5 }}
                       disabled={busy === d.doctor_id} onClick={() => setApologizing(d)}>معتذر</button>
                     {d.off_week && !d.session_id && (
@@ -305,6 +322,15 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
         </tbody>
       </table>
 
+      {editing && (
+        <DayEditDialog doctor={editing} date={date} onClose={() => setEditing(null)}
+          onSaved={async (r) => {
+            setEditing(null)
+            showToast(r.shifted ? `حُفظ لهذا اليوم — زِيحت أوقات ${r.shifted} من المحجوزين، والاستقبال تبلّغهم من الدور`
+              : r.override ? 'حُفظ لهذا اليوم' : 'رجع لجدول الدوام', 'success', 4500)
+            await load(); onChanged()
+          }} />
+      )}
       {apologizing && (
         <ApologyDialog doctor={apologizing} date={date}
           onClose={() => setApologizing(null)} onDone={afterApology} />
@@ -403,6 +429,11 @@ function ClinicsTab({ sessions, rooms, role, date, canCloseSession, onOpen, onCh
                 <td className="num" data-label="الوقت">
                   <bdi dir="ltr">{fmtTime(s.start_time)} – {fmtTime(s.end_time)}</bdi>
                   {s.flow_mode !== 'attendance' && <div className="cbx-mode"><FlowModeTag mode={s.flow_mode} /></div>}
+                  {s.day_override && (
+                    <div className="cbx-ov" title={`من جدول الدوام: ${s.day_override.orig.start_time} – ${s.day_override.orig.end_time} · ${capText(s.day_override.orig.capacity, s.day_override.orig.online_capacity)}`}>
+                      {s.day_override.time_changed ? <>بدل <bdi dir="ltr">{s.day_override.orig.start_time}</bdi></> : 'معدَّل اليوم'}
+                      {s.day_override.reason ? ` · ${s.day_override.reason}` : ''}</div>
+                  )}
                 </td>
                 <td data-label="الحالة"><span className={`cbx-state is-${st.tone}`}>{st.label}</span></td>
                 <td className="num cbx-cap" data-label="العدد">
@@ -476,6 +507,103 @@ function CapacityDialog({ session: s, onClose, onSaved }) {
       </form>
     </Modal>
   )
+}
+
+// ═══ تعديل هذا اليوم لطبيب: الوقت والسعة وحصّة الموقع (فرع online-booking، 2026-11-25) ═══
+// «من الدكاترة والاعتذارات تقدر تعمل أي شي لهذا اليوم… وهي ما بتكون الحالة الأوفيشنال»:
+// جدول الدوام في صفحة الدكتور لا يُمسّ. قبل التوليد يُحفظ لليوم، وبعده يُطبَّق على الجلسة،
+// والمحجوزون يُزاحون بفرق البداية (الخادم) وتظهر للاستقبال قائمةٌ لإبلاغهم.
+const hmToMin = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null }
+const minToHm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`
+const shiftHm = (t, d) => { const n = hmToMin(t); return n == null ? t : minToHm(Math.max(0, Math.min(23 * 60 + 59, n + d))) }
+const capText = (cap, onl) => `${cap != null ? `${cap} مريض` : 'بلا حدّ'}${onl ? ` · الموقع ${onl}` : ''}`
+
+function DayEditDialog({ doctor: d, date, onClose, onSaved }) {
+  const ov = d.day_override
+  const orig = ov?.orig || { start_time: d.start_time, end_time: d.end_time, capacity: d.capacity, online_capacity: d.online_capacity }
+  const [start, setStart] = useState(d.start_time || '')
+  const [end, setEnd] = useState(d.end_time || '')
+  const [cap, setCap] = useState(d.capacity ?? '')
+  const [online, setOnline] = useState(d.online_capacity ?? '')
+  const [reason, setReason] = useState(ov?.reason || '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const locked = !!d.session_started           // وصل الطبيب: الوقت مقفل والعدد يتغيّر
+  const moved = start !== d.start_time || end !== d.end_time
+  const delta = (hmToMin(start) ?? 0) - (hmToMin(d.start_time) ?? 0)
+  const nudge = (m) => { setStart(shiftHm(start, m)); setEnd(shiftHm(end, m)) }
+
+  const send = async (body) => {
+    setBusy(true); setErr(null)
+    try { onSaved(await api.clinic.setDayOverride(d.doctor_id, date, body)) }
+    catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
+  const save = (e) => {
+    e.preventDefault()
+    send({ start_time: start, end_time: end, capacity: cap === '' ? null : Number(cap),
+      online_capacity: online === '' ? null : Number(online), reason: reason.trim() || null })
+  }
+  const { weekday, day, month } = dayLabel(date)
+  return (
+    <Modal title={`${d.doctor_name} — ${weekday} ${day}/${month}`} onClose={onClose} busy={busy}
+      subtitle="لهذا اليوم وحده — جدول الدوام في صفحة الدكتور يبقى كما هو، والأسبوع الجاي يرجع عادي.">
+      <form onSubmit={save} className="dde-form">
+        <div className="dde-sec">
+          <div className="dde-sec-head"><b>الوقت</b>
+            {!locked && (
+              <span className="dde-nudges">
+                <button type="button" className="ghost" onClick={() => nudge(-30)}>قدّم ½ ساعة</button>
+                <button type="button" className="ghost" onClick={() => nudge(30)}>أخّر ½ ساعة</button>
+                <button type="button" className="ghost" onClick={() => nudge(60)}>أخّر ساعة</button>
+              </span>
+            )}
+          </div>
+          <div className="dde-row">
+            <div className="field"><label htmlFor="dde-start">من</label>
+              <input id="dde-start" type="time" dir="ltr" value={start} disabled={locked} required onChange={(e) => setStart(e.target.value)} /></div>
+            <div className="field"><label htmlFor="dde-end">إلى</label>
+              <input id="dde-end" type="time" dir="ltr" value={end} disabled={locked} required onChange={(e) => setEnd(e.target.value)} /></div>
+          </div>
+          {locked && <p className="dde-note">وصل الطبيب وبدأ الدوام — الوقت لا يتغيّر الآن، والعدد يتغيّر.</p>}
+          {!locked && moved && d.session_id && (
+            <p className="dde-note is-info">
+              {delta !== 0 ? `${delta > 0 ? 'تأخير' : 'تقديم'} ${fmtShift(Math.abs(delta))}: ` : ''}
+              المحجوزون الذين لم يصلوا تُزاح أوقاتهم التقريبية بالفرق نفسه، وتظهر للاستقبال قائمتهم لإبلاغهم بواتساب.
+              ولا يُحسب على الطبيب تأخير — يُقاس على الوقت الجديد.
+            </p>
+          )}
+        </div>
+        <div className="dde-sec">
+          <div className="dde-sec-head"><b>العدد</b>
+            {d.session_id && <span className="muted">المحجوز الآن {d.capacity_used}{d.online_used ? `، منهم ${d.online_used} من الموقع` : ''}</span>}
+          </div>
+          <div className="dde-row">
+            <div className="field"><label htmlFor="dde-cap">السعة (أقصى عدد)</label>
+              <input id="dde-cap" type="number" min="1" inputMode="numeric" value={cap} placeholder="بلا حدّ" onChange={(e) => setCap(e.target.value)} /></div>
+            <div className="field"><label htmlFor="dde-onl">منها حجوزات الموقع</label>
+              <input id="dde-onl" type="number" min="0" inputMode="numeric" value={online} placeholder="لا يظهر في الموقع" onChange={(e) => setOnline(e.target.value)} /></div>
+          </div>
+        </div>
+        <div className="field"><label htmlFor="dde-reason">السبب (اختياري — يراه الاستقبال، لا المريض)</label>
+          <input id="dde-reason" value={reason} maxLength={200} placeholder="مثلاً: عنده عملية" onChange={(e) => setReason(e.target.value)} /></div>
+        <p className="dde-orig">من جدول الدوام: <bdi dir="ltr">{fmtTime(orig.start_time)} – {fmtTime(orig.end_time)}</bdi> · {capText(orig.capacity, orig.online_capacity)}</p>
+        {err && <p className="error">{err}</p>}
+        <div className="dde-actions">
+          {ov && <button type="button" className="ghost dde-reset" disabled={busy} onClick={() => send({ reset: true })}>رجوع لجدول الدوام</button>}
+          <span className="dde-grow" />
+          <button type="button" className="ghost" onClick={onClose} disabled={busy}>رجوع</button>
+          <button disabled={busy}>{busy ? '…' : 'حفظ لهذا اليوم'}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+// «ساعة»، «½ ساعة»، «ساعة و20 دقيقة»، «40 دقيقة»
+function fmtShift(m) {
+  const h = Math.floor(m / 60), r = m % 60
+  if (!h) return `${r} دقيقة`
+  const hs = h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : `${h} ساعات`
+  return r ? (r === 30 && h === 1 ? 'ساعة ونصف' : `${hs} و${r} دقيقة`) : hs
 }
 
 // ═══ تبويب «توليد الجلسات» — المسؤولة وحدها، بعيداً عن باقي الأزرار (طلب المستخدم 2026-11-18) ═══

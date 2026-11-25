@@ -420,6 +420,11 @@ export const api = {
     noShow: (appointmentId) => http(`/clinic/appointments/${appointmentId}/no-show`, { method: 'POST' }),
     // السعة وحصّة الموقع لجلسة يومٍ بعينه (فرع online-booking) — المشرفة
     updateSessionCapacity: (sessionId, body) => http(`/clinic/sessions/${sessionId}/capacity`, { method: 'PATCH', body: JSON.stringify(body) }),
+    // تعديل يومٍ واحد لطبيب: الوقت والسعة وحصّة الموقع — {reset:true} يرجّعه لجدول الدوام
+    setDayOverride: (doctorId, date, body) => http(`/clinic/day-overrides/${doctorId}/${date}`, { method: 'PUT', body: JSON.stringify(body) }),
+    // من يُبلَّغ بتغيّر وقت الطبيب (واتساب) — والأثر بعد فتح الرسالة
+    timeChange: (sessionId) => http(`/clinic/sessions/${sessionId}/time-change`),
+    timeChangeOpened: (appointmentId) => http(`/clinic/appointments/${appointmentId}/time-change-message/opened`, { method: 'POST' }),
     // رسالة واتساب «لم يحضر»: النصّ والرابط من الخادم، و«فُتحت» أثرٌ في الخط الزمني
     noShowMessage: (appointmentId) => http(`/clinic/appointments/${appointmentId}/no-show-message`),
     noShowMessageOpened: (appointmentId) => http(`/clinic/appointments/${appointmentId}/no-show-message/opened`, { method: 'POST' }),

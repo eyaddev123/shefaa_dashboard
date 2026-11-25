@@ -6615,3 +6615,39 @@ button.nsw-open { color: #15803d; border-color: #1fa855; }
 .cbx-cap-edit { font-size: 11.5px; padding: 0; }
 .cbx-cap-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .cbx-cap-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ═══ تعديل هذا اليوم لطبيب — الوقت والعدد (فرع online-booking، 2026-11-25) ═══ */
+.dd-cap { white-space: nowrap; }
+.dd-cap > span { font-weight: 800; }
+.dd-cap > span.is-full { color: var(--status-bad); }
+.dd-cap small { display: block; font-size: 11.5px; color: var(--text-secondary); font-weight: 600; }
+.dd-was { display: block; white-space: nowrap; font-size: 11.5px; color: var(--status-warn, #9a6b00); font-weight: 700; margin-top: 2px; }
+.dd-ov, .cbx-ov { display: inline-block; margin-inline-start: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  background: var(--status-warn-bg, #fdf1dc); color: var(--status-warn, #9a6b00); }
+.cbx-ov { display: table; margin: 4px 0 0; }
+.dd-edit-btn { padding: 3px 10px; font-size: 11.5px; margin-inline-end: 6px; }
+.cbx-dd td.rt-actions { white-space: nowrap; }
+.cbx-dd td.num { white-space: nowrap; }
+.dde-form { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.dde-sec { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; }
+.dde-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
+.dde-sec-head .muted { font-size: 12.5px; }
+.dde-nudges { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.dde-nudges button { padding: 3px 10px; font-size: 12px; }
+.dde-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dde-row .field { margin: 0; }
+.dde-row input[type='time'] { text-align: center; }
+.dde-note { margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--text-secondary); }
+.dde-note.is-info { color: var(--status-warn, #9a6b00); font-weight: 600; }
+.dde-orig { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+.dde-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dde-grow { flex: 1; }
+.dde-reset { color: var(--status-bad); }
+@media (max-width: 520px) { .dde-row { grid-template-columns: 1fr; } }
+
+/* تنبيه الاستقبال: تغيّر وقت الطبيب اليوم ⇒ من يُبلَّغ */
+.tc-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; font-weight: 600;
+  background: var(--status-warn-bg, #fdf1dc); color: var(--status-warn, #9a6b00); }
+.tc-banner b { color: inherit; }
+.tc-banner button { padding: 5px 12px; font-size: 12.5px; }
