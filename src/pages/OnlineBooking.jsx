@@ -577,6 +577,12 @@ function MineView({ me, token, onChanged, onBook }) {
                 <span>تغيّر وقت الطبيب: صار يبدأ <b>{fmtTime(b.start_time)}</b> بدل {fmtTime(b.time_was)}</span>
               </div>
             )}
+            {/* حجز اليوم: هل وصل الطبيب؟ (طلب المستخدم 2026-11-27: «لمّا تصل الطبيبة يظهر للناس إنّه موجود») */}
+            {b.doctor_here != null && !b.apologized && ['waiting', 'arrived', 'waiting_return'].includes(b.status) && (
+              b.doctor_here
+                ? <div className="ob-here" role="status"><i aria-hidden="true" /><span>الطبيب موجود في العيادة الآن</span></div>
+                : <div className="ob-here is-away" role="status">{I.clock}<span>الطبيب لم يصل بعد</span></div>
+            )}
             {st ? <div className={`ob-status ${st.cls}`}>{st.text}</div> : (
               <div className="ob-mine-eta">
                 <span>{rel ? `${rel} · ` : ''}{fmtDay(b.day)}</span>
@@ -638,7 +644,8 @@ function LiveView({ mineToday }) {
                 <b className={c.current && my.has(c.current.queue_number) ? 'is-mine' : ''}>{c.closed ? '—' : c.current ? c.current.queue_number : '—'}</b>
               </div>
             </div>
-            {c.closed ? <p className="ob-live-msg">انتهى الدوام</p> : c.awaiting_doctor ? <p className="ob-live-msg">الطبيب لم يصل بعد</p> : null}
+            {c.closed ? <p className="ob-live-msg">انتهى الدوام</p> : c.awaiting_doctor ? <p className="ob-live-msg">الطبيب لم يصل بعد</p>
+              : <div className="ob-here"><i aria-hidden="true" /><span>الطبيب موجود</span></div>}
             {!c.closed && (
               <>
                 <Row label="في الصالة" nums={c.queue.filter((q) => q.arrived).map((q) => q.queue_number)} my={my} empty="لا أحد ينتظر" />
@@ -696,6 +703,14 @@ export default function OnlineBooking() {
     } catch (ex) { if (!guard(ex)) setErr(ex.message) }
   }, [token, guard])
   useEffect(() => { if (token) loadMe() }, [token, loadMe])
+  // «حجوزاتي» مفتوحة ⇒ تتحدّث كلّ 30 ثانية والصفحة ظاهرة (وصول الطبيب، رقم الدور) بلا سحبٍ باليد
+  useEffect(() => {
+    if (!token || tab !== 'mine') return undefined
+    const t = setInterval(() => { if (document.visibilityState === 'visible') loadMe() }, 30000)
+    const v = () => { if (document.visibilityState === 'visible') loadMe() }
+    document.addEventListener('visibilitychange', v)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', v) }
+  }, [token, tab, loadMe])
   useEffect(() => { window.scrollTo({ top: 0 }) }, [step, tab])
   // اتّجاه الانتقال بين الصفحات: للأمام (خطوة تالية/قسمٌ إلى اليسار) يدخل المحتوى من اليسار، وللخلف من اليمين
   const pos = tab === 'book' ? ['person', 'new', 'doctor', 'confirm', 'done'].indexOf(step) : tab === 'mine' ? 10 : 20
@@ -822,10 +837,12 @@ export default function OnlineBooking() {
       <div className="ob-side">
         {head}
         <nav className="ob-tabs" aria-label="أقسام الموقع" style={{ '--i': tab === 'book' ? 0 : tab === 'mine' ? 1 : 2 }}>
+          {/* الجوال: كبسولةٌ تنزلق تحت القسم المختار، ولمعةٌ تعبرها مع كلّ انتقال (key يعيد اللمعة وحدها لا الانزلاق) */}
+          <span className="ob-tabs-pill" aria-hidden="true"><i key={tab} /></span>
           <button type="button" className={tab === 'book' ? 'on' : ''} aria-current={tab === 'book' ? 'page' : undefined}
             onClick={() => { setTab('book'); if (step === 'done') restart() }}>{I.book}<span>احجز</span></button>
           <button type="button" className={tab === 'mine' ? 'on' : ''} aria-current={tab === 'mine' ? 'page' : undefined}
-            onClick={() => { setTab('mine'); loadMe() }}>{I.list}<span>حجوزاتي</span>{mineCount > 0 && <em>{mineCount}</em>}</button>
+            onClick={() => { setTab('mine'); loadMe() }}>{I.list}<span>حجوزاتي</span>{mineCount > 0 && <em key={mineCount}>{mineCount}</em>}</button>
           <button type="button" className={tab === 'live' ? 'on' : ''} aria-current={tab === 'live' ? 'page' : undefined}
             onClick={() => setTab('live')}>{I.live}<span>العيادة الآن</span></button>
         </nav>
