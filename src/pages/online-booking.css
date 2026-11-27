@@ -737,59 +737,46 @@ button.ob-card:active:not(:disabled)::after { opacity: 1; }
 @keyframes ob-title-in { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 .ob-bar-text { animation: ob-title-in .4s var(--ease) both; }
 
-/* ═══ شريط الأقسام (الجوال) — طلب المستخدم 2026-11-27: «مو حلو… بدي أنيميشن حلو ومرتّب وأكبر» ═══
-   شريطٌ عائمٌ زجاجيّ بحوافّ دائرية فوق المحتوى، كبسولةٌ بتدرّج العلامة تنزلق بنابضٍ تحت القسم المختار
-   وتعبرها لمعة، الأيقونة المختارة تقفز وتضيء، والعدّاد ذهبيّ ينبض حين يتغيّر. */
+/* ═══ شريط الأقسام (الجوال) — الجولة الثانية 2026-11-27: «لا زال سيّئ وكبير والكلمات مو حلوة… بدي شي خرافي» ═══
+   كبسولةٌ داكنة صغيرة عائمة في الوسط (لا شريطٌ بعرض الشاشة). غير المختار أيقونةٌ وحدها؛ المختار
+   يتمدّد بنابضٍ إلى كبسولةٍ مضيئة فيها الأيقونة واسمه جنباً إلى جنب — الاسم ينزلق ويظهر، والسابق
+   ينكمش. الكبسولة داكنةٌ في الثيمين (فخامة الموقع الداكن)، والاسم باقٍ في الـ DOM لقارئ الشاشة. */
 .ob-tabs-pill { display: none; }
 @media (max-width: 699px) {
-  .ob-tabs { left: 12px; right: 12px; width: auto; max-width: 480px; margin-inline: auto; transform: none;
-    bottom: calc(10px + env(safe-area-inset-bottom)); gap: 6px; padding: 8px; border-radius: 28px;
-    background: rgba(255, 255, 255, .93); border: 1px solid rgba(15, 31, 29, .07);
-    -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7);
-    box-shadow: 0 2px 6px rgba(15, 31, 29, .06), 0 18px 44px rgba(15, 31, 29, .18), inset 0 1px 0 rgba(255, 255, 255, .9);
-    animation: ob-dock-in .7s cubic-bezier(.2, 1.1, .3, 1) both; }
-  .ob-tabs button { z-index: 1; min-height: 62px; gap: 4px; padding: 8px 4px 7px; border-radius: 21px; background: transparent;
-    font-size: 13.5px; font-weight: 800; color: var(--muted); -webkit-tap-highlight-color: transparent;
-    transition: color .35s var(--ease), transform .18s var(--ease); }
-  .ob-tabs button.on { background: transparent; color: #fff; }
-  .ob-tabs button:active { transform: scale(.94); }
-  .ob-tabs button svg { width: 26px; height: 26px; transition: transform .45s cubic-bezier(.3, 1.5, .5, 1), filter .35s; }
-  .ob-tabs button.on svg { transform: translateY(-2px) scale(1.1); filter: drop-shadow(0 3px 8px rgba(255, 255, 255, .45));
-    animation: ob-tab-pop .55s cubic-bezier(.3, 1.5, .5, 1); }
-  .ob-tabs button span { transition: letter-spacing .35s var(--ease); }
-  .ob-tabs button.on span { letter-spacing: .2px; }
+  .ob-tabs { left: 50%; right: auto; width: auto; max-width: calc(100% - 32px); transform: translateX(-50%);
+    bottom: calc(14px + env(safe-area-inset-bottom)); gap: 4px; padding: 6px; border-radius: 999px; border: 0;
+    background: linear-gradient(180deg, rgba(20, 38, 35, .94), rgba(8, 20, 18, .96));
+    -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .07), inset 0 1px 0 rgba(255, 255, 255, .08),
+      0 12px 30px rgba(4, 20, 18, .38), 0 2px 8px rgba(4, 20, 18, .2);
+    animation: ob-nav-in .75s cubic-bezier(.2, 1.15, .3, 1) both; }
+  .ob-tabs button { flex: none; z-index: 1; flex-direction: row; gap: 0; min-height: 0; height: 48px; padding: 0 15px;
+    border-radius: 999px; background: transparent; color: rgba(222, 240, 236, .55); -webkit-tap-highlight-color: transparent;
+    transition: background-color .45s var(--ease), color .35s var(--ease), padding .55s cubic-bezier(.3, 1.3, .5, 1), gap .55s cubic-bezier(.3, 1.3, .5, 1), box-shadow .45s; }
+  .ob-tabs button:active { transform: scale(.93); transition: transform .12s; }
+  .ob-tabs button svg { width: 22px; height: 22px; flex-shrink: 0; transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }
+  /* الاسم: مطويٌّ لغير المختار، ينفتح وينزلق للمختار */
+  .ob-tabs button span { display: block; max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0;
+    font-size: 14px; font-weight: 800; letter-spacing: -.1px; transform: translateX(6px);
+    transition: max-width .32s var(--ease), opacity .1s, transform .25s var(--ease); }   /* الانكماش: سريعٌ بلا نابض */
+  .ob-tabs button.on { gap: 8px; padding: 0 18px 0 16px; color: #04211e;
+    background: linear-gradient(135deg, #99f6e4 0%, #5eead4 45%, #2dd4bf 100%);
+    box-shadow: 0 6px 18px rgba(45, 212, 191, .35), inset 0 1px 0 rgba(255, 255, 255, .55); }
+  .ob-tabs button.on span { max-width: 110px; opacity: 1; transform: none;
+    transition: max-width .6s cubic-bezier(.3, 1.25, .5, 1), opacity .3s .14s, transform .45s .1s var(--ease); }   /* التمدّد: بنابض */
+  .ob-tabs button.on svg { animation: ob-tab-pop .6s cubic-bezier(.3, 1.6, .5, 1); }
+  /* لمعةٌ تعبر الكبسولة المختارة مرّةً عند الوصول */
+  .ob-tabs button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+    background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .65) 50%, transparent 65%); background-size: 250% 100%; }
+  .ob-tabs button.on::after { animation: ob-pill-shine .95s .2s var(--ease) both; }
 
-  /* الكبسولة: عرض زرٍّ واحد، تنزلق بنابضٍ خفيف (تتجاوز قليلاً ثمّ تستقرّ) */
-  .ob-tabs-pill { display: block; position: absolute; z-index: 0; top: 8px; bottom: 8px; right: 8px; width: calc((100% - 28px) / 3);
-    border-radius: 21px; overflow: hidden;
-    background: linear-gradient(155deg, var(--t500) 0%, var(--t600) 45%, var(--t800) 100%);
-    box-shadow: 0 10px 24px rgba(13, 148, 136, .42), 0 2px 6px rgba(13, 148, 136, .3), inset 0 1px 0 rgba(255, 255, 255, .35);
-    transform: translateX(calc(var(--i, 0) * (-100% - 6px)));
-    transition: transform .62s cubic-bezier(.34, 1.36, .5, 1); }
-  /* اللمعة: شريطٌ مائلٌ يعبر الكبسولة مرّةً بعد كلّ انتقال */
-  .ob-tabs-pill i { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .5) 48%, transparent 66%);
-    transform: translateX(120%); animation: ob-pill-shine .9s .18s var(--ease) both; }
-
-  /* العدّاد: ذهبيّ فوق الأيقونة، ينبض حين يتغيّر الرقم */
-  .ob-tabs em { top: 1px; left: calc(50% + 9px); min-width: 22px; height: 22px; font-size: 12px; color: #3b2a04;
-    background: linear-gradient(160deg, #fde68a, #f4c24d); border: 2px solid rgba(255, 255, 255, .95);
-    box-shadow: 0 4px 10px rgba(244, 194, 77, .45); animation: ob-badge-pop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
-
-  .ob-app .ob-sheet { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
-
-  :root[data-theme='dark'] .ob-tabs { background: rgba(15, 25, 23, .9); border-color: rgba(255, 255, 255, .08);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 20px 48px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .07); }
-  :root[data-theme='dark'] .ob-tabs button:not(.on) { color: rgba(226, 240, 236, .58); }
-  :root[data-theme='dark'] .ob-tabs-pill { background: linear-gradient(155deg, #2dd4bf 0%, var(--t600) 50%, var(--t800) 100%);
-    box-shadow: 0 10px 28px rgba(45, 212, 191, .3), 0 0 0 1px rgba(94, 234, 212, .25), inset 0 1px 0 rgba(255, 255, 255, .3); }
-  :root[data-theme='dark'] .ob-tabs em { border-color: #0f1917; }
+  .ob-app .ob-sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
-@keyframes ob-dock-in { from { opacity: 0; transform: translateY(26px) scale(.96) } to { opacity: 1; transform: none } }
-@keyframes ob-tab-pop { 0% { transform: scale(.75) } 55% { transform: translateY(-4px) scale(1.2) } 100% { transform: translateY(-2px) scale(1.1) } }
-@keyframes ob-pill-shine { from { transform: translateX(120%) } to { transform: translateX(-120%) } }
-@keyframes ob-badge-pop { 0% { transform: scale(.4); opacity: 0 } 60% { transform: scale(1.18); opacity: 1 } 100% { transform: scale(1) } }
+@keyframes ob-nav-in { from { opacity: 0; transform: translate(-50%, 30px) scale(.9) } to { opacity: 1; transform: translateX(-50%) } }
+@keyframes ob-tab-pop { 0% { transform: scale(.6) rotate(-12deg) } 60% { transform: scale(1.18) rotate(4deg) } 100% { transform: none } }
+@keyframes ob-pill-shine { 0% { opacity: 1; background-position: 120% 0 } 85% { opacity: 1 } 100% { opacity: 0; background-position: -120% 0 } }
 @media (prefers-reduced-motion: reduce) {
-  .ob-tabs, .ob-tabs-pill, .ob-tabs-pill i, .ob-tabs button svg, .ob-tabs em { animation: none !important; transition: none !important; }
+  .ob-tabs, .ob-tabs button, .ob-tabs button span, .ob-tabs button svg, .ob-tabs button::after { animation: none !important; transition: none !important; }
 }
 .ob-sheet { overflow-x: hidden; overflow-x: clip; }
 

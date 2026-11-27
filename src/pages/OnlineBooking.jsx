@@ -821,7 +821,6 @@ export default function OnlineBooking() {
     who={person?.full_name?.trim().split(/\s+/)[0] || ''} /> : <Skeleton n={3} h={128} />
   else if (step === 'confirm' && preview) body = <ConfirmStep preview={preview} person={person} today={today} tomorrow={tomorrow} onConfirm={confirm} busy={busy} err={err} />
 
-  const mineCount = me?.bookings?.length || 0
   // داخل خطوات الحجز (بعد اختيار المريض) يختفي الشريط السفلي على الجوال (CSS): شاشةٌ واحدة بزرٍّ واحد، والرجوع من الرأس
   const focused = tab === 'book' && ['new', 'doctor', 'confirm'].includes(step)
   return (
@@ -837,12 +836,10 @@ export default function OnlineBooking() {
       <div className="ob-side">
         {head}
         <nav className="ob-tabs" aria-label="أقسام الموقع" style={{ '--i': tab === 'book' ? 0 : tab === 'mine' ? 1 : 2 }}>
-          {/* الجوال: كبسولةٌ تنزلق تحت القسم المختار، ولمعةٌ تعبرها مع كلّ انتقال (key يعيد اللمعة وحدها لا الانزلاق) */}
-          <span className="ob-tabs-pill" aria-hidden="true"><i key={tab} /></span>
           <button type="button" className={tab === 'book' ? 'on' : ''} aria-current={tab === 'book' ? 'page' : undefined}
             onClick={() => { setTab('book'); if (step === 'done') restart() }}>{I.book}<span>احجز</span></button>
           <button type="button" className={tab === 'mine' ? 'on' : ''} aria-current={tab === 'mine' ? 'page' : undefined}
-            onClick={() => { setTab('mine'); loadMe() }}>{I.list}<span>حجوزاتي</span>{mineCount > 0 && <em key={mineCount}>{mineCount}</em>}</button>
+            onClick={() => { setTab('mine'); loadMe() }}>{I.list}<span>حجوزاتي</span></button>
           <button type="button" className={tab === 'live' ? 'on' : ''} aria-current={tab === 'live' ? 'page' : undefined}
             onClick={() => setTab('live')}>{I.live}<span>العيادة الآن</span></button>
         </nav>
