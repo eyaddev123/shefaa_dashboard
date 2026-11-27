@@ -264,9 +264,8 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
                 )}
               </td>
               <td className="num dd-cap" data-label="العدد">
-                <span className={d.capacity != null && d.capacity_used >= d.capacity ? 'is-full' : ''}>
-                  {d.session_id ? `${d.capacity_used}${d.capacity != null ? ` من ${d.capacity}` : ''}` : (d.capacity != null ? d.capacity : 'بلا حدّ')}</span>
-                {d.online_capacity > 0 && <small>الموقع {d.session_id ? `${d.online_used} من ` : ''}{d.online_capacity}</small>}
+                <CapCell capacity={d.capacity} online={d.online_capacity}
+                  used={d.session_id ? d.capacity_used : 0} onlineUsed={d.session_id ? d.online_used : 0} />
               </td>
               <td className="num" data-label="الغرفة">
                 {canEdit
@@ -437,9 +436,7 @@ function ClinicsTab({ sessions, rooms, role, date, canCloseSession, onOpen, onCh
                 </td>
                 <td data-label="الحالة"><span className={`cbx-state is-${st.tone}`}>{st.label}</span></td>
                 <td className="num cbx-cap" data-label="العدد">
-                  <span className={s.capacity != null && s.capacity_used >= s.capacity ? 'is-full' : ''}>
-                    {s.capacity_used}{s.capacity != null ? ` من ${s.capacity}` : ''}</span>
-                  {s.online_capacity > 0 && <small>الموقع {s.online_used} من {s.online_capacity}</small>}
+                  <CapCell capacity={s.capacity} online={s.online_capacity} used={s.capacity_used} onlineUsed={s.online_used} />
                   {role === 'clinic_admin' && (
                     <button type="button" className="link-btn cbx-cap-edit" onClick={() => setCapFor(s)}>تعديل</button>
                   )}
@@ -516,7 +513,22 @@ function CapacityDialog({ session: s, onClose, onSaved }) {
 const hmToMin = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null }
 const minToHm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`
 const shiftHm = (t, d) => { const n = hmToMin(t); return n == null ? t : minToHm(Math.max(0, Math.min(23 * 60 + 59, n + d))) }
-const capText = (cap, onl) => `${cap != null ? `${cap} مريض` : 'بلا حدّ'}${onl ? ` · الموقع ${onl}` : ''}`
+// خانة «العدد» (طلب المستخدم 2026-11-27): «0 من 20» تُقرأ عدّاداً فتُضيّع — فالرقم الكلّي أوّلاً،
+// ثمّ حصّة الموقع جملةً، والمحجوز سطرٌ ثالث حين يوجد فقط.
+function CapCell({ capacity, online, used = 0, onlineUsed = 0 }) {
+  const full = capacity != null && used >= capacity
+  return (
+    <>
+      <span>{capacity != null ? `${capacity} مريض` : 'بلا حدّ'}</span>
+      <small>{online > 0 ? `منهم ${online} من الموقع` : 'لا حجز من الموقع'}</small>
+      {used > 0 && (
+        <small className={`dd-cap-used${full ? ' is-full' : ''}`}>
+          {full ? 'اكتمل' : `محجوز ${used}`}{onlineUsed > 0 ? ` (${onlineUsed} من الموقع)` : ''}</small>
+      )}
+    </>
+  )
+}
+const capText = (cap, onl) => `${cap != null ? `${cap} مريض` : 'بلا حدّ'}${onl ? `، منهم ${onl} من الموقع` : ''}`
 
 function DayEditDialog({ doctor: d, date, onClose, onSaved }) {
   const ov = d.day_override
