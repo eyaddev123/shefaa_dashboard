@@ -268,6 +268,8 @@ function NewPersonStep({ initial, onDone }) {
   const nowY = new Date().getFullYear()
   const [name, setName] = useState(initial?.full_name || '')
   const [y, setY] = useState(initial?.birth_year ? String(initial.birth_year) : '')
+  // الجنس (طلب المستخدم 2026-11-27): يُؤخذ هنا فلا يضطرّ الاستقبال لإكماله
+  const [gender, setGender] = useState(initial?.gender || '')
   const [err, setErr] = useState(null)
   const [host, setHost] = useState(null)
   const kb = useKeyboardInset()
@@ -302,7 +304,7 @@ function NewPersonStep({ initial, onDone }) {
   const nameOk = !nameError(name)
   const yr = Number(y)
   const yearOk = /^\d{4}$/.test(y) && yr <= nowY && yr >= nowY - 125
-  const ready = nameOk && yearOk
+  const ready = nameOk && yearOk && !!gender
 
   const submit = (e) => {
     e.preventDefault()
@@ -310,7 +312,8 @@ function NewPersonStep({ initial, onDone }) {
     if (ne) { setErr({ field: 'name', msg: ne }); nameRef.current?.focus(); return }
     if (!/^\d{4}$/.test(String(y))) { setErr({ field: 'year', msg: 'اكتب سنة الميلاد بأربعة أرقام، مثل 2004' }); yearRef.current?.focus(); return }
     if (yr > nowY || yr < nowY - 125) { setErr({ field: 'year', msg: `سنة الميلاد بين ${nowY - 125} و${nowY}` }); yearRef.current?.focus(); return }
-    onDone({ full_name: name.replace(/\s+/g, ' ').trim(), birth_year: yr })
+    if (!gender) { setErr({ field: 'gender', msg: 'اختر الجنس: ذكر أو أنثى' }); return }
+    onDone({ full_name: name.replace(/\s+/g, ' ').trim(), birth_year: yr, gender })
   }
   const segs = [['الاسم', words[0]], ['اسم الأب', words[1]], ['الكنية', words.slice(2).join(' ')]]
   return (
@@ -345,6 +348,17 @@ function NewPersonStep({ initial, onDone }) {
           </div>
           {err?.field === 'year' && <p className="ob-error" role="alert">{err.msg}</p>}
         </div>
+        <div className="ob-idcard-line" />
+        <div className="ob-field">
+          <span className="ob-label" id="ob-gender-l">الجنس</span>
+          <div className={`ob-gender${err?.field === 'gender' ? ' is-error' : ''}`} role="radiogroup" aria-labelledby="ob-gender-l">
+            {[['male', 'ذكر'], ['female', 'أنثى']].map(([v, t]) => (
+              <button key={v} type="button" role="radio" aria-checked={gender === v} className={gender === v ? 'on' : ''}
+                onClick={() => { setGender(v); setErr(null) }}>{t}</button>
+            ))}
+          </div>
+          {err?.field === 'gender' && <p className="ob-error" role="alert">{err.msg}</p>}
+        </div>
       </div>
       <p className="ob-soft">{I.info}<span>إن كان مسجّلاً عندنا من قبل، يُربط بملفّه وتُحسب له المراجعة إن كانت له.</span></p>
       {(() => {
@@ -362,7 +376,8 @@ function NewPersonStep({ initial, onDone }) {
 }
 
 // ═══ ٢) أيّ عيادة؟ — الاختصاص أوّلاً. لا «تعال حوالي» هنا (قرار المستخدم): الوقت بعد اختيار العيادة وحده ═══
-function DoctorStep({ data, day, onPick, busyId }) {
+// mine: جلسات المريض المختار المحجوزة — بطاقتها «محجوز ✓» لا تُضغط، فلا يكتشف الرفض بعد الضغط (طلب المستخدم 2026-11-27)
+function DoctorStep({ data, day, onPick, busyId, mine = new Set(), who = '' }) {
   const [spec, setSpec] = useState('')
   const current = data.days.find((x) => x.day === day) || data.days[0]
   const specs = useMemo(() => [...new Set((current?.sessions || []).map((s) => s.specialty).filter(Boolean))], [current])
@@ -380,19 +395,22 @@ function DoctorStep({ data, day, onPick, busyId }) {
       <div className="ob-grid">
       {list.map((s) => {
         const low = !s.full && s.left <= 3
+        const booked = mine.has(String(s.session_id))
         return (
-          <button key={s.session_id} type="button" className={`ob-card ob-doc${s.full ? ' is-full' : ''}`} disabled={s.full || busyId != null}
+          <button key={s.session_id} type="button" className={`ob-card ob-doc${booked ? ' is-mine' : s.full ? ' is-full' : ''}`} disabled={booked || s.full || busyId != null}
             onClick={() => onPick(s)} aria-busy={busyId === s.session_id}>
             <span className="ob-doc-top">
               <span className="ob-doc-ic">{specIcon(s.specialty)}</span>
               <span className="ob-doc-name"><b>{clinicTitle(s.specialty)}</b><span>د. {s.doctor_name}</span></span>
-              {s.full ? <span className="ob-tag-full">مكتمل</span>
+              {booked ? <span className="ob-pill ok ob-tag-mine">✓ محجوز</span>
+                : s.full ? <span className="ob-tag-full">مكتمل</span>
                 : <span className={`ob-tag-left${low ? ' low' : ''}`}>{seatsText(s.left)}</span>}
             </span>
             <span className="ob-doc-meta">
               <span className="ob-doc-hours">{I.clock}<span>الدوام {fmtRange(s.start_time, s.end_time)}</span></span>
             </span>
-            {s.full && <span className="ob-full-note">اكتملت حجوزات الموقع لهذا اليوم</span>}
+            {booked ? <span className="ob-full-note">{who ? `لـ${who}` : 'لك'} حجزٌ عند هذا الطبيب — لا يمكن أخذ حجزين عنده</span>
+              : s.full && <span className="ob-full-note">اكتملت حجوزات الموقع لهذا اليوم</span>}
             {busyId === s.session_id && <span className="ob-card-spin"><span className="ob-spin dark" /></span>}
           </button>
         )
@@ -700,12 +718,34 @@ export default function OnlineBooking() {
     return () => { window.removeEventListener('scroll', on); cancelAnimationFrame(raf) }
   }, [token, tab, step])
 
+  // ═══ زرّ الرجوع في الهاتف/المتصفّح (طلب المستخدم 2026-11-27: «رجعت خطوة لورا طلعني من الموقع») ═══
+  // الخطوات حالةٌ داخل الصفحة لا عناوين، فالرجوع كان يخرج من الموقع كلّه. الحلّ: ما دمنا خارج البداية
+  // (احجز ← لمن الحجز؟) يبقى في سجلّ المتصفّح قيدٌ حارسٌ واحد؛ الرجوع يستهلكه فنرجع خطوةً داخل الموقع،
+  // ثمّ يُعاد الحارس إن بقينا خارج البداية. في البداية لا حارس ⇒ الرجوع يخرج كالمعتاد.
+  const atRoot = !token || (tab === 'book' && step === 'person')
+  const guardOn = useRef(false), skipPop = useRef(false), backRef = useRef(null)
+  useEffect(() => {
+    if (!atRoot && !guardOn.current) { window.history.pushState({ ...(window.history.state || {}), obStep: 1 }, ''); guardOn.current = true }
+    // وصلنا البداية بزرٍّ داخل الموقع والحارس باقٍ ⇒ نزيله، وإلا احتاج الخروج ضغطتين
+    else if (atRoot && guardOn.current) { guardOn.current = false; skipPop.current = true; window.history.back() }
+  }, [atRoot, tab, step])   // مع كلّ خطوة لا مع atRoot وحده: رجوعٌ من «التأكيد» إلى «العيادة» يبقى خارج البداية ويحتاج حارساً جديداً
+  useEffect(() => {
+    const on = () => {
+      if (skipPop.current) { skipPop.current = false; return }
+      if (!guardOn.current) return
+      guardOn.current = false
+      backRef.current?.()
+    }
+    window.addEventListener('popstate', on)
+    return () => window.removeEventListener('popstate', on)
+  }, [])
+
   if (!token) return <Login onIn={(t, m) => { store.set('ob_token', t); store.set('ob_mobile', m); setToken(t); setMobile(m) }} />
 
   const today = me?.today || sessions?.today || null
   const tomorrow = me?.tomorrow || sessions?.tomorrow || null
   const restart = () => { setPerson(null); setPreview(null); setDone(null); setErr(null); setStep('person'); setTab('book'); loadMe() }
-  const who = (p) => (p.patient_id ? { patient_id: p.patient_id } : { full_name: p.full_name, birth_year: p.birth_year })
+  const who = (p) => (p.patient_id ? { patient_id: p.patient_id } : { full_name: p.full_name, birth_year: p.birth_year, gender: p.gender })
   const pickPerson = (p) => { setPerson(p); setErr(null); setSessions(null); setStep('doctor'); loadSessions() }
   const pickSession = async (s) => {
     setBusyId(s.session_id); setErr(null)
@@ -716,6 +756,15 @@ export default function OnlineBooking() {
     setBusy(true); setErr(null)
     try { setDone(await call('/book', { token, method: 'POST', body: { session_id: preview.session.session_id, ...who(person) } })); setStep('done'); loadMe() }
     catch (ex) { if (!guard(ex)) setErr(ex.message) } finally { setBusy(false) }
+  }
+
+  // خطوةٌ للوراء — نفس أزرار الرجوع في الرأس؛ يستدعيها رجوع الهاتف
+  backRef.current = () => {
+    if (tab !== 'book') setTab('book')
+    else if (step === 'done') restart()
+    else if (step === 'confirm') { setStep('doctor'); loadSessions() }
+    else if (step === 'doctor') setStep(person?.patient_id ? 'person' : 'new')
+    else if (step === 'new') setStep('person')
   }
 
   if (tab === 'book' && step === 'done' && done) {
@@ -752,7 +801,9 @@ export default function OnlineBooking() {
   else if (tab === 'live') body = <LiveView mineToday={(me?.bookings || []).filter((b) => b.day === today)} />
   else if (step === 'person') body = me ? <PersonStep me={me} onPick={(p) => pickPerson({ patient_id: p.id, full_name: p.full_name })} onNew={() => setStep('new')} /> : <Skeleton n={3} h={84} />
   else if (step === 'new') body = <NewPersonStep initial={person?.patient_id ? null : person} onDone={pickPerson} />
-  else if (step === 'doctor') body = sessions ? <DoctorStep data={sessions} day={day} onPick={pickSession} busyId={busyId} /> : <Skeleton n={3} h={128} />
+  else if (step === 'doctor') body = sessions ? <DoctorStep data={sessions} day={day} onPick={pickSession} busyId={busyId}
+    mine={new Set((me?.bookings || []).filter((b) => person?.patient_id && String(b.patient_id) === String(person.patient_id)).map((b) => String(b.session_id)))}
+    who={person?.full_name?.trim().split(/\s+/)[0] || ''} /> : <Skeleton n={3} h={128} />
   else if (step === 'confirm' && preview) body = <ConfirmStep preview={preview} person={person} today={today} tomorrow={tomorrow} onConfirm={confirm} busy={busy} err={err} />
 
   const mineCount = me?.bookings?.length || 0

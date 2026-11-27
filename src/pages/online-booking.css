@@ -119,6 +119,13 @@ html:has(.ob), body:has(.ob) { background: #dde7e5; }
   box-shadow: 0 1px 2px rgba(15, 31, 29, .04); transition: border-color .15s, box-shadow .15s; }
 .ob-input:focus-within { border-color: var(--t600); box-shadow: 0 0 0 5px rgba(13, 148, 136, .12); }
 .ob-input.is-error { border-color: var(--bad); box-shadow: 0 0 0 5px rgba(185, 28, 28, .08); }
+/* الجنس: زرّان بعرض الحقل كالخانات، المختار بلون العلامة */
+.ob-gender { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 320px; }
+.ob-gender button { min-height: 52px; border-radius: 18px; background: #fff; border: 2px solid var(--line); font: inherit; font-size: 16px; font-weight: 800;
+  color: inherit; transition: border-color .15s, background .15s, color .15s, transform .12s; }
+.ob-gender button:active { transform: scale(.97); }
+.ob-gender button.on { border-color: var(--t600); background: var(--t50); color: var(--t700); box-shadow: 0 0 0 4px rgba(13, 148, 136, .1); }
+.ob-gender.is-error button:not(.on) { border-color: var(--bad); }
 .ob-input-icon { color: var(--t600); display: flex; }
 .ob .ob-input input { flex: 1; min-width: 0; border: 0 !important; box-shadow: none !important; padding: 0 !important; height: auto !important; min-height: 0 !important;
   background: transparent !important; border-radius: 0 !important; outline: 0 !important; font: inherit; font-size: 18px; font-weight: 800; color: var(--ink); letter-spacing: 1px; }
@@ -201,6 +208,10 @@ button.ob-card:active:not(:disabled) { transform: scale(.985); border-color: var
 .ob-full-note { font-size: 13px; font-weight: 700; color: #7a8b88; }
 .ob-doc.is-full { opacity: .62; box-shadow: none; background: #f7f9f9; }
 .ob-doc.is-full .ob-doc-ic { filter: grayscale(1); }
+/* محجوزٌ عنده للمريض المختار: لا يُضغط، لكن لا يبهت كالمكتمل — هو خبرٌ جيّد */
+.ob-doc.is-mine, .ob-doc.is-mine:disabled { cursor: default; color: inherit; opacity: 1; }
+.ob-doc.is-mine .ob-full-note { color: var(--good); }
+.ob-tag-mine { flex-shrink: 0; white-space: nowrap; }
 .ob-card-spin { position: absolute; inset: 0; border-radius: inherit; display: grid; place-items: center; background: rgba(255, 255, 255, .7); }
 .ob-closed { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 30px 10px; }
 .ob-clock { width: 108px; height: 108px; border-radius: 34px; background: linear-gradient(145deg, #fff, #eef6f4); border: 1px solid var(--line); display: grid; place-items: center;
@@ -321,7 +332,7 @@ button.ob-card:active:not(:disabled) { transform: scale(.985); border-color: var
 @media (max-width: 400px) {
   .ob-doc-top { flex-wrap: wrap; row-gap: 4px; }
   .ob-doc-top .ob-doc-name { flex: 1 1 calc(100% - 58px); }
-  .ob-doc-top .ob-tag-left, .ob-doc-top .ob-tag-full { order: 3; margin-inline-start: 57px; }
+  .ob-doc-top .ob-tag-left, .ob-doc-top .ob-tag-full, .ob-doc-top .ob-tag-mine { order: 3; margin-inline-start: 57px; }
 }
 /* شاشاتٌ صغيرة جداً (320px) */
 @media (max-width: 360px) {
@@ -357,6 +368,8 @@ html:has(:root[data-theme='dark'] .ob), :root[data-theme='dark']:has(.ob), :root
 :root[data-theme='dark'] .ob-days button.on { background: #e6fffa; color: #0b3d3a; }
 :root[data-theme='dark'] .ob-days button.on span { color: #0f766e; }
 :root[data-theme='dark'] .ob-input { background: #111c1a; }
+:root[data-theme='dark'] .ob-gender button { background: #111c1a; }
+:root[data-theme='dark'] .ob-gender button.on { background: rgba(45, 212, 191, .12); color: #5eead4; border-color: #2dd4bf; }
 :root[data-theme='dark'] .ob-input input::placeholder { color: #4f6662; }
 :root[data-theme='dark'] .ob-count { background: rgba(255, 255, 255, .07); }
 :root[data-theme='dark'] .ob-btn { background: linear-gradient(160deg, #14b8a6, #0d7f74); box-shadow: 0 12px 26px rgba(20, 184, 166, .22), inset 0 1px 0 rgba(255, 255, 255, .18); }
