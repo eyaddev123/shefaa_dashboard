@@ -14,7 +14,7 @@ import { ProcedureOnlyBadge } from '../components/ProcedureOnly.jsx'
 import MaterialsEditor, { qtyValid, toPayload, materialsValue } from '../components/MaterialsEditor.jsx'
 import { useFeeMode } from '../fee-mode.js'
 import ConsumablesCounter, { CONSUMABLES_HINT } from '../components/ConsumablesCounter.jsx'
-import QuantityStepper from '../components/QuantityStepper.jsx'
+import QuantityStepper, { timesText } from '../components/QuantityStepper.jsx'
 import { usualMats, usualCons, hasUsual, USUAL_HINT } from '../usual-materials.js'
 import {
   ringDoctor, primeOnFirstGesture, onAudioState, audioReady, unlockAudio,
@@ -176,7 +176,7 @@ function AddProcedureSheet({ appt, catalog, usage, matCatalog, loadMaterials, dr
             <li key={x.id} className={`dk-sel-item${String(draft.errorId) === String(x.id) ? ' is-bad' : ''}`}>
               {/* رأس البطاقة: الإجراء وأجرته، ومجموع موادّه ومستهلكاته حين توجد (جولة التصميم 2026-11-18) */}
               <div className="dk-sel-row">
-                <span className="dk-sel-name">{x.name}{qtyOf(x) > 1 && <b className="dk-sel-qty"> × {qtyOf(x)}</b>}</span>
+                <span className="dk-sel-name">{x.name}{qtyOf(x) > 1 && <b className="dk-sel-qty"> ({timesText(qtyOf(x))})</b>}</span>
                 <span className="dk-sel-price">
                   {feeMode && 'الأجرة '}{fmtMoney(priceOf(x.id) * qtyOf(x))}
                   {feeMode && (materialsValue(x.mats, matCatalog) + Number(x.cons || 0) > 0

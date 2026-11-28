@@ -107,9 +107,14 @@ async function calculator(browser, view) {
   ok(/الأجرة150/.test(parts) && /مستهلكات30/.test(parts) && /مواد90/.test(parts), `${tag}: التفصيل (${parts})`)
   await shot(page, `${view}-2-calc`)
 
+  // العدد بسؤالٍ واضح (2026-11-28): «كم مرّة تكرّر الإجراء؟» ومثالٌ ما دام 1، والحساب بالكلام
+  ok(/كم مرّة تكرّر الإجراء؟/.test(await page.textContent('.qty-stepper')), `${tag}: «كم مرّة تكرّر الإجراء؟» لا «العدد»`)
+  ok(/حقن ندبة بـ 3 أماكن/.test(await page.textContent('.qty-hint')), `${tag}: ومثالٌ تحته`)
   // العدد × 2 ⇒ الأجرة × 2 وحدها (المواد كما كتبها) — كورقة «+ إجراء»
   await page.getByRole('button', { name: 'زيادة العدد' }).click()
   ok(await total(page) === '420', `${tag}: × 2 ⇒ 300 + 30 + 90 = 420 (${await total(page)})`)
+  ok(/150.*× مرّتين = 300/.test(await page.textContent('.qty-calc')) && !(await page.$('.qty-hint')),
+    `${tag}: «150 × مرّتين = 300» والمثال يختفي (${await page.textContent('.qty-calc')})`)
   // كمّية غير صالحة ⇒ لا مجموع
   await page.getByRole('textbox', { name: 'كمّية خيط جراحي' }).fill('0')
   ok(await total(page) === '—', `${tag}: كمّية 0 ⇒ «—» لا مجموع كاذب`)

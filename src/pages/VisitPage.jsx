@@ -24,7 +24,7 @@ import { DISCOUNT_SCOPES, amountText, availableScopes, blankReferral, coverageFu
 import MaterialsEditor, { qtyValid, toPayload, fmtQty, materialsSummary, materialsValue } from '../components/MaterialsEditor.jsx'
 import { useFeeMode } from '../fee-mode.js'
 import ConsumablesCounter from '../components/ConsumablesCounter.jsx'
-import QuantityStepper from '../components/QuantityStepper.jsx'
+import QuantityStepper, { timesText } from '../components/QuantityStepper.jsx'
 import { usualMats, usualCons, hasUsual } from '../usual-materials.js'
 import RoomBadge from '../components/RoomBadge.jsx'
 import Combobox from '../components/Combobox.jsx'
@@ -985,7 +985,7 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
                     {fmtMoney(l.price)}
                     {/* الإصدار 3: السعر = الأجرة + المواد — التفصيل تحت المبلغ */}
                     {l.fee != null && !l.removed_at && Number(l.price) !== Number(l.fee) && (
-                      <small className="proc-fee-break">أجرة {Number(l.quantity) > 1 ? `${fmtMoney(Number(l.fee) / Number(l.quantity))} × ${l.quantity}` : fmtMoney(l.fee)}
+                      <small className="proc-fee-break">أجرة {Number(l.quantity) > 1 ? `${fmtMoney(Number(l.fee) / Number(l.quantity))} × ${timesText(l.quantity)}` : fmtMoney(l.fee)}
                         {Number(l.price) - Number(l.fee) - Number(l.consumables || 0) > 0 && <> + مواد {fmtMoney(Number(l.price) - Number(l.fee) - Number(l.consumables || 0))}</>}
                         {Number(l.consumables) > 0 && <> + مستهلكات {fmtMoney(l.consumables)}</>}</small>
                     )}
@@ -1012,7 +1012,7 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
                           onClick={() => startEdit(l)}>المواد</button>}
                         {/* العدد: قبل القبض وحده، وعلى «أجرة + مواد» (بعد القبض: إزالةٌ بسبب ثمّ إضافة) */}
                         {canEdit && l.fee != null && !l.paid_at && <button className="ghost" style={{ padding: '2px 10px', fontSize: 11.5 }}
-                          onClick={() => { setEditing(null); setRemoving(null); setQtyEdit({ id: l.id, qty: Number(l.quantity) || 1 }) }}>العدد</button>}
+                          onClick={() => { setEditing(null); setRemoving(null); setQtyEdit({ id: l.id, qty: Number(l.quantity) || 1 }) }}>كم مرّة؟</button>}
                         {canRemove(l) && <button className="ghost" style={{ padding: '2px 10px', fontSize: 11.5 }}
                           onClick={() => { setEditing(null); setRemoving(l.id); setReason('') }}>إزالة</button>}
                       </span>
@@ -1036,7 +1036,7 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
                       <QuantityStepper value={qtyEdit.qty} unitPrice={Number(l.fee) / (Number(l.quantity) || 1)}
                         onChange={(qty) => setQtyEdit({ id: l.id, qty })} disabled={busy} />
                       <div className="mat-actions">
-                        <button disabled={busy} onClick={() => saveQty(l)}>حفظ العدد</button>
+                        <button disabled={busy} onClick={() => saveQty(l)}>حفظ</button>
                         <button className="ghost" disabled={busy} onClick={() => setQtyEdit(null)}>إلغاء</button>
                       </div>
                     </td>
@@ -1096,7 +1096,7 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
             {/* المواد بعد اختيار الإجراء: اختيارية — إجراءٌ بلا مواد يُضاف كما هو. ثمّ المبلغ و«إضافة» */}
             {chosen && (
               <div className="proc-add-mats">
-                <div className="proc-add-head"><strong>{chosen.name}{chosenQty > 1 && ` × ${chosenQty}`}</strong><span>{fmtMoney(chosenFee)}</span></div>
+                <div className="proc-add-head"><strong>{chosen.name}{chosenQty > 1 && ` (${timesText(chosenQty)})`}</strong><span>{fmtMoney(chosenFee)}</span></div>
                 {/* العدد: الإجراء نفسه بالقعدة أكثر من مرّة (بعد القلبة) */}
                 {feeMode && <QuantityStepper value={newQty} unitPrice={Number(chosen.price)} disabled={busy}
                   onChange={(q) => { setNewQty(q); if (usualAuto) { setNewMats(usualMats(chosen, q)); setNewCons(usualCons(chosen, q)) } }} />}
