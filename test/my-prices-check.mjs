@@ -108,6 +108,19 @@ async function calculator(browser, view) {
   await pick('شاش معقّم')
   await page.getByRole('button', { name: 'زيادة كمّية شاش معقّم' }).click()
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'زيادة المستهلكات' }).click()
+  // الآيفون (2026-11-22، وسؤال المستخدم 2026-11-28 «هل بصير توسع وتمدد عند الضغط على الدروب داون»):
+  // كلّ حقلٍ يُلمس ≥16px وإلا كبّر Safari الصفحة، والقائمة المنسدلة داخل الورقة لا طافية
+  if (view === 'phone') {
+    const small = await page.$$eval('input', (els) => els.map((e) => [e.className || e.type, parseFloat(getComputedStyle(e).fontSize)]).filter(([, f]) => f < 16))
+    ok(small.length === 0, `${tag}: لا حقل دون 16px في الصفحة والحاسبة (${JSON.stringify(small)})`)
+    await page.locator('.mat-search input').click()
+    ok(!!(await page.$('.combo-panel.is-inline')), `${tag}: قائمة المواد داخل الورقة تحت الحقل`)
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1
+      && [...document.querySelectorAll('.bs-card, .bs-body')].every((e) => e.scrollWidth <= e.clientWidth + 1)),
+    `${tag}: القائمة مفتوحة ولا تمرير أفقي`)
+    await shot(page, `${view}-3-dropdown`)
+    await page.keyboard.press('Escape').catch(() => {})
+  }
   ok(await total(page) === '270', `${tag}: 150 + خيط 40 + شاش 2×25 + مستهلكات 30 = 270 (${await total(page)})`)
   const parts = digits(await page.textContent('.pr-total-parts'))
   ok(/الأجرة150/.test(parts) && /مستهلكات30/.test(parts) && /مواد90/.test(parts), `${tag}: التفصيل (${parts})`)
