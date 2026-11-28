@@ -182,6 +182,31 @@ function Login({ onIn }) {
   )
 }
 
+// ═══ الموقع مُطفأ (إعداد «الحجز أونلاين» معطّل — 2026-11-28) ═══
+// نفس رأس الترحيب الفخم، وبدل الدخول جملةٌ تقول ما يفعله الزائر الآن. لا حقل رقم: الخادم يردّ 503 على كلّ شيء.
+function SiteClosed() {
+  return (
+    <div className="ob ob-login">
+      <div className="ob-hero ob-hero-tall">
+        <Aurora sparks={9} />
+        <div className="ob-theme-bar"><ThemeToggle /></div>
+        <div className="ob-login-intro ob-rise">
+          <div className="ob-logo"><span className="ob-ring" /><span className="ob-ring r2" />{I.logo}</div>
+          <div className="ob-kicker">جمعية الشفاء الخيرية · العيادات</div>
+          <h1>الحجز أونلاين<br /><span className="ob-shine-text">قريباً</span></h1>
+        </div>
+      </div>
+      <div className="ob-sheet ob-body ob-off">
+        <div className="ob-off-ic">{I.clock}</div>
+        <b>الحجز من الموقع غير متاح حالياً</b>
+        <p>يمكنك الحجز بالاتصال بالعيادة أو بالحضور إليها، والدور بترتيب الحضور كالعادة.</p>
+        <div className="ob-grow" />
+        <p className="ob-foot">الحالات الإسعافية لا تنتظر الحجز — توجّه إلى العيادة مباشرة</p>
+      </div>
+    </div>
+  )
+}
+
 // ═══ الرأس الداكن: رجوع + السؤال + سطرٌ تحته + الخطوات ═══
 function Head({ title, sub, onBack, step, children, onLogout, mobile }) {
   return (
@@ -687,11 +712,20 @@ export default function OnlineBooking() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
 
+  // هل الموقع مُشغَّل؟ (null = لم نعرف بعد). يُسأل قبل كلّ شيء، وأيّ ردّ ONLINE_DISABLED لاحقاً يُطفئه
+  const [siteOn, setSiteOn] = useState(null)
+  useEffect(() => {
+    call('/status').then((r) => setSiteOn(!!r?.enabled)).catch((ex) => setSiteOn(ex.code === 'ONLINE_DISABLED' ? false : true))
+  }, [])
   const logout = useCallback(() => {
     store.set('ob_token', null); store.set('ob_mobile', null)
     setToken(null); setMobile(null); setMe(null); setSessions(null); setStep('person'); setTab('book')
   }, [])
-  const guard = useCallback((ex) => { if (ex.status === 401) { logout(); return true } return false }, [logout])
+  const guard = useCallback((ex) => {
+    if (ex.code === 'ONLINE_DISABLED') { setSiteOn(false); return true }
+    if (ex.status === 401) { logout(); return true }
+    return false
+  }, [logout])
   const loadMe = useCallback(async () => {
     try { setMe(await call('/me', { token })) } catch (ex) { if (!guard(ex)) setErr(ex.message) }
   }, [token, guard])
@@ -755,6 +789,8 @@ export default function OnlineBooking() {
     return () => window.removeEventListener('popstate', on)
   }, [])
 
+  if (siteOn === false) return <SiteClosed />
+  if (siteOn === null) return <div className="ob ob-login"><div className="ob-hero ob-hero-tall"><Aurora sparks={9} /></div></div>
   if (!token) return <Login onIn={(t, m) => { store.set('ob_token', t); store.set('ob_mobile', m); setToken(t); setMobile(m) }} />
 
   const today = me?.today || sessions?.today || null

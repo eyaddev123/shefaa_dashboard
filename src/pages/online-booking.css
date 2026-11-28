@@ -860,3 +860,14 @@ button.ob-card:active:not(:disabled)::after { opacity: 1; }
 :root[data-theme='dark'] .ob-here { color: #6ee7b7; background: linear-gradient(100deg, rgba(16, 185, 129, .16), rgba(16, 185, 129, .05)); border-color: rgba(52, 211, 153, .28); }
 :root[data-theme='dark'] .ob-here.is-away { color: rgba(226, 240, 236, .6); background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .08); }
 @media (prefers-reduced-motion: reduce) { .ob-here, .ob-here > i::after { animation: none; } }
+
+/* ═══ الموقع مُطفأ ═══ */
+.ob-off { align-items: center; text-align: center; gap: 10px; padding-top: 34px; }
+.ob-off-ic { width: 64px; height: 64px; border-radius: 22px; display: grid; place-items: center; color: var(--t600);
+  background: linear-gradient(160deg, var(--t50), #fff); box-shadow: 0 10px 26px rgba(13, 148, 136, .16), inset 0 0 0 1px rgba(20, 184, 166, .16);
+  animation: ob-pop .6s var(--ease) both; }
+.ob-off-ic svg { width: 30px; height: 30px; }
+.ob-off b { font-size: 19px; font-weight: 800; margin-top: 8px; }
+.ob-off p:not(.ob-foot) { color: var(--muted); font-size: 14.5px; line-height: 1.9; max-width: 340px; margin: 0; }
+:root[data-theme='dark'] .ob-off-ic { background: linear-gradient(160deg, rgba(45, 212, 191, .14), rgba(255, 255, 255, .03)); color: #5eead4;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(94, 234, 212, .2); }
