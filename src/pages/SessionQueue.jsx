@@ -1178,7 +1178,9 @@ function FeeCell({ appt }) {
   const live = (appt.procedures || []).filter((l) => !l.removed_at)
   const names = live.map((l) => l.name).join('، ')
   // إجراءات الطبيب التي لم تُقبض بعد — «تمت المحاسبة» من صفحة الزيارة أو الزرّ العائم
-  const unpaid = live.filter((l) => !l.paid_at).length
+  // قبل الحضور: الإجراء يُقبض مع الكشفية عند «حضر» (2026-11-28) — لا «بانتظار المحاسبة»
+  const waiting = appt.status === 'waiting'
+  const unpaid = waiting ? 0 : live.filter((l) => !l.paid_at).length
   return (
     <span className="fee-breakdown">
       {isProcedureOnly(appt) ? <span>بلا كشفية</span>
@@ -1195,7 +1197,9 @@ function FeeCell({ appt }) {
       {names && (
         <span className="fee-action">
           {/* بعد خصم الإحالة على الإجراءات (إن شملها النطاق) — ما يُستوفى فعلاً */}
-          إجراء: {names} — خذي {fmtMoney(r ? appt.patient_total - appt.patient_fee : appt.procedures_total)}{isProcedureOnly(appt) ? '' : ' زيادة'}
+          {waiting
+            ? <>إجراء: {names} — يُطبع ويُقبض مع {isProcedureOnly(appt) ? 'الحضور' : 'الكشفية'} عند «حضر»</>
+            : <>إجراء: {names} — خذي {fmtMoney(r ? appt.patient_total - appt.patient_fee : appt.procedures_total)}{isProcedureOnly(appt) ? '' : ' زيادة'}</>}
         </span>
       )}
       {unpaid > 0 && <span className="pay-badge is-unpaid">⏳ بانتظار المحاسبة {unpaid.toLocaleString('ar-SY-u-nu-latn')}</span>}

@@ -6673,3 +6673,5 @@ button.pr-reset { align-self: flex-start; }
 .qty-hint { flex-basis: 100%; font-size: 12px; color: var(--muted); line-height: 1.6; }
 /* أسماء المستهلكات من المخزون تحت العدّاد (2026-11-28) */
 .cons-hint .cons-names { color: var(--text-secondary); font-weight: 600; }
+/* إجراءٌ أُضيف قبل الحضور (2026-11-28): يُقبض مع الكشفية عند «حضر» — لونٌ هادئ لا «بانتظار المحاسبة» */
+.pay-badge.is-pending-arrival { color: var(--text-secondary); background: var(--surface-1); border: 1px dashed var(--grid); }

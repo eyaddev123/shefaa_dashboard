@@ -326,7 +326,9 @@ export const ironReceiptFrom = (s) => ({
     lines: [(s.service_dual ?? s.serviceDual) === false ? null : (s.with_drug ?? s.withDrug) ? 'مع دواء' : 'بلا دواء',
       // ★ بلا تفاصيل مواد ولا أجرة ولا مستهلكات (طلب المستخدم 2026-11-19): المريض يرى المبلغ الكلّي وحده —
       //   التفصيل للموظفين في الشاشة وورقة الجلسة
-      s.doctor, s.by && `القابضة: ${s.by}`].filter(Boolean),
+      // ★ المنفّذة لا القابضة (طلب المستخدم 2026-11-28: «ما تحط لي قبضة المصاري، حط الممرضة اللي عملت الخدمة»).
+      //   القابضة تبقى في الشاشة وورقة الجلسة.
+      s.doctor, s.nurse && `الممرضة: ${s.nurse}`].filter(Boolean),
   },
   full_name: s.patient,
   fee: s.paid ?? s.price,

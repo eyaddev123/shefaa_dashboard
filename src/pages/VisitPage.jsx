@@ -854,8 +854,11 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
   // «حاضر» أيضاً: الدفع المسبق قبل دخوله (المريض أمام الاستقبال يدفع الآن). و«بانتظار العودة»
   // دخل على الطبيب ثمّ خرج مؤقتاً — والقطرة نفسها إجراءٌ يُضاف وهو في الصالة
   const entered = ['arrived', 'in_service', WAITING_RETURN, 'done'].includes(appt.status)
+  // ★ وقبل الحضور (2026-11-28): «بس يكبس حضر، إذا في إجراء يطالع قيمته» — يُضاف والمريض بانتظار الحضور،
+  //   ويُقبض ويُطبع مع الكشفية بوصلٍ واحد عند «حضر». وإن لم يحضر (أو أُلغي/أُجّل) يُزال تلقائياً.
+  const beforeArrival = appt.status === 'waiting'
   const dayOk = role === 'clinic_admin' || session.session_day === session.server_today
-  const canEdit = canEditAppointmentProcedures(role) && entered && dayOk
+  const canEdit = canEditAppointmentProcedures(role) && (entered || beforeArrival) && dayOk
   // الإزالة: المشرفة كلّ سطر؛ الاستقبال ما أضافته هي في يوم الجلسة (ولو مدفوعاً — تصحيح غلطها)
   const canRemove = (l) => role === 'clinic_admin'
     || (role === 'clinic_reception' && dayOk && String(l.added_by) === String(user?.id))
@@ -902,8 +905,10 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
       setStockWarns(r.stock_warnings || [])
       setSplit(r.doctor_share !== undefined ? { ...r, name: chosen.name, price: chosen.price } : null)
       const withMats = newMats.length ? ` + ${newMats.length} ${newMats.length === 1 ? 'مادة' : 'مواد'}` : ''
-      onToast(r.fee_snapshot != null
-        ? `أُضيف «${chosen.name}${chosenQty > 1 ? ` × ${chosenQty}` : ''}» — على المريض ${fmtMoney(r.price_snapshot)}`
+      const label = `«${chosen.name}${chosenQty > 1 ? ` (${timesText(chosenQty)})` : ''}»`
+      onToast(beforeArrival ? `أُضيف ${label} — ${fmtMoney(r.price_snapshot)}، يُطبع ويُقبض مع الكشفية عند «حضر»`
+        : r.fee_snapshot != null
+        ? `أُضيف ${label} — على المريض ${fmtMoney(r.price_snapshot)}`
         : `أُضيف «${chosen.name}» — ${fmtMoney(chosen.price)}${withMats}`, 'success')
       setPick(''); setNewMats([]); setNewCons(0); setNewQty(1); setUsualAuto(false); onChanged()
     } catch (ex) { setAddErr({ message: ex.message, code: ex.data?.code }) }
@@ -966,7 +971,9 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
       )}
       {split && <SplitSummary s={split} onClose={() => setSplit(null)} />}
       {lines.length === 0 ? (
-        <p className="visit-empty">{canEdit ? 'لا إجراءات بعد — اختر الإجراء من القائمة وأضفه.' : 'لا إجراءات على هذه الزيارة.'}</p>
+        <p className="visit-empty">{!canEdit ? 'لا إجراءات على هذه الزيارة.'
+          : beforeArrival ? 'لا إجراءات بعد — إن طلب المريض إجراءً أضيفيه الآن قبل «حضر»، فيُطبع مع الكشفية بوصلٍ واحد.'
+          : 'لا إجراءات بعد — اختر الإجراء من القائمة وأضفه.'}</p>
       ) : (
         <table className="appt-procs-table rtable">
           <tbody>
@@ -992,6 +999,7 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
                     {/* الدفع: إجراء الطبيب «بانتظار المحاسبة» حتى يُقبض */}
                     {!l.removed_at && (l.paid_at
                       ? <span className="pay-badge is-paid" title={`قبضه ${l.paid_by_name || '—'}`}>مدفوع ✓</span>
+                      : beforeArrival ? <span className="pay-badge is-pending-arrival">يُقبض عند «حضر»</span>
                       : <span className="pay-badge is-unpaid">بانتظار المحاسبة</span>)}
                   </td>
                   <td className="appt-procs-meta rt-full">
@@ -1003,7 +1011,7 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
                     )}
                   </td>
                   <td className="rt-actions">
-                    {!l.removed_at && !l.paid_at && canTakePayment(role) && removing !== l.id && (
+                    {!l.removed_at && !l.paid_at && !beforeArrival && canTakePayment(role) && removing !== l.id && (
                       <button className="pay-btn" disabled={paying === l.id} onClick={() => markPaid(l)}>تمت المحاسبة</button>
                     )}
                     {!l.removed_at && (canEdit || canRemove(l)) && removing !== l.id && editing !== l.id && (
@@ -1117,7 +1125,7 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
           </div>
         ) : (
           <p className="appt-procs-hint">
-            {!entered ? 'تُضاف الإجراءات بعد حضور المريض.'
+            {!entered && !beforeArrival ? 'لا تُضاف إجراءات لحجزٍ ملغى أو لم يحضر أو مؤجَّل.'
               : 'انتهى يوم هذه الجلسة — الإضافة والإزالة وتعديل المواد الآن لمسؤول العيادات.'}
           </p>
         )
