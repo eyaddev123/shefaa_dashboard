@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api, fmtMoney, todayLocal } from '../api.js'
 import BottomSheet from '../components/BottomSheet.jsx'
 import MaterialsEditor, { qtyValid, materialsValue } from '../components/MaterialsEditor.jsx'
-import ConsumablesCounter, { CONSUMABLES_HINT } from '../components/ConsumablesCounter.jsx'
+import ConsumablesCounter, { ConsumablesHint } from '../components/ConsumablesCounter.jsx'
 import QuantityStepper from '../components/QuantityStepper.jsx'
 import { useFeeMode } from '../fee-mode.js'
 import { matchesAr } from '../arabic-search.js'
@@ -76,7 +76,7 @@ function Calculator({ proc, feeMode, matCatalog, onClose }) {
             {!valid && <p className="error">صحّح الكمّية (رقم أكبر من صفر).</p>}
           </div>
           <ConsumablesCounter hint={false} value={cons} onChange={setCons} />
-          <p className="cons-hint">{CONSUMABLES_HINT}</p>
+          <ConsumablesHint />
           {!clean && <button type="button" className="ghost pr-reset" onClick={reset}>ابدأ من جديد</button>}
         </div>
       )}
@@ -108,7 +108,7 @@ export default function MyPricesPage() {
 
   return (
     <div className="dp mp pr">
-      <h2>الأسعار</h2>
+      <h2>الإجراءات والأسعار</h2>
       <p className="subtitle">كم يكلّف الإجراء على المريض — اختر الإجراء وأضف المواد التي تستعملها</p>
 
       {items.length > 6 && (

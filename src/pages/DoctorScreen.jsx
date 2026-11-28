@@ -13,7 +13,7 @@ import BottomSheet from '../components/BottomSheet.jsx'
 import { ProcedureOnlyBadge } from '../components/ProcedureOnly.jsx'
 import MaterialsEditor, { qtyValid, toPayload, materialsValue } from '../components/MaterialsEditor.jsx'
 import { useFeeMode } from '../fee-mode.js'
-import ConsumablesCounter, { CONSUMABLES_HINT } from '../components/ConsumablesCounter.jsx'
+import ConsumablesCounter, { ConsumablesHint } from '../components/ConsumablesCounter.jsx'
 import QuantityStepper, { timesText } from '../components/QuantityStepper.jsx'
 import { usualMats, usualCons, hasUsual, USUAL_HINT } from '../usual-materials.js'
 import {
@@ -202,7 +202,7 @@ function AddProcedureSheet({ appt, catalog, usage, matCatalog, loadMaterials, dr
           ))}
         </ul>
       )}
-      {step === 2 && feeMode && <p className="cons-hint">{CONSUMABLES_HINT}</p>}
+      {step === 2 && feeMode && <ConsumablesHint />}
     </BottomSheet>
   )
 }

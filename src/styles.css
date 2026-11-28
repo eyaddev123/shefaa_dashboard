@@ -6671,3 +6671,5 @@ button.pr-reset { align-self: flex-start; }
 /* العدد بسؤالٍ واضح (2026-11-28): «كم مرّة تكرّر الإجراء؟» ومثالٌ تحته ما دام 1 */
 .qty-label { font-weight: 600; }
 .qty-hint { flex-basis: 100%; font-size: 12px; color: var(--muted); line-height: 1.6; }
+/* أسماء المستهلكات من المخزون تحت العدّاد (2026-11-28) */
+.cons-hint .cons-names { color: var(--text-secondary); font-weight: 600; }

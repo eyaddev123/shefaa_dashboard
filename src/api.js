@@ -293,6 +293,8 @@ export const api = {
     // ── كتالوج المواد: قراءةٌ وحدها ── (الاستقبال يتسلّم المفعَّل بلا سعر — من الخادم نفسه).
     // الكتابة والاستهلاك في api.inventory: صفحة «المخزون» المكان الوحيد لإدارة المواد
     materials: () => http('/clinic/materials'),
+    // أسماء المستهلكات المفعّلة من المخزون (تحت عدّاد المستهلكات) — [{id, name, unit}]
+    consumableNames: () => http('/clinic/materials?kind=consumable'),
     setDoctorShare: (id, body) =>
       http(`/clinic/doctors/${id}/share`, { method: 'PATCH', body: JSON.stringify(body) }),
     doctorProcedureShares: (id) => http(`/clinic/doctors/${id}/procedure-shares`),

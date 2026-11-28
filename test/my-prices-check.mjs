@@ -52,6 +52,8 @@ async function open(browser, view, { hasProcs = true, feeMode = true } = {}) {
     if (p === '/clinic/my-profile') return json({ id: '4', has_procedures: hasProcs })
     if (p === '/clinic/procedures/fee-mode') return json({ since: feeMode ? '2026-11-17' : null })
     if (p === '/clinic/procedures') return json(PROCS())
+    if (p === '/clinic/materials' && new URL(req.url()).searchParams.get('kind') === 'consumable')
+      return json([{ id: '20', name: 'جورسيه عريض', unit: 'رول' }, { id: '21', name: 'كحول بخاخ', unit: 'عبوة' }])
     if (p === '/clinic/materials') return json(MATS)
     if (p === '/clinic/my-procedures') return json({ lines: [], usage: { 13: 7, 12: 2 } })
     if (p === '/clinic/my-sessions') return json([])
@@ -79,7 +81,7 @@ async function calculator(browser, view) {
   ok(/100/.test(digits(card)) && /\+ المواد/.test(card), `${tag}: الكرت «100 + المواد» (${card})`)
   // القائمة: «الأسعار» بعد «أعمالي» (الجوال: الدرج مطويّ — العدّ من DOM)
   const nav = await page.$$eval('.sidebar nav a', (as) => as.map((a) => a.textContent.trim()))
-  ok(nav.some((t) => /الأسعار$/.test(t)), `${tag}: «الأسعار» في القائمة (${nav})`)
+  ok(nav.some((t) => /الإجراءات والأسعار$/.test(t)), `${tag}: «الأسعار» في القائمة (${nav})`)
   await shot(page, `${view}-1-list`)
 
   await page.locator('.pr-card', { hasText: 'خياطة جرح' }).click()
@@ -90,6 +92,10 @@ async function calculator(browser, view) {
   ok(await total(page) === '150', `${tag}: على المريض = الأجرة 150 (${await total(page)})`)
   ok(/بلا مواد بعد/.test(await page.textContent('.pr-total-parts')), `${tag}: «بلا مواد بعد»`)
   ok(/تقريبي/.test(await page.textContent('.pr-note')), `${tag}: سطر «السعر تقريبي»`)
+  // أسماء المستهلكات من المخزون تحت العدّاد (2026-11-28) بدل الأمثلة الثابتة
+  await page.waitForSelector('.cons-names')
+  const ch = await page.textContent('.cons-hint')
+  ok(/جورسيه عريض، كحول بخاخ/.test(ch) && !/بوفيدون/.test(ch), `${tag}: المستهلكات بأسمائها من المخزون (${ch})`)
   const sheet = await page.textContent('.bs-card')
   ok(!/حصّت|الشفاء|للدكتور/.test(sheet), `${tag}: لا حصّة دكتور ولا شفاء في الحاسبة`)
 
@@ -145,7 +151,7 @@ async function navHidden(browser) {
   await page.waitForSelector('.sidebar nav a')
   await page.waitForTimeout(400)
   const nav = await page.$$eval('.sidebar nav a', (as) => as.map((a) => a.textContent.trim()))
-  ok(!nav.some((t) => /الأسعار$/.test(t)), `${tag}: لا «الأسعار» لدكتورٍ بلا إجراءات (${nav})`)
+  ok(!nav.some((t) => /الإجراءات والأسعار$/.test(t)), `${tag}: لا «الأسعار» لدكتورٍ بلا إجراءات (${nav})`)
   ok(errors.length === 0, `${tag}: لا أخطاء صفحة (${errors.join(' | ')})`)
   await ctx.close()
 }

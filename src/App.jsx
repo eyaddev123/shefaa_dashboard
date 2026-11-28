@@ -151,7 +151,7 @@ function Sidebar({ onNavigate }) {
         {canSeeDoctorScreen(clinicRole) && <NavLink to="/clinic/my-patients">{I.clinic} مرضاي</NavLink>}
         {canSeeDoctorScreen(clinicRole) && <NavLink to="/clinic/my-work">{I.clinic} أعمالي</NavLink>}
         {/* حاسبة الطبيب: كم يكلّف الإجراء على المريض مع موادّه (2026-11-28) */}
-        {canSeeDoctorScreen(clinicRole) && hasProcs && <NavLink to="/clinic/my-prices">{I.clinic} الأسعار</NavLink>}
+        {canSeeDoctorScreen(clinicRole) && hasProcs && <NavLink to="/clinic/my-prices">{I.clinic} الإجراءات والأسعار</NavLink>}
         {/* إعدادات الطبيب لنفسه — كانت زرّاً أعلى «شاشتي»؛ أعلى الشاشة للتنبيه وحده */}
         {canSeeDoctorScreen(clinicRole) && <NavLink to="/clinic/my-settings">{I.settings} الإعدادات</NavLink>}
         {canSeeDoctorsPage(clinicRole) && <NavLink to="/clinic/doctors">{I.clinic} الدكاترة والدوام</NavLink>}
