@@ -6,7 +6,7 @@ import {
   canSeeDoctorScreen, canSeeSettings, canSeeProceduresPage, canSeePrinterSetup, canSeeInventory, canWriteInventory, canSeeReferralsPage, homePathFor,
   canTakePayment, canAnswerNurseCall, canSeeClinicFunds, canSeePayroll, canReadClinic, canSeeDoctorDashboard, canSeeIronLog,
 } from './permissions.js'
-import { ROLE_LABELS } from './api.js'
+import { ROLE_LABELS, api } from './api.js'
 import ThemeToggle from './components/ThemeToggle.jsx'
 import NotificationsBell from './components/NotificationsBell.jsx'
 import UnpaidBell from './components/UnpaidBell.jsx'
@@ -48,6 +48,7 @@ import DoctorScreen from './pages/DoctorScreen.jsx'
 import MyWorkPage from './pages/MyWork.jsx'
 import MyPatientsPage from './pages/MyPatients.jsx'
 import MySettingsPage from './pages/MySettings.jsx'
+import MyPricesPage from './pages/MyPrices.jsx'
 import PublicDisplay from './pages/PublicDisplay.jsx'
 import OrderDisplay from './pages/OrderDisplay.jsx'
 import PatientTurn from './pages/PatientTurn.jsx'
@@ -92,6 +93,15 @@ function SidebarSearch() {
 function Sidebar({ onNavigate }) {
   const { user, role, clinicRole, isChairman, logout } = useRole()
   const aid = canReadAid(role)
+  // «الأسعار» لمن لاختصاصه إجراءات وحده (has_procedures من /my-profile، كـ«+ إجراء» في شاشتي)
+  const isDoctor = canSeeDoctorScreen(clinicRole)
+  const [hasProcs, setHasProcs] = useState(false)
+  useEffect(() => {
+    if (!isDoctor) return undefined
+    let live = true
+    api.clinic.myProfile().then((p) => live && setHasProcs(p?.has_procedures !== false)).catch(() => {})
+    return () => { live = false }
+  }, [isDoctor])
   return (
     <aside className="sidebar" onClick={(e) => {
       // أي نقرة على رابط داخل الدرج تُغلقه — الجوال لا يحتمل قائمة تغطي الشاشة بعد الانتقال
@@ -140,6 +150,8 @@ function Sidebar({ onNavigate }) {
         {/* أرقام الطبيب في صفحتها وحدها — الشاشة الرئيسية بلا مبالغ */}
         {canSeeDoctorScreen(clinicRole) && <NavLink to="/clinic/my-patients">{I.clinic} مرضاي</NavLink>}
         {canSeeDoctorScreen(clinicRole) && <NavLink to="/clinic/my-work">{I.clinic} أعمالي</NavLink>}
+        {/* حاسبة الطبيب: كم يكلّف الإجراء على المريض مع موادّه (2026-11-28) */}
+        {canSeeDoctorScreen(clinicRole) && hasProcs && <NavLink to="/clinic/my-prices">{I.clinic} الأسعار</NavLink>}
         {/* إعدادات الطبيب لنفسه — كانت زرّاً أعلى «شاشتي»؛ أعلى الشاشة للتنبيه وحده */}
         {canSeeDoctorScreen(clinicRole) && <NavLink to="/clinic/my-settings">{I.settings} الإعدادات</NavLink>}
         {canSeeDoctorsPage(clinicRole) && <NavLink to="/clinic/doctors">{I.clinic} الدكاترة والدوام</NavLink>}
@@ -275,6 +287,8 @@ function Shell() {
             <Guard allow={canSeeDoctorScreen}><DoctorScreen /></Guard>} />
           <Route path="/clinic/my-work" element={
             <Guard allow={canSeeDoctorScreen}><MyWorkPage /></Guard>} />
+          <Route path="/clinic/my-prices" element={
+            <Guard allow={canSeeDoctorScreen}><MyPricesPage /></Guard>} />
           <Route path="/clinic/my-settings" element={
             <Guard allow={canSeeDoctorScreen}><MySettingsPage /></Guard>} />
           <Route path="/clinic/my-patients" element={

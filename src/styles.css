@@ -6654,3 +6654,17 @@ button.nsw-open { color: #15803d; border-color: #1fa855; }
   background: var(--status-warn-bg, #fdf1dc); color: var(--status-warn, #9a6b00); }
 .tc-banner b { color: inherit; }
 .tc-banner button { padding: 5px 12px; font-size: 12.5px; }
+
+/* ═══ «الأسعار» — حاسبة الطبيب (2026-11-28): كروت «مرضاي» نفسها، والحاسبة ورقةٌ بالمجموع العريض أسفلها ═══ */
+.pr-card-price { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.pr-calc { display: flex; flex-direction: column; gap: 14px; }
+.pr-fee-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0;
+  font-size: 15px; color: var(--text-secondary); }
+.pr-fee-line strong { font-size: 17px; color: var(--text-primary); }
+.pr-section h4 { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--text-secondary); }
+button.pr-reset { align-self: flex-start; }
+.pr-total { width: 100%; display: flex; flex-direction: column; gap: 2px; }
+.pr-total-main { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 700; }
+.pr-total-main strong { font-size: 24px; color: var(--accent-text); }
+.pr-total-parts { font-size: 13px; color: var(--text-secondary); }
+.pr-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); }

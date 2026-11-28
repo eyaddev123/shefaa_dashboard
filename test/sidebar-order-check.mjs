@@ -36,8 +36,9 @@ const userOf = (r) => (r === 'board_chairman' ? { role: 'board', is_chairman: tr
 const visible = (r) => items.filter((l) => {
   const u = userOf(r), role = u.role, clinicRole = perms.clinicRoleOf(u)
   // eslint-disable-next-line no-new-func
-  const f = new Function('role', 'clinicRole', 'aid', ...names, `return (${l.cond})`)
-  return f(role, clinicRole, perms.canReadAid(role), ...names.map((n) => perms[n]))
+  // hasProcs: «الأسعار» لطبيبٍ لاختصاصه إجراءات (من /my-profile) — القائمة هنا لطبيبٍ بإجراءات
+  const f = new Function('role', 'clinicRole', 'aid', 'hasProcs', ...names, `return (${l.cond})`)
+  return f(role, clinicRole, perms.canReadAid(role), true, ...names.map((n) => perms[n]))
 })
 
 const SECTION_OF = (to) => to === '/' ? null
@@ -56,7 +57,8 @@ const WANT = {
     'المخزون', 'صندوق العيادات', 'الرواتب والأجور', 'تقارير الدكاترة', 'إعداد الطابعة', '—', 'الإعدادات'],
   clinic_reception: ['لوحة القيادة', '[العيادات]', 'اللوحة اليومية', 'جلسات الحديد', 'إعداد الطابعة'],
   // doctor-pages-redesign: الطبيب بلا «لوحة القيادة» — صفحته الأولى «شاشتي»، ثمّ «مرضاي» و«أعمالي»
-  doctor: ['[العيادات]', 'شاشتي', 'مرضاي', 'أعمالي', 'الإعدادات'],
+  // «الأسعار» (2026-11-28): حاسبة الطبيب — لمن لاختصاصه إجراءات
+  doctor: ['[العيادات]', 'شاشتي', 'مرضاي', 'أعمالي', 'الأسعار', 'الإعدادات'],
   manager: ['لوحة القيادة', '[طلبات المساعدة]', ...AID, '[العيادات]', ...CLINIC_ALL, '—', 'الإعدادات'],
   super_admin: ['لوحة القيادة', '[طلبات المساعدة]', ...AID, '[العيادات]', ...CLINIC_ALL, '—', 'الموظفون والصلاحيات', 'الإعدادات'],
   board: ['لوحة القيادة', '[طلبات المساعدة]', ...AID, '[العيادات]', 'اللوحة اليومية', 'الدكاترة والدوام', 'الإجراءات',
