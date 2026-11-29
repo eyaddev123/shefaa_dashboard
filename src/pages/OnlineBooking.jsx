@@ -4,6 +4,7 @@ import './online-booking.css'
 import { latinize } from '../latin-input.js'
 import { setThemePref } from '../theme.js'
 import ThemeToggle from '../components/ThemeToggle.jsx'
+import BrandLogo from '../components/BrandLogo.jsx'
 
 // ═══════════════════════════════════════════════════════════════════
 // موقع الحجز أونلاين للمريض — /book (فرع online-booking، تجربة محلّية 2026-11-23)
@@ -75,12 +76,8 @@ const I = {
   sun: sv(<><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4" /></>, 21),
   moon: sv(<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z" />, 21),
   share: sv(<><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" /></>, 20),
-  logo: (
-    <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-      <rect x="15" y="5" width="10" height="30" rx="3.5" fill="#7fd6b8" /><rect x="5" y="15" width="30" height="10" rx="3.5" fill="#7fd6b8" />
-      <path d="M20 15v10M15 20h10" stroke="#0b3d3a" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
-  ),
+  // شعار الجمعية (الخطّ أبيض): مواضعه كلّها في رأس الصفحة الغامق
+  logo: <BrandLogo />,
 }
 // أيقونة الاختصاص: المريض يبحث عن «عيادة الأطفال» قبل اسم الطبيب
 const SPEC_ICONS = [

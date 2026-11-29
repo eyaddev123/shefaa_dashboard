@@ -173,7 +173,7 @@ export default function NewRequest() {
                        style={{
                          display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 600,
                          padding: '8px 14px', borderRadius: 10, cursor: 'pointer',
-                         border: `1.5px solid ${selected.includes(m.id) ? 'var(--teal-500)' : 'var(--grid)'}`,
+                         border: `1.5px solid ${selected.includes(m.id) ? 'var(--brand-500)' : 'var(--grid)'}`,
                          background: selected.includes(m.id) ? 'var(--primary-soft)' : 'transparent',
                        }}>
                   <input type="checkbox" style={{ minWidth: 'auto' }}

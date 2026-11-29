@@ -269,7 +269,7 @@ export default function OrderDisplay() {
 
       <header className="pd-head">
         <div className="pd-brand">
-          <span className="pd-logo">🏥</span>
+          <img className="pd-logo-img" src="/brand/logo-white.png" alt="" />
           <span className="pd-title">الدور — مجمع عيادات الشفاء الطبي</span>
         </div>
         <div className="pd-clock">

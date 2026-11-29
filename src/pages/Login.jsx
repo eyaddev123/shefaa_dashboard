@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useRole } from '../RoleContext.jsx'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 import PasswordInput from '../components/PasswordInput.jsx'
+import BrandLogo from '../components/BrandLogo.jsx'
 
 export default function Login() {
   const { login } = useRole()
@@ -22,7 +23,7 @@ export default function Login() {
     <div className="login-page">
       <ThemeToggle variant="plain" />
       <form className="login-card" onSubmit={submit}>
-        <div className="login-logo">🏥</div>
+        <div className="login-logo"><BrandLogo on="theme" /></div>
         <h1>جمعية الشفاء الخيرية</h1>
         <p>نظام إدارة طلبات المساعدة الطبية</p>
 

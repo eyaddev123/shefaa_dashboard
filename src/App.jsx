@@ -53,6 +53,7 @@ import PublicDisplay from './pages/PublicDisplay.jsx'
 import OrderDisplay from './pages/OrderDisplay.jsx'
 import PatientTurn from './pages/PatientTurn.jsx'
 import OnlineBooking from './pages/OnlineBooking.jsx'
+import BrandLogo from './components/BrandLogo.jsx'
 
 const I = {
   home: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
@@ -108,7 +109,7 @@ function Sidebar({ onNavigate }) {
       if (onNavigate && e.target.closest('a')) onNavigate()
     }}>
       <div className="brand">
-        <div className="brand-logo">🏥</div>
+        <div className="brand-logo"><BrandLogo /></div>
         <div>
           <h1>جمعية الشفاء الخيرية</h1>
           <p>إدارة حالات المساعدة الطبية</p>
@@ -195,7 +196,7 @@ function TopBar({ onOpen, open }) {
              strokeLinecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
       <div className="topbar-title">
-        <span className="topbar-logo">🏥</span>
+        <span className="topbar-logo"><BrandLogo /></span>
         <span>جمعية الشفاء الخيرية</span>
       </div>
     </header>
