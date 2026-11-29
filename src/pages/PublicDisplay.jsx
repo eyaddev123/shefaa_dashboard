@@ -19,14 +19,14 @@ const DAILY_RELOAD_HOUR = 3      // إعادة تحميل مسكّرة: تتخل
 // بأنفسنا لأنّ رمز الجهاز قد يُرفض (401) فلا معنى لمحاولةٍ كل ثانية.
 const RETRY_MS = [1000, 2000, 5000, 10000, 30000]
 
-// ═══ شريط النداء: يحلّ مكان الترويسة لحظة النداء ═══
-// لا فوق البطاقات ولا بينها: الشبكة لا تتغيّر أبداً — كلّ عيادةٍ في مكانها وبحجمها طوال
-// النداء، فمن يراقب عيادته لا يضيعها. والشعار والساعة يغيبان ثواني النداء وحدها.
-const BAND_OUT_MS = 620          // خروج الشريط قبل أن يُرفع وتعود الترويسة
+// ═══ بطاقة النداء: تغطّي الشاشة لحظة النداء (BANNER_MS) ثمّ تنسحب ═══
+// جُرّب شريطٌ مكان الترويسة (2026-11-29) فقال المستخدم «مو واضح أبداً» — النداء يُقرأ من آخر
+// الصالة، فعاد بملء الشاشة بتصميم «ليل الهلال» (حلقاتٌ تتّسع من الرقم). الشبكة تحتها لا تتغيّر.
+const BAND_OUT_MS = 520          // انسحاب بطاقة النداء قبل أن تُرفع
 const ROLL_MS = 900              // دوران الرقم: القديم يصعد والجديد يحلّ مكانه
 const BRAND_LINE = 'جمعية الشفاء الخيرية · داووا مرضاكم بالصدقة'
 
-// من يعاني حساسية الحركة (أو فحصٌ آليّ يطلبها): بلا خروجٍ متدرّج — الشريط يظهر ويختفي فوراً
+// من يعاني حساسية الحركة (أو فحصٌ آليّ يطلبها): بلا انسحابٍ متدرّج — البطاقة تختفي فوراً
 const reducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -202,7 +202,7 @@ export default function PublicDisplay() {
   const [offlineSince, setOfflineSince] = useState(null)
   const [audioReady, setAudioReady] = useState(false)
   const [banner, setBanner] = useState(null)
-  // ما يُعرض فعلاً من النداء: { card, out } — يتبع banner لكن بإيقاعٍ مرئيّ (دخول، تبديل، خروج)
+  // ما يُعرض فعلاً من النداء: { card, out } — يتبع banner لكن بإيقاعٍ مرئيّ (دخول، تبديل، انسحاب)
   const [band, setBand] = useState(null)
   // خطّ الثواني تحت الساعة يمتلئ كلّ دقيقة بحركة CSS: يُضبط على الثانية الحاليّة مرّةً
   // عند التحميل ثمّ يدور وحده — تغييره كلّ ثانية يُعيد تشغيل الحركة
@@ -479,11 +479,10 @@ export default function PublicDisplay() {
     }
   }, [load, deviceKey, flashDoctor])
 
-  // ═══ إيقاع شريط النداء ═══
-  // banner يبقى كما هو (يُضبط بالنداء ويُرفع بالمؤقّت أو بـ refresh)، والشريط يتبعه:
-  //  • نداء: يظهر الشريط مكان الترويسة — ونداءٌ والشريط ظاهر يُبدّل محتواه في مكانه
-  //  • رُفع النداء: ينطوي الشريط (BAND_OUT_MS) ثمّ يُرفع وتعود الترويسة
-  // وحركة مخفّفة مطلوبة: يختفي فوراً.
+  // ═══ إيقاع بطاقة النداء ═══
+  // banner يبقى كما هو (يُضبط بالنداء ويُرفع بالمؤقّت أو بـ refresh)، والبطاقة تتبعه:
+  //  • نداء: تظهر — ونداءٌ وهي ظاهرة يُبدّل محتواها في مكانها (بحركته)
+  //  • رُفع النداء: تنسحب (BAND_OUT_MS) ثمّ تُرفع. وحركة مخفّفة مطلوبة: تختفي فوراً.
   const bandRef = useRef(band)
   bandRef.current = band
   const bandTimer = useRef(null)
@@ -608,61 +607,26 @@ export default function PublicDisplay() {
         </div>
       )}
 
-      {/* الترويسة وشريط النداء في خانةٍ واحدة: الشريط يغطّيها لحظة النداء، وارتفاعها
-          ثابت فلا تتغيّر الشبكة تحتها */}
-      <div className="pd-top">
-        <header className={`pd-head${band && !band.out ? ' pd-head-away' : ''}`}>
-          <div className="pd-brand">
-            <img className="pd-logo-img" src="/brand/logo-white.png" alt="" />
-            <span className="pd-titles">
-              <span className="pd-title">مجمع عيادات الشفاء الطبي</span>
-              <span className="pd-sub">{BRAND_LINE}</span>
-            </span>
-          </div>
-          <div className="pd-clock">
-            <div className="pd-time" dir="ltr"><RollNumber value={clock} /></div>
-            {/* خطّ الثواني: يمتلئ كلّ دقيقة — علامة حياةٍ هادئة للشاشة */}
-            <div className="pd-sec"><i style={{ animationDelay: secDelay }} /></div>
-            <div className="pd-date">{dateText}</div>
-          </div>
-          <div className="pd-tools">
-            <span className={`pd-dot ${live ? 'pd-dot-on' : 'pd-dot-off'}`} title={live ? 'متصل' : 'منقطع'} />
-            <button type="button" className="pd-icon-btn" onClick={goFullscreen} title="ملء الشاشة">⛶</button>
-            <button type="button" className="pd-icon-btn" onClick={() => setShowSettings((v) => !v)} title="إعدادات الصوت">⚙</button>
-          </div>
-        </header>
-        {/* ═══ شريط النداء: مكان الترويسة لا فوق البطاقات ═══
-            من ينتظر عيادةً أخرى يبقى يرى رقمه، والشبكة لا تتحرّك ولا تصغر. */}
-        {band && (
-          <div className={`pd-banner${band.out ? ' pd-banner-out' : ''}`} role="alert" aria-live="assertive">
-            {/* المفتاح بالنداء: نداءٌ جديدٌ والشريط ظاهر يُعيد حركة المحتوى وحده */}
-            <div className="pd-banner-inner" key={band.card.seq != null ? band.card.seq : band.card.id}>
-              <div className="pd-banner-label">نداء</div>
-              <div className="pd-banner-number" dir="ltr">{band.card.queue_number}</div>
-              <div className="pd-banner-sep" />
-              <div className="pd-banner-main">
-                {/* اسم المريض كتابةً لحظة النداء ولا يُنطق (الصوت كما هو) — قرار صاحبة النظام.
-                    يغيب عن خادمٍ أقدم فلا فراغ. يظهر كلمةً كلمة، والطويل يصغر ثمّ يُقصّ بنقاط. */}
-                {band.card.patient_name && (
-                  <div className="pd-banner-name" data-fit="banner" data-fit-min="20"
-                    style={fitStyle(fitSteps, 'banner')}>
-                    {String(band.card.patient_name).split(' ').map((w, k) => (
-                      <span key={k}>{k > 0 && ' '}<span className="pd-banner-wm">
-                        <span className="pd-banner-word" style={{ '--w': k }}>{w}</span></span></span>
-                    ))}
-                  </div>
-                )}
-                <div className="pd-banner-dest">
-                  {band.card.room
-                    ? <><span className="pd-banner-go">يرجى التوجه إلى</span> <b>العيادة {band.card.room}</b></>
-                    : <><span className="pd-banner-go">يرجى التوجه إلى</span> {withTitle(band.card.doctor_name)}</>}
-                  {band.card.specialty && <span className="pd-banner-spec">{band.card.specialty}</span>}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      <header className="pd-head">
+        <div className="pd-brand">
+          <img className="pd-logo-img" src="/brand/logo-white.png" alt="" />
+          <span className="pd-titles">
+            <span className="pd-title">مجمع عيادات الشفاء الطبي</span>
+            <span className="pd-sub">{BRAND_LINE}</span>
+          </span>
+        </div>
+        <div className="pd-clock">
+          <div className="pd-time" dir="ltr"><RollNumber value={clock} /></div>
+          {/* خطّ الثواني: يمتلئ كلّ دقيقة — علامة حياةٍ هادئة للشاشة */}
+          <div className="pd-sec"><i style={{ animationDelay: secDelay }} /></div>
+          <div className="pd-date">{dateText}</div>
+        </div>
+        <div className="pd-tools">
+          <span className={`pd-dot ${live ? 'pd-dot-on' : 'pd-dot-off'}`} title={live ? 'متصل' : 'منقطع'} />
+          <button type="button" className="pd-icon-btn" onClick={goFullscreen} title="ملء الشاشة">⛶</button>
+          <button type="button" className="pd-icon-btn" onClick={() => setShowSettings((v) => !v)} title="إعدادات الصوت">⚙</button>
+        </div>
+      </header>
 
       {/* لافتة التأخير: عامة بلا ربطٍ بأي بطاقة — ذكر العيادة يكشف واقعةً طبية عن مريض بعينه */}
       {data?.urgent_delays > 0 && (
@@ -770,6 +734,29 @@ export default function PublicDisplay() {
         </div>
       )}
 
+      {/* ═══ بطاقة النداء: تغطّي الشاشة لحظة النداء ثمّ تنسحب ═══
+          «ليل الهلال»: حلقاتٌ تتّسع من الرقم، والرقم كبيراً، واسم المريض تحته، ثمّ العيادة. */}
+      {band && (
+        <div className={`pd-banner${band.out ? ' pd-banner-out' : ''}`} role="alert" aria-live="assertive">
+          <div className="pd-rings" aria-hidden="true"><i /><i /><i /></div>
+          {/* المفتاح بالنداء: نداءٌ جديدٌ والبطاقة ظاهرة يُعيد حركة المحتوى */}
+          <div className="pd-banner-inner" key={band.card.seq != null ? band.card.seq : band.card.id}>
+            <div className="pd-banner-label">نداء</div>
+            <div className="pd-banner-number" dir="ltr">{band.card.queue_number}</div>
+            {/* اسم المريض كتابةً لحظة النداء ولا يُنطق (الصوت كما هو) — قرار صاحبة النظام.
+                يغيب عن خادمٍ أقدم فلا سطر فارغ. والبطاقة تنسحب فلا يبقى على الشاشة. */}
+            {band.card.patient_name && (
+              <div className="pd-banner-name" data-fit="banner" data-fit-min="20" data-fit-lines="2"
+                style={fitStyle(fitSteps, 'banner')}>{band.card.patient_name}</div>
+            )}
+            <div className="pd-banner-dest">
+              {band.card.room
+                ? <>يرجى التوجه إلى <b>العيادة {band.card.room}</b></>
+                : <>يرجى التوجه إلى {withTitle(band.card.doctor_name)}</>}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

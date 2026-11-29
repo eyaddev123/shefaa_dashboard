@@ -333,12 +333,11 @@ const run = async () => {
     }
   }
 
-  // ═══ شريط النداء: مكان الترويسة، والشبكة لا تتحرّك ═══
-  // كان طبقةً تغطّي الشاشة فيضيع من ينتظر عيادةً أخرى (قرار صاحب النظام 2026-11-28: النداء
-  // لا يغطّي اللوحة، والعيادات ثابتة في أماكنها). صار شريطاً بمقاس الترويسة يحلّ مكانها:
-  //  ★ كلّ بطاقة بمكانها وحجمها قبل النداء وأثناءه — بكسلاً بكسل
-  //  ★ الشريط داخل خانة الترويسة لا يمسّ الشبكة، ومحتواه لا يفيض من ارتفاعها
-  //  ★ «العيادة» لا «الغرفة»، والأحجام media queries (ما كانت clamp ستعطيه) — Chrome 66
+  // ═══ بطاقة النداء: التسمية «العيادة»، وأحجامٌ تعمل على Chrome 66 ═══
+  // فحصُ البطاقات وحدها لا يكفي: بطاقة النداء تظهر عند حدث call فقط، وقد بقيت
+  // تقول «الغرفة» بعد تغيير التسمية — لا يراها إلا من ينادي. وكانت أحجامها clamp()
+  // فنزل الرقم المنادى إلى ١٦px على التلفاز؛ الآن media queries، والحجم المتوقَّع
+  // هنا = ما كانت clamp ستعطيه في كلّ عرض (والجوال تحت 1024 بحدوده هو).
   {
     const CALL_SIZES = [[1920, 1080], [1366, 768], [960, 540], [375, 667]]
     const between = (lo, v, hi) => Math.min(hi, Math.max(lo, v))
@@ -359,19 +358,11 @@ const run = async () => {
         window.EventSource = FakeES
       }, mkBoard(2, 3))
       const page = await ctx.newPage()
-      // النداء يسحب اللوحة (load) — ولا خادم هنا: بلا هذا يظهر سطر «الخادم لا يستجيب» فيزيح
-      // الشبكة، وهو أثرُ بيئة الفحص لا الشاشة. نعيد اللقطة نفسها.
-      await page.route('**/api/public/clinic/board', (r) => r.fulfill({ json: mkBoard(2, 3) }))
       await page.goto(`${BASE}/display?key=test`, { waitUntil: 'load' })
       // الخطّ أولاً: عدد الحبّات محسوب بعرض أرقام Cairo، والقياس قبل تحميله (جهازٌ مشغول)
       // يرى خطّاً احتياطياً أعرض فيُبلغ عن قصٍّ لا وجود له — فشلٌ متنقّل بين الجولات
       await page.evaluate(() => (document.fonts ? document.fonts.ready.then(() => 0) : 0))
       await page.waitForTimeout(900)
-      const cards = () => page.evaluate(() => [...document.querySelectorAll('.pd-card')].map((c) => {
-        const r = c.getBoundingClientRect()
-        return [r.left, r.top, r.width, r.height, parseFloat(getComputedStyle(c.querySelector('.pd-number') || c).fontSize)].map(Math.round).join(',')
-      }).join('|'))
-      const before = await cards()
       await page.evaluate(() => window.__sse.emit('call', {
         queue_number: 17, room: '1', doctor_name: 'د. ضياء الدين المنقل 1',
         specialty: 'باطنية', seq: 99, repeat: false }))
@@ -381,52 +372,37 @@ const run = async () => {
         if (!el) return { shown: false, text: '' }
         const fs = (sel) => parseFloat(getComputedStyle(document.querySelector(sel)).fontSize)
         const r = el.getBoundingClientRect()
-        const top = document.querySelector('.pd-top').getBoundingClientRect()
-        const grid = document.querySelector('.pd-grid').getBoundingClientRect()
-        const inner = document.querySelector('.pd-banner-inner')
+        const ir = document.querySelector('.pd-banner-inner').getBoundingClientRect()
         const n = document.querySelector('.pd-banner-number')
-        const nr = n.getBoundingClientRect()
-        const active = [...document.querySelectorAll('.pd-card.pd-card-active')]
         return { shown: true, text: el.innerText,
           number: fs('.pd-banner-number'), label: fs('.pd-banner-label'), dest: fs('.pd-banner-dest'),
-          inSlot: Math.abs(r.top - top.top) <= 1 && Math.abs(r.bottom - top.bottom) <= 1,
-          clearOfGrid: r.bottom <= grid.top + 0.5,
-          // كلّ ما في الشريط داخل حدوده (بمواقعه الفعلية — scrollHeight يحسب حشو أقنعة الكلمات)
-          fits: [...inner.querySelectorAll('*')].every((e) => {
-            const q = e.getBoundingClientRect()
-            return q.height === 0 || (q.top >= r.top - 1 && q.bottom <= r.bottom + 1)
-          }),
-          inView: r.left >= 0 && r.right <= innerWidth,
-          headAway: getComputedStyle(document.querySelector('.pd-head')).opacity === '0',
-          active: active.length === 1 && /المنقل 1$/.test(active[0].querySelector('.pd-doctor').textContent),
+          covers: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight,
+          innerIn: ir.left >= 0 && ir.right <= innerWidth && ir.top >= 0 && ir.bottom <= innerHeight,
           numberWhole: n.scrollWidth <= n.clientWidth + 1 }
       })
-      const after = await cards()
-      const tag = `شريط النداء ${w}×${h}`
-      if (!ok(ban.shown, `${tag}: لم يظهر عند حدث call`)) { await ctx.close(); continue }
+      const tag = `بطاقة النداء ${w}×${h}`
+      if (!ok(ban.shown, `${tag}: لم تظهر عند حدث call`)) { await ctx.close(); continue }
       ok(/العيادة/.test(ban.text), `${tag}: ★ التسمية يجب أن تكون «العيادة» — ${ban.text}`)
       ok(!/الغرفة/.test(ban.text), `${tag}: ★ ظهرت «الغرفة» — ${ban.text}`)
+      const mobile = w <= 1023
       const want = {
-        number: between(34, w * 0.042, 80),
-        label: between(12, w * 0.016, 30),
-        dest: between(12, w * 0.014, 27),
+        number: mobile ? between(88, w * 0.34, 190) : between(90, w * 0.16, 300),
+        label: mobile ? 16 : between(14, w * 0.015, 28),
+        dest: between(18, w * 0.024, 46),
       }
       for (const k of ['number', 'label', 'dest']) {
         ok(Math.abs(ban[k] - want[k]) < 0.6, `${tag}: ★ خطّ ${k} ${ban[k]}px ≠ ${want[k].toFixed(1)} (ما كانت clamp ستعطيه)`)
       }
-      ok(before === after, `${tag}: ★ تحرّكت البطاقات أو تغيّر حجمها لحظة النداء — ${before} ⇒ ${after}`)
-      ok(ban.inSlot, `${tag}: الشريط ليس في خانة الترويسة`)
-      ok(ban.clearOfGrid, `${tag}: ★ الشريط يغطّي الشبكة`)
-      ok(ban.fits, `${tag}: محتوى الشريط يفيض من ارتفاعه`)
-      ok(ban.inView, `${tag}: الشريط يخرج من الشاشة`)
-      ok(ban.headAway, `${tag}: الترويسة لم تتنحَّ للشريط`)
-      ok(ban.active, `${tag}: بطاقة العيادة المنادية لم تُميَّز`)
+      ok(ban.number >= 88, `${tag}: ★ الرقم المنادى صغير ${ban.number}px`)
+      ok(ban.covers, `${tag}: الطبقة لا تغطّي الشاشة كلّها`)
+      ok(ban.innerIn, `${tag}: البطاقة تخرج من الشاشة`)
       ok(ban.numberWhole, `${tag}: الرقم مقصوص`)
       line.push(`${w}:${ban.number}/${ban.label}/${ban.dest}px`)
       await ctx.close()
     }
-    console.log(`  شريط النداء │ رقم/تسمية/وجهة ${line.join('  ')}`)
+    console.log(`  بطاقة النداء │ رقم/تسمية/وجهة ${line.join('  ')}`)
   }
+
 
   // ═══ «الدكتور لم يصل بعد»: باهتة بجملتها كـ«انتهى الدوام»، وأوّل نداءٍ يُعيدها طبيعية ═══
   // اللقطة: ٤ (و٨) عيادات، الأولى والثالثة لم يصل دكتورهما (ومنتظروهما حاضرون)، والرابعة انتهت.
@@ -529,7 +505,7 @@ const run = async () => {
     console.log(`  لم يصل بعد │ ${line.join('  ')}`)
   }
 
-  // ═══ النداء بالاسم: الاسم بجانب الرقم سطراً واحداً — يصغر ولا يكسر، والمفرط يُقصّ بنقاط ═══
+  // ═══ النداء بالاسم: الرقم كبيراً كما كان + اسم المريض تحته — والطويل يصغر ولا يكسر ═══
   {
     const NAMES = {
       normal: 'سمير خالد الحسن',
@@ -554,42 +530,42 @@ const run = async () => {
         const b = await page.evaluate(() => {
           const el = document.querySelector('.pd-banner-name')
           const num = document.querySelector('.pd-banner-number')
-          const band = document.querySelector('.pd-banner').getBoundingClientRect()
+          const inner = document.querySelector('.pd-banner-inner').getBoundingClientRect()
           const r = el && el.getBoundingClientRect(), nr = num.getBoundingClientRect()
           const lh = el ? parseFloat(getComputedStyle(el).lineHeight) : 1
           return {
             name: el ? el.textContent : null, fs: el ? parseFloat(getComputedStyle(el).fontSize) : 0,
-            whole: !!el && el.scrollWidth <= el.clientWidth + 1,
+            whole: !!el && el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight - el.clientHeight <= lh / 2,
             lines: el ? Math.round(el.clientHeight / lh) : 0,
-            ellipsis: !!el && getComputedStyle(el).textOverflow === 'ellipsis',
-            beside: !el || r.right <= nr.left + 1,
-            inBand: !el || (r.top >= band.top - 1 && r.bottom <= band.bottom + 1),
-            inView: band.left >= 0 && band.right <= innerWidth,
+            clamped: !!el && getComputedStyle(el).webkitLineClamp === '2',
+            below: !el || r.top >= nr.bottom - 1,
+            innerIn: inner.left >= 0 && inner.right <= innerWidth && inner.top >= 0 && inner.bottom <= innerHeight,
             numFs: parseFloat(getComputedStyle(num).fontSize),
             numWhole: num.scrollWidth <= num.clientWidth + 1,
             text: document.querySelector('.pd-banner').innerText,
           }
         })
         const tag = `النداء بالاسم ${w}×${h} ${kind}`
+        const mobile = w <= 1023
         const between = (lo, v, hi) => Math.min(hi, Math.max(lo, v))
-        const wantNum = between(34, w * 0.042, 80)
+        const wantNum = mobile ? between(88, w * 0.34, 190) : between(90, w * 0.16, 300)
         ok(Math.abs(b.numFs - wantNum) < 0.6, `${tag}: ★ رقم النداء تغيّر ${b.numFs} ≠ ${wantNum}`)
-        ok(b.numWhole && b.inView, `${tag}: الشريط يخرج من الشاشة أو الرقم مقصوص`)
+        ok(b.numWhole && b.innerIn, `${tag}: البطاقة تخرج من الشاشة أو الرقم مقصوص`)
         ok(/العيادة 1/.test(b.text), `${tag}: الوجهة غابت`)
         if (kind === 'none') {
-          ok(b.name === null, `${tag}: مكان اسمٍ بلا اسم`)
+          ok(b.name === null, `${tag}: سطر اسمٍ بلا اسم`)
         } else {
           ok(b.name === NAMES[kind], `${tag}: الاسم «${b.name}»`)
-          ok(b.beside, `${tag}: الاسم ليس بجانب الرقم (يسارَه في RTL)`)
-          ok(b.inBand, `${tag}: الاسم يخرج من الشريط`)
-          ok(b.lines === 1, `${tag}: الاسم في ${b.lines} أسطر — الشريط سطرٌ واحد`)
+          ok(b.below, `${tag}: الاسم ليس تحت الرقم`)
           ok(b.fs >= 20, `${tag}: ★ الاسم صغُر إلى ${b.fs}px`)
           // ★ العاديّ بمقاسه الكامل — لا يصغر بلا حاجة
-          const base = w <= 833 ? 20 : w >= 1917 ? 46 : w * 0.024
+          const base = mobile && w <= 600 ? 24 : w >= 1800 ? 72 : w * 0.04
           if (kind === 'normal') ok(Math.abs(b.fs - base) < 0.6, `${tag}: ★ الاسم العاديّ صغُر بلا حاجة ${b.fs} < ${base}`)
-          // العاديّ كاملٌ بكلّ مقاس، والطويل كاملٌ على التلفاز؛ وما لا يتّسع يُقصّ بنقاطٍ لا بصمت
-          if (kind === 'normal' || (kind === 'long' && w >= 960)) ok(b.whole, `${tag}: ★ الاسم مقصوص (${b.fs}px)`)
-          else ok(b.whole || b.ellipsis, `${tag}: يفيض بلا قصٍّ بنقاط`)
+          // العاديّ والطويل كاملان (الطويل سطران أو يصغر)؛ والمفرط وحده قد يبلغ الحدّ فيُقصّ بنقاط
+          ok(b.lines >= 1 && b.lines <= 2, `${tag}: الاسم في ${b.lines} أسطر`)
+          if (kind === 'normal') ok(b.lines === 1, `${tag}: الاسم العاديّ انكسر سطرين`)
+          if (kind !== 'huge') ok(b.whole, `${tag}: ★ الاسم مقصوص (${b.fs}px)`)
+          else ok(b.whole || b.clamped, `${tag}: المفرط يفيض بلا قصٍّ بنقاط`)
         }
         ok(errors.length === 0, `${tag}: أخطاء صفحة: ${errors.join(' | ')}`)
         line.push(`${w}/${kind}:${b.fs || '-'}`)
@@ -601,9 +577,9 @@ const run = async () => {
 
   // ═══ الحركة: المسار المتحرّك نفسه (بلا حركةٍ مخفّفة) ═══
   // بقيّة الأقسام تقرأ الحالة الأخيرة بحركةٍ مخفّفة؛ هنا المسار الذي يراه التلفاز فعلاً:
-  //  ★ الشريط يدخل والترويسة تتنحّى، والبطاقات لا تتحرّك ولا تصغر طوال الحركة
+  //  ★ بطاقة النداء تغطّي الشاشة، والبطاقات تحتها لا تتحرّك ولا تصغر طوال الحركة
   //  ★ الرقم الدوّار ينتهي برقمٍ واحد (لا يبقى القديم معلّقاً)، والحبّات تنزلق بلا خطأ
-  //  ★ رفع النداء (دخل المريض: refresh بمعرّفه) يطوي الشريط وتعود الترويسة
+  //  ★ رفع النداء (دخل المريض: refresh بمعرّفه) يسحب البطاقة
   {
     const ctx = await newCtx({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'no-preference' })
     await ctx.addInitScript(fakeES, mkBoard(4, 4))
@@ -627,26 +603,25 @@ const run = async () => {
     for (const gap of [150, 300, 450]) { await page.waitForTimeout(gap); mid.push(await rects()) }   // عند ١٥٠ و٤٥٠ و٩٠٠ms
     await page.waitForTimeout(1200)
     const during = await page.evaluate(() => ({
-      band: !!document.querySelector('.pd-banner:not(.pd-banner-out)'),
-      head: getComputedStyle(document.querySelector('.pd-head')).opacity,
+      band: (() => { const b = document.querySelector('.pd-banner:not(.pd-banner-out)'); if (!b) return false
+        const r = b.getBoundingClientRect(); return r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight })(),
+      rings: document.querySelectorAll('.pd-rings i').length,
       num: document.querySelector('.pd-card .pd-number').textContent,
       rolls: document.querySelectorAll('.pd-card .pd-roll-out').length,
     }))
-    ok(during.band, 'الحركة: الشريط لم يظهر')
-    ok(during.head === '0', `الحركة: الترويسة لم تتنحَّ (${during.head})`)
-    ok(mid.every((m) => m === before), 'الحركة: ★ تحرّكت البطاقات أثناء دخول الشريط')
+    ok(during.band, 'الحركة: بطاقة النداء لم تغطِّ الشاشة')
+    ok(during.rings === 3, `الحركة: حلقات النداء ${during.rings} لا 3`)
+    ok(mid.every((m) => m === before), 'الحركة: ★ تحرّكت البطاقات تحت بطاقة النداء')
     ok(during.num === '17' && during.rolls === 0, `الحركة: الرقم الدوّار لم ينتهِ برقمٍ واحد («${during.num}»، ${during.rolls} معلّق)`)
     await page.evaluate(() => window.__sse.emit('refresh', { appointment_id: 555 }))
-    await page.waitForTimeout(1300)   // BAND_OUT_MS + عودة الترويسة
+    await page.waitForTimeout(1100)   // BAND_OUT_MS
     const after = await page.evaluate(() => ({
       band: !!document.querySelector('.pd-banner'),
-      head: getComputedStyle(document.querySelector('.pd-head')).opacity,
     }))
-    ok(!after.band, 'الحركة: الشريط بقي بعد دخول المريض')
-    ok(after.head === '1', `الحركة: الترويسة لم تعد (${after.head})`)
+    ok(!after.band, 'الحركة: بطاقة النداء بقيت بعد دخول المريض')
     ok((await rects()) === before, 'الحركة: ★ البطاقات لم تعد كما كانت بعد النداء')
     ok(errors.length === 0, `الحركة: أخطاء صفحة: ${errors.join(' | ')}`)
-    console.log(`  الحركة │ شريط ${during.band ? '✓' : '✖'} · ترويسة ${during.head}→${after.head} · رقم ${during.num} · بطاقات ثابتة ${mid.every((m) => m === before) ? '✓' : '✖'}`)
+    console.log(`  الحركة │ نداء بملء الشاشة ${during.band ? '✓' : '✖'} · حلقات ${during.rings} · انسحب ${after.band ? '✖' : '✓'} · رقم ${during.num} · بطاقات ثابتة ${mid.every((m) => m === before) ? '✓' : '✖'}`)
     await ctx.close()
   }
 
