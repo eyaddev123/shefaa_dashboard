@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { pickGrid, lastRowOffset } from '../display-layout.js'
+import { FULLSCREEN_EVENTS } from '../fullscreen.js'
 
 // ═══════════════════════════════════════════════════════════════════
 // شاشة «الدور» — ترتيب الانتظار كاملاً، للتلفاز الثاني
@@ -105,13 +106,14 @@ export default function OrderDisplay() {
     // visualViewport غائبة في أندرويد القديم — نفحص قبل الاستعمال
     const vv = typeof window !== 'undefined' ? window.visualViewport : null
     if (vv && vv.addEventListener) vv.addEventListener('resize', onResize)
-    document.addEventListener('fullscreenchange', onResize)
+    // ملء الشاشة: الحدث الحديث والقديم (webkit — تلفاز Chrome 66)
+    FULLSCREEN_EVENTS.forEach((ev) => document.addEventListener(ev, onResize))
     window.addEventListener('orientationchange', onResize)
     onResize()
     return () => {
       window.removeEventListener('resize', onResize)
       if (vv && vv.removeEventListener) vv.removeEventListener('resize', onResize)
-      document.removeEventListener('fullscreenchange', onResize)
+      FULLSCREEN_EVENTS.forEach((ev) => document.removeEventListener(ev, onResize))
       window.removeEventListener('orientationchange', onResize)
     }
   }, [])

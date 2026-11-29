@@ -3,6 +3,7 @@ import { api } from '../api.js'
 import { withTitle } from '../announce.js'
 import { callAudio, loadSettings } from '../call-audio.js'
 import { roomClip, CLIP_TEXT } from '../audio-clips.js'
+import { FULLSCREEN_EVENTS, toggleFullscreen } from '../fullscreen.js'
 // التخطيط مشتركٌ مع شاشة الدور (/order) — مصدرٌ واحد فلا تنحرف الشاشتان
 import { pickGrid, lastRowOffset, cardFonts, planChips, tierOf, chipMinPx, TIERS, SPECIALTY_FIT_MIN } from '../display-layout.js'
 
@@ -272,13 +273,14 @@ export default function PublicDisplay() {
     // resize عند الدوران.
     const vv = typeof window !== 'undefined' ? window.visualViewport : null
     if (vv && vv.addEventListener) vv.addEventListener('resize', onResize)
-    document.addEventListener('fullscreenchange', onResize)
+    // ملء الشاشة: الحدث الحديث والقديم (webkit — تلفاز Chrome 66)
+    FULLSCREEN_EVENTS.forEach((ev) => document.addEventListener(ev, onResize))
     window.addEventListener('orientationchange', onResize)
     onResize()
     return () => {
       window.removeEventListener('resize', onResize)
       if (vv && vv.removeEventListener) vv.removeEventListener('resize', onResize)
-      document.removeEventListener('fullscreenchange', onResize)
+      FULLSCREEN_EVENTS.forEach((ev) => document.removeEventListener(ev, onResize))
       window.removeEventListener('orientationchange', onResize)
     }
   }, [])
@@ -520,10 +522,8 @@ export default function PublicDisplay() {
 
   const patchSettings = (patch) => { callAudio.setSettings(patch); setSettings({ ...callAudio.settings }) }
 
-  const goFullscreen = () => {
-    if (document.fullscreenElement) document.exitFullscreen?.()
-    else document.documentElement.requestFullscreen?.().catch(() => {})
-  }
+  // ⛶: بالاسم الحديث أو القديم (webkit) — Chrome 66 لا يعرف إلا القديم. انظر fullscreen.js
+  const goFullscreen = () => { toggleFullscreen() }
 
   // ═══ الشبكة والمقاسات: تُحسب من مقاس الشبكة المقيس لا من النافذة ═══
   const docCount = data?.board?.length || 0

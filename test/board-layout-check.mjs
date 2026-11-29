@@ -625,6 +625,38 @@ const run = async () => {
     await ctx.close()
   }
 
+  // ═══ ⛶ ملء الشاشة على Chrome 66: الاسم القديم (webkit) وحده ═══
+  // requestFullscreen/fullscreenElement بلا بادئة جاءت في Chrome 71؛ التلفاز على 66 فكان الزرّ
+  // لا يفعل شيئاً بصمت (بلاغ 2026-11-29). نحذف الحديث ونُبقي webkit، ونتأكّد أنّ الزرّ يناديه
+  // وأنّ الخروج بالاسم القديم أيضاً.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+    await ctx.addInitScript(fakeES, mkBoard(4, 3))
+    await ctx.addInitScript(() => {
+      window.__fs = []
+      delete Element.prototype.requestFullscreen
+      delete Document.prototype.exitFullscreen
+      Object.defineProperty(Document.prototype, 'fullscreenElement', { get: () => undefined, configurable: true })
+      let on = null
+      Object.defineProperty(Document.prototype, 'webkitFullscreenElement', { get: () => on, configurable: true })
+      Element.prototype.webkitRequestFullscreen = function () { window.__fs.push('in'); on = this; document.dispatchEvent(new Event('webkitfullscreenchange')) }
+      Document.prototype.webkitExitFullscreen = function () { window.__fs.push('out'); on = null; document.dispatchEvent(new Event('webkitfullscreenchange')) }
+    })
+    const page = await ctx.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto(`${BASE}/display?key=test`, { waitUntil: 'load' })
+    await page.waitForTimeout(700)
+    const btn = page.locator('.pd-icon-btn[title="ملء الشاشة"]')
+    await btn.click(); await page.waitForTimeout(150)
+    await btn.click(); await page.waitForTimeout(150)
+    const fs = await page.evaluate(() => window.__fs.join(','))
+    ok(fs === 'in,out', `⛶ Chrome 66: ★ الزرّ لم ينادِ webkitRequestFullscreen ثمّ webkitExitFullscreen (${fs || 'لا شيء'})`)
+    ok(errors.length === 0, `⛶ Chrome 66: أخطاء صفحة: ${errors.join(' | ')}`)
+    console.log(`  ملء الشاشة │ Chrome 66 (webkit): ${fs || '—'}`)
+    await ctx.close()
+  }
+
   // ═══ الترويسة: «مجمع عيادات الشفاء الطبي» سطرٌ واحد، لا يُقصّ ولا يلامس الساعة ═══
   // بكلّ المقاسات المفحوصة، ملء الشاشة ومع شريط المتصفّح، بمحاكاة Chrome 66.
   {
