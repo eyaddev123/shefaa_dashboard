@@ -289,7 +289,6 @@ function NewPerson({ initial, first, mobile, onDone, host, kb }) {
     return () => { f?.removeEventListener('focusin', later); window.visualViewport?.removeEventListener('resize', later) }
   }, [])
 
-  const words = name.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
   const yr = Number(y)
   const yearOk = /^\d{4}$/.test(y) && yr <= nowY && yr >= nowY - 125
   const ready = !nameError(name) && yearOk && !!gender
@@ -310,7 +309,6 @@ function NewPerson({ initial, first, mobile, onDone, host, kb }) {
   const btn = (
     <button type="submit" form="ob-new-form" className={`ob-btn primary${ready ? '' : ' dim'}`}>متابعة إلى اختيار العيادة {I.next()}</button>
   )
-  const segs = [['الاسم', words[0]], ['اسم الأب', words[1]], ['الكنية', words.slice(2).join(' ')]]
   return (
     <form id="ob-new-form" ref={formRef} className="ob-wrap" onSubmit={submit} noValidate>
       {first && <div className="ob-greet ob-stg" style={{ '--k': 0 }}><span className="hi">{greeting()} · <b><N>{fmtMobile(mobile)}</N></b></span></div>}
@@ -327,11 +325,8 @@ function NewPerson({ initial, first, mobile, onDone, host, kb }) {
               onChange={(e) => { setName(e.target.value); if (err?.field === 'name') setErr(null) }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); yearRef.current?.focus() } }} />
           </div>
-          <div className="ob-segs" aria-hidden="true">
-            {segs.map(([kk, w]) => (
-              <div key={kk} className={`ob-seg${w ? ' on' : ''}`}><small>{kk}</small><b key={w || '-'}>{w || '…'}</b></div>
-            ))}
-          </div>
+          {/* (كانت هنا ثلاث خاناتٍ تقسم الاسم: الاسم/الأب/الكنية — أُزيلت 2026-11-29: «محمد ياسر»
+              و«نور الدين» تكسر أيّ تقسيمٍ بالمسافات، فلا حلّ يصحّ دائماً) */}
           {errP('name')}
         </div>
         <div className="row">

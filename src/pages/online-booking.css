@@ -316,12 +316,6 @@ body:has(.ob) { background: #F1F5F9; overflow-x: hidden; }
 .ob .ob-idcard label, .ob .ob-idcard .lab { font-size: 13px; font-weight: 800; color: var(--ink2); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ob .ob-idcard label small { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-weight: 700; font-size: 12px; }
 .ob .ob-idcard .ob-field input { font-size: 16px; }
-.ob .ob-segs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-.ob .ob-seg { padding: 6px 8px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--line); min-width: 0; transition: background .2s, border-color .2s; }
-.ob .ob-seg small { display: block; font-size: 11px; color: var(--muted); font-weight: 700; }
-.ob .ob-seg b { display: block; font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-.ob .ob-seg.on { background: var(--tint); border-color: transparent; }
-.ob .ob-seg.on b { color: var(--ink); animation: ob-pop .3s var(--ease) both; }
 .ob .ob-yr-row { display: flex; align-items: center; gap: 10px; }
 .ob .ob-yr-row .ob-field { width: 150px; flex-shrink: 0; }
 .ob .ob-yr-row .ob-field input { letter-spacing: 4px; text-align: center; }
