@@ -41,9 +41,16 @@ export const waitingOf = (b) => (b.queue || []).filter((q) => q.arrived)
 // حبّاتٌ زرقاء هادئة بأرقامهم فقط — بلا وميض. والحقل يغيب عن خادمٍ أقدم، فالغياب = لا أحد.
 export const returningOf = (b) => b.returning || []
 
-// ═══ بطاقةٌ باهتة بجملة: «انتهى الدوام» أو «الدكتور لم يصل بعد» ═══
-// العلمان محسوبان في الخادم (closed · awaiting_doctor) — لا منطق جديد يصل التلفاز القديم.
+// ═══ العيادة التي انتهى دوامها تغيب عن الصالة ═══
+// كانت تبقى باهتةً بـ«انتهى الدوام» إلى آخر اليوم؛ وقرار صاحب النظام (2026-11-29): «العيادة يلي
+// بتخلص ما تضل طالعة ع الشاشة». العلم closed محسوبٌ في الخادم، والتصفية هنا عند استلام اللوحة
+// (اللقطة والسحبة) فكلّ ما بعدها — التوزيع والمقاسات والوميض — يرى العيادات العاملة وحدها.
+export const withoutClosed = (d) => (d && d.board ? { ...d, board: d.board.filter((b) => !b.closed) } : d)
+
+// ═══ بطاقةٌ باهتة بجملة: «الدكتور لم يصل بعد» ═══
+// العلم محسوب في الخادم (awaiting_doctor) — لا منطق جديد يصل التلفاز القديم.
 // «لم يصل» = لا نداء في الجلسة بعد؛ أوّل نداءٍ يُعيد البطاقة طبيعيةً. والغياب (خادمٌ أقدم) = وصل.
+// (closed باقٍ في الشرط احتياطاً: التصفية أعلاه تُسقطه قبل أن يصل هنا.)
 export const dimmedOf = (b) => !!(b.closed || b.awaiting_doctor)
 
 // ═══ القياس بعد الرسم والتصغير المتدرّج ═══
@@ -240,7 +247,7 @@ export default function PublicDisplay() {
   const deviceKey = new URLSearchParams(window.location.search).get('key') || ''
 
   const load = useCallback(
-    () => api.clinic.publicBoard().then((d) => { setData(d); setErr(null) }).catch((e) => setErr(e.message)),
+    () => api.clinic.publicBoard().then((d) => { setData(withoutClosed(d)); setErr(null) }).catch((e) => setErr(e.message)),
     [])
 
   // ── الساعة ──
@@ -411,7 +418,7 @@ export default function PublicDisplay() {
       es.addEventListener('snapshot', (ev) => {
         try {
           const snap = JSON.parse(ev.data)
-          setData(snap)
+          setData(withoutClosed(snap))
           setErr(null)
           // نعتمد عدّاد الخادم مرجعاً: أي حدث رقمه ≤ هذا خُدم قبل وصولنا فلا يُنطق
           if (Number.isInteger(snap.seq)) lastSeq.current = snap.seq
@@ -728,15 +735,10 @@ export default function PublicDisplay() {
               {/* عند ضيق الارتفاع تُقلَّل الأسطر لا تُصغَّر الخطوط: يسقط «يُخدَم الآن»
                   أولاً، ثم تنتقل الغرفة بجانب الرقم مختصرةً إلى رقمها. فالغرفة —
                   ثانية الأهمية — تبقى مقروءةً بدل أن يقصّها الضيق فتختفي بلا أثر. */}
-              {/* ═══ «انتهى الدوام» ═══
-                  العلم يأتي محسوباً من الخادم (closed) — لا منطق جديد يصل
-                  متصفّح التلفاز القديم. والبطاقة تبقى إلى آخر اليوم باهتة:
-                  اختفاؤها يُقلق من ينتظر ويظنّ دكتوره أُلغي. */}
+              {/* «انتهى الدوام» لا يصل هنا: العيادة المنتهية تغيب عن الصالة (withoutClosed) */}
               <div className={`pd-current-wrap${fonts?.roomCompact ? ' pd-current-row' : ''}`}>
-                {b.closed ? (
-                  <div className="pd-closed">انتهى الدوام</div>
-                ) : b.awaiting_doctor ? (
-                  // كـ«انتهى الدوام» تماماً: بطاقةٌ باهتة وجملة — وأوّل نداءٍ يُعيدها طبيعية
+                {b.awaiting_doctor ? (
+                  // بطاقةٌ باهتة وجملة — وأوّل نداءٍ يُعيدها طبيعية
                   <div className="pd-closed pd-awaiting">الدكتور لم يصل بعد</div>
                 ) : (
                   <>

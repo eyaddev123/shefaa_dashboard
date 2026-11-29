@@ -452,7 +452,7 @@ const run = async () => {
         const waitingDocs = n === 1 ? [0] : [0, 2]
         const before = mkBoard(n, 3, 0, (i) => ({
           awaiting_doctor: waitingDocs.includes(i),
-          closed: n > 1 && i === 3,
+          closed: n > 1 && i === 3,   // تغيب عن الشاشة
           current: waitingDocs.includes(i) || (n > 1 && i === 3) ? null : { queue_number: 100 + i },
         }))
         const after = JSON.parse(JSON.stringify(before))
@@ -481,28 +481,24 @@ const run = async () => {
             closedFs: parseFloat(getComputedStyle(c).getPropertyValue('--pd-room')) || 0,
             msgIn: !msg || (mr.left >= cr.left - 1 && mr.right <= cr.right + 1 && mr.bottom <= cr.bottom + 1 && mr.height > 4
               && msg.scrollWidth <= msg.clientWidth + 1),
-            // «انتهى الدوام» كاملةً أيضاً: بجانب شارة العيادة في الصفّ المضغوط كانت تُقصّ
-            endedIn: (() => { const e = c.querySelector('.pd-closed:not(.pd-awaiting)'); if (!e) return true
-              const r = e.getBoundingClientRect(), w = c.querySelector('.pd-current-wrap').getBoundingClientRect()
-              return r.left >= w.left - 1 && r.right <= w.right + 1 && e.scrollWidth <= e.clientWidth + 1 })(),
             chips: c.querySelectorAll('.pd-chip').length, number: !!c.querySelector('.pd-number'),
             head: c.querySelector('.pd-specialty') ? c.querySelector('.pd-specialty').textContent : '',
           }
         }))
         const tag = `لم يصل ${w}×${h} ${n}د`
         const b0 = await read()
+        // ★ العيادة المنتهية (الرابعة) تغيب عن الصالة كلّياً — قرار صاحب النظام 2026-11-29
+        const heads = b0.map((c) => c.head)
+        ok(b0.length === (n > 1 ? n - 1 : n) && !b0.some((c) => c.ended) && !heads.includes(SPECIALTIES[3]),
+          `${tag}: ★ عيادةٌ انتهى دوامها ما زالت على الشاشة (${b0.length} بطاقة: ${heads.join('، ')})`)
         b0.forEach((c, i) => {
           if (waitingDocs.includes(i)) {
             ok(c.dim && c.awaiting && c.msgText === 'الدكتور لم يصل بعد', `${tag}: بطاقة ${i}: ليست باهتة بالجملة ${JSON.stringify(c)}`)
-            ok(c.opacity === b0.find((x) => x.ended)?.opacity || n === 1 && c.opacity === '0.45',
-              `${tag}: بطاقة ${i}: ★ التبهيت (${c.opacity}) غير «انتهى الدوام»`)
+            ok(c.opacity === '0.45', `${tag}: بطاقة ${i}: ★ التبهيت ${c.opacity} لا 0.45`)
             ok(c.chips === 0 && !c.number, `${tag}: بطاقة ${i}: حبّاتٌ أو رقمٌ في بطاقة «لم يصل»`)
             ok(c.msgIn, `${tag}: بطاقة ${i}: ★ الجملة مقصوصة أو خارج البطاقة`)
             ok(Math.abs(c.msgFs - c.closedFs) < 0.6, `${tag}: بطاقة ${i}: خطّ الجملة ${c.msgFs} ≠ «انتهى الدوام» ${c.closedFs}`)
             ok(!!c.head, `${tag}: بطاقة ${i}: الترويسة غابت`)
-          } else if (n > 1 && i === 3) {
-            ok(c.dim && c.ended && !c.awaiting, `${tag}: بطاقة ${i}: «انتهى الدوام» تغيّرت ${JSON.stringify(c)}`)
-            ok(c.endedIn, `${tag}: بطاقة ${i}: ★ «انتهى الدوام» مقصوصة`)
           } else {
             ok(!c.dim && !c.awaiting && c.number && c.chips > 0, `${tag}: بطاقة ${i}: العادية باهتة ${JSON.stringify(c)}`)
           }
@@ -523,7 +519,7 @@ const run = async () => {
           await page.waitForTimeout(800)
           const b2 = await read()
           ok(!b2[2].dim && !b2[2].awaiting && b2[2].chips > 0, `${tag}: ★ بعد «وصل الطبيب» بلا نداء بقيت باهتة ${JSON.stringify(b2[2])}`)
-          ok(!b2[0].awaiting && b2[3].ended, `${tag}: «وصل الطبيب» غيّر بطاقةً أخرى`)
+          ok(!b2[0].awaiting && b2.length === n - 1, `${tag}: «وصل الطبيب» غيّر بطاقةً أخرى أو أعاد المنتهية`)
         }
         ok(errors.length === 0, `${tag}: أخطاء صفحة: ${errors.join(' | ')}`)
         line.push(`${w}/${n}:${b0.filter((c) => c.awaiting).length}→${b1.filter((c) => c.awaiting).length}`)
