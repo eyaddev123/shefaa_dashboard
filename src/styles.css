@@ -969,41 +969,29 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   font-weight: 600;
 }
 
-/* ═══ مبدّل الوضع (فاتح / داكن / تلقائي) ═══ */
-.theme-toggle {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  margin: 0 16px 14px;
+/* ═══ مبدّل الفاتح/الداكن (ThemeToggle): زرٌّ واحد بشمسٍ أو قمر ═══ */
+.theme-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: inherit; font-weight: 700; cursor: pointer; line-height: 1;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
-.theme-toggle button {
-  flex: 1;
-  padding: 5px 4px;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 7px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.65);
+.theme-btn svg { flex: none; }
+/* أسفل الشريط الجانبي الداكن: سطرٌ هادئ بعرضه */
+.theme-btn.side {
+  margin: 0 16px 14px; width: calc(100% - 32px); padding: 9px 12px; justify-content: flex-start;
+  font-size: 12.5px; border-radius: 10px; color: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1);
 }
-.theme-toggle button:hover { background: rgba(255, 255, 255, 0.1); filter: none; }
-.theme-toggle button.on { background: rgba(143, 208, 245, 0.22); color: #fff; }
-
-/* نسخة لصفحة الدخول (فوق خلفية فاتحة/داكنة عادية) */
-.theme-toggle.plain {
-  margin: 0;
-  background: var(--surface-1);
-  border: 1px solid var(--grid);
-  position: fixed;
-  top: 16px;
-  inset-inline-start: 16px;
-  width: 170px;
-  z-index: 10;
+.theme-btn.side:hover { background: rgba(255, 255, 255, 0.12); color: #fff; filter: none; }
+/* صفحة الدخول: زرٌّ مدوّر عائم في الزاوية — صغيرٌ لا يغطّي البطاقة على الجوال */
+.theme-btn.plain {
+  position: fixed; z-index: 10; top: 16px; left: 16px;
+  width: 42px; height: 42px; padding: 0; border-radius: 13px;
+  color: var(--text-secondary); background: var(--surface-1); border: 1px solid var(--grid);
+  box-shadow: var(--shadow-card);
 }
-.theme-toggle.plain button { color: var(--muted); }
-.theme-toggle.plain button:hover { background: var(--primary-soft); }
+.theme-btn.plain:hover { color: var(--accent-text); background: var(--primary-soft); filter: none; }
+.theme-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* ═══ بطاقة الدور المطبوعة — نظام العيادات ═══ */
 .ticket-print {
@@ -1835,7 +1823,6 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
   border-radius: 10px;
   background: var(--primary-soft);
 }
-.theme-toggle.plain button.on { background: var(--primary-soft); color: var(--accent-text); }
 
 /* ═══ رأس الصفحة: العنوان يميناً وزرّ الإجراء يساراً ═══ */
 /* يلتفّ من تلقائه على الشاشة الضيقة بدل أن يسحق العنوان أو يقصّ الزر */
@@ -1988,8 +1975,6 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
 
   .grid2 { grid-template-columns: 1fr; gap: 14px; }
 
-  /* مبدّل السمة العائم فوق صفحة الدخول كان يغطّي الحقول على الشاشة الضيقة */
-  .theme-toggle.plain { position: static; width: 100%; margin-bottom: 4px; }
   .login-page { padding: 16px; align-content: center; }
   .login-card { padding: 28px 22px; }
 }
@@ -2015,7 +2000,7 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
   /* أهداف اللمس: الأزرار أطول ولا تنكمش دون 44px */
   button { padding: 11px 18px; min-height: 44px; }
   .sidebar .user-box .logout, .draft-bar button, .file-chip button,
-  .password-eye, .day-nav, .theme-toggle button { min-height: 0; }
+  .password-eye, .day-nav, .theme-btn { min-height: 0; }
   input, select, textarea { font-size: 16px; padding: 11px 12px; }  /* 16px يمنع تكبير iOS التلقائي عند التركيز */
 
   .setting-row { gap: 10px; }
