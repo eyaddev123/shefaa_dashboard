@@ -146,6 +146,7 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
   const [busy, setBusy] = useState(null)
   const [apologizing, setApologizing] = useState(null)   // الدكتور قيد التعليم
   const [editing, setEditing] = useState(null)           // الدكتور قيد «تعديل اليوم»
+  const [capFor, setCapFor] = useState(null)             // جلسةٌ يدوية يُعدَّل عددها (لا «تعديل اليوم» لها)
   const [askUndo, setAskUndo] = useState(null)           // {doctor, warning} بعد جلسةٍ يدوية
   const [exportTo, setExportTo] = useState('')           // مدى التصدير: فارغ = يومٌ واحد
   const [exporting, setExporting] = useState(null)
@@ -266,6 +267,12 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
               <td className="num dd-cap" data-label="العدد">
                 <CapCell capacity={d.capacity} online={d.online_capacity}
                   used={d.session_id ? d.capacity_used : 0} onlineUsed={d.session_id ? d.online_used : 0} />
+                {/* الجلسة اليدوية بلا جدول دوام لا «تعديل اليوم» لها — فعددها من هنا */}
+                {canEdit && d.session_id && !d.start_time && (
+                  <button type="button" className="link-btn capx-edit" onClick={() => setCapFor({
+                    id: d.session_id, doctor_name: d.doctor_name, capacity: d.capacity, online_capacity: d.online_capacity,
+                    capacity_used: d.capacity_used, online_used: d.online_used })}>تعديل العدد</button>
+                )}
               </td>
               <td className="num" data-label="الغرفة">
                 {canEdit
@@ -321,6 +328,8 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
         </tbody>
       </table>
 
+      {capFor && <CapacityDialog session={capFor} onClose={() => setCapFor(null)}
+        onSaved={async () => { setCapFor(null); await load(); onChanged() }} />}
       {editing && (
         <DayEditDialog doctor={editing} date={date} onClose={() => setEditing(null)}
           onSaved={async (r) => {
@@ -380,7 +389,6 @@ function ClinicsTab({ sessions, rooms, role, date, canCloseSession, onOpen, onCh
   const [err, setErr] = useState(null)
   const [ask, setAsk] = useState(null)       // جلسةٌ تنتظر «تسكّري؟»
   const [sweep, setSweep] = useState(null)   // { session, pending } — نافذة الإغلاق الكانس
-  const [capFor, setCapFor] = useState(null) // جلسةٌ تُعدَّل سعتها لهذا اليوم (فرع online-booking)
   const close = async (s) => {
     setBusyId(s.id); setErr(null)
     try { await api.clinic.closeSession(s.id); setAsk(null); await onChanged() }
@@ -410,7 +418,8 @@ function ClinicsTab({ sessions, rooms, role, date, canCloseSession, onOpen, onCh
       {err && <p className="error">{err}</p>}
       <table className="rtable cbx-table">
         <thead>
-          <tr><th>الدكتور</th><th>الوقت</th><th>الحالة</th><th className="num">العدد</th><th className="num">باقي</th><th className="num">خلصوا</th><th></th></tr>
+          {/* «العدد» (السعة وحصّة الموقع) في «الدكاترة والاعتذارات» وحدها — طلب المستخدم 2026-11-29 */}
+          <tr><th>الدكتور</th><th>الوقت</th><th>الحالة</th><th className="num">باقي</th><th className="num">خلصوا</th><th></th></tr>
         </thead>
         <tbody>
           {sessions.map((s) => {
@@ -435,12 +444,6 @@ function ClinicsTab({ sessions, rooms, role, date, canCloseSession, onOpen, onCh
                   )}
                 </td>
                 <td data-label="الحالة"><span className={`cbx-state is-${st.tone}`}>{st.label}</span></td>
-                <td className="num cbx-cap" data-label="العدد">
-                  <CapCell capacity={s.capacity} online={s.online_capacity} used={s.capacity_used} onlineUsed={s.online_used} />
-                  {role === 'clinic_admin' && (
-                    <button type="button" className="link-btn cbx-cap-edit" onClick={() => setCapFor(s)}>تعديل</button>
-                  )}
-                </td>
                 <td className="num cbx-n" data-label="باقي">{s.pending_count}</td>
                 <td className="num cbx-n" data-label="خلصوا">{s.done_count}</td>
                 <td className="rt-actions cbx-actions">
@@ -464,7 +467,6 @@ function ClinicsTab({ sessions, rooms, role, date, canCloseSession, onOpen, onCh
           confirmLabel="إغلاق العيادة" cancelLabel="رجوع" busy={busyId === ask.id}
           onConfirm={() => close(ask)} onClose={() => setAsk(null)} />
       )}
-      {capFor && <CapacityDialog session={capFor} onClose={() => setCapFor(null)} onSaved={() => { setCapFor(null); onChanged() }} />}
       {sweep && (
         <CloseSweepDialog session={sweep.session} pending={sweep.pending}
           onClose={() => setSweep(null)}
@@ -513,19 +515,23 @@ function CapacityDialog({ session: s, onClose, onSaved }) {
 const hmToMin = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null }
 const minToHm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`
 const shiftHm = (t, d) => { const n = hmToMin(t); return n == null ? t : minToHm(Math.max(0, Math.min(23 * 60 + 59, n + d))) }
-// خانة «العدد» (طلب المستخدم 2026-11-27): «0 من 20» تُقرأ عدّاداً فتُضيّع — فالرقم الكلّي أوّلاً،
-// ثمّ حصّة الموقع جملةً، والمحجوز سطرٌ ثالث حين يوجد فقط.
+// خانة «العدد» (طلب المستخدم 2026-11-27، ونُسّقت 2026-11-29): «0 من 20» تُقرأ عدّاداً فتُضيّع —
+// فالرقم الكلّي أوّلاً وكبيراً، وتحته شريطٌ رفيع بما حُجز منه، ثمّ سطرٌ صغير بالمحجوز.
+// وحصّة الموقع شارةٌ حين توجد وحدها (كانت «لا حجز من الموقع» تتكرّر في كلّ سطر بلا فائدة).
 function CapCell({ capacity, online, used = 0, onlineUsed = 0 }) {
   const full = capacity != null && used >= capacity
+  const pct = capacity ? Math.min(100, Math.round((used / capacity) * 100)) : 0
   return (
-    <>
-      <span>{capacity != null ? `${capacity} مريض` : 'بلا حدّ'}</span>
-      <small>{online > 0 ? `منهم ${online} من الموقع` : 'لا حجز من الموقع'}</small>
-      {used > 0 && (
-        <small className={`dd-cap-used${full ? ' is-full' : ''}`}>
-          {full ? 'اكتمل' : `محجوز ${used}`}{onlineUsed > 0 ? ` (${onlineUsed} من الموقع)` : ''}</small>
-      )}
-    </>
+    <div className={`capx${full ? ' is-full' : ''}`}>
+      {capacity != null
+        ? <div className="capx-total"><b>{capacity}</b><span>مريض</span></div>
+        : <div className="capx-free">بلا حدّ</div>}
+      {capacity != null && <div className="capx-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></div>}
+      <div className={`capx-meta${used > 0 ? '' : ' is-none'}`}>
+        <span>{used > 0 ? (full ? 'اكتمل' : `محجوز ${used}`) : 'لا محجوزين بعد'}</span>
+        {online > 0 && <span className="capx-web" title={`حصّة الموقع ${online}${onlineUsed ? `، حُجز منها ${onlineUsed}` : ''}`}>الموقع {online}</span>}
+      </div>
+    </div>
   )
 }
 const capText = (cap, onl) => `${cap != null ? `${cap} مريض` : 'بلا حدّ'}${onl ? `، منهم ${onl} من الموقع` : ''}`

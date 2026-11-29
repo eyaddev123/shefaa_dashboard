@@ -6807,22 +6807,29 @@ button.nsw-open { color: #15803d; border-color: #1fa855; }
 .ob-cap-line.is-full b { color: var(--status-bad); }
 .ob-cap-full { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 700;
   color: var(--status-bad); background: var(--status-bad-bg); }
-.cbx-cap { white-space: nowrap; }
-.cbx-cap > span { font-weight: 800; }
-.cbx-cap > span.is-full { color: var(--status-bad); }
-.cbx-cap small { display: block; font-size: 11.5px; color: var(--text-secondary); font-weight: 600; }
-.cbx-cap-edit { font-size: 11.5px; padding: 0; }
 .cbx-cap-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .cbx-cap-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* ═══ خانة «العدد» في «الدكاترة والاعتذارات» (CapCell) ═══
+   الرقم الكلّي كبيراً، وشريطٌ رفيع بما حُجز، وسطرٌ صغير بالمحجوز؛ و«بلا حدّ» شارةٌ هادئة */
+.dd-cap { white-space: nowrap; }
+.capx { display: inline-flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 104px; text-align: center; vertical-align: middle; }
+.capx-total { display: flex; align-items: baseline; justify-content: center; gap: 4px; line-height: 1.1; }
+.capx-total b { font-size: 19px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.capx-total span { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.capx-free {
+  align-self: center; font-size: 12.5px; font-weight: 700; line-height: 1.6;
+  color: var(--text-secondary); background: var(--status-neutral-bg); border-radius: 999px; padding: 0 12px;
+}
+.capx-bar { height: 5px; border-radius: 999px; background: var(--grid); overflow: hidden; }
+.capx-bar i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 0.4s ease; }
+.capx-meta { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; font-weight: 700; color: var(--primary); }
+.capx-meta.is-none { color: var(--muted); font-weight: 600; }
+.capx.is-full .capx-bar i { background: var(--status-bad); }
+.capx.is-full .capx-meta { color: var(--status-bad); }
+.capx-web { font-weight: 700; color: var(--accent-text); background: var(--primary-soft); border-radius: 6px; padding: 0 6px; }
+.capx-edit { display: block; margin: 4px auto 0; font-size: 11.5px; padding: 0; }
 
 /* ═══ تعديل هذا اليوم لطبيب — الوقت والعدد (فرع online-booking، 2026-11-25) ═══ */
-.dd-cap { white-space: nowrap; }
-.dd-cap > span { font-weight: 800; }
-.dd-cap > span.is-full { color: var(--status-bad); }
-.dd-cap small { display: block; font-size: 11.5px; color: var(--text-secondary); font-weight: 600; }
-/* المحجوز: سطرٌ ثالث بلون مميّز، وأحمر عند الاكتمال */
-.dd-cap small.dd-cap-used, .cbx-cap small.dd-cap-used { color: var(--primary); font-weight: 700; margin-top: 2px; }
-.dd-cap small.dd-cap-used.is-full, .cbx-cap small.dd-cap-used.is-full { color: var(--status-bad); }
 .dd-was { display: block; white-space: nowrap; font-size: 11.5px; color: var(--status-warn, #9a6b00); font-weight: 700; margin-top: 2px; }
 .dd-ov, .cbx-ov { display: inline-block; margin-inline-start: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
   background: var(--status-warn-bg, #fdf1dc); color: var(--status-warn, #9a6b00); }
