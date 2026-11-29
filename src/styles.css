@@ -1065,44 +1065,89 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   display: flex;
   flex-direction: column;
   overflow: hidden;              /* لا تمرير على شاشة الصالة إطلاقاً */
-  background: #0b1615;
-  color: #eef7f5;
+  position: relative;            /* مرجع الضوءين في الزاويتين */
+  background-color: #050d17;
+  background-image: linear-gradient(180deg, #071525 0%, #050d17 100%);
+  color: #eef4fa;
   padding: 1.6vh 1.8vw;
   font-family: 'Cairo', sans-serif;
 }
+/* ═══ «ليل الهلال»: ضوءان أزرقان ناعمان في الزاويتين يتحرّكان ببطءٍ شديد ═══
+   طبقتان خلف كلّ شيء، حركتهما transform وحده (رخيصة على معالج التلفاز)، ودورتهما 26 و31
+   ثانية فلا تتزامنان — من يجلس ساعةً لا يرى تكراراً. */
+.pd-root::before, .pd-root::after {
+  content: ''; position: absolute; pointer-events: none; will-change: transform;
+}
+.pd-root::before {
+  width: 80vw; height: 100vh; right: -25vw; top: -58vh;
+  background: radial-gradient(ellipse at center, rgba(0, 144, 220, 0.30), rgba(0, 144, 220, 0) 68%);
+  animation: pd-drift-a 26s ease-in-out infinite alternate;
+}
+.pd-root::after {
+  width: 75vw; height: 100vh; left: -30vw; bottom: -56vh;
+  background: radial-gradient(ellipse at center, rgba(10, 95, 158, 0.32), rgba(10, 95, 158, 0) 68%);
+  animation: pd-drift-b 31s ease-in-out infinite alternate;
+}
+/* الأبناء فوق الضوءين. تنبيه الانقطاع وحده ثابتٌ أسفل الشاشة (قاعدته أدناه) */
+.pd-root > * { position: relative; }
 /* ★ Chrome 66: لا gap في flex (Chrome 84) — هامشٌ علويّ بين الإخوة بدلها (1.2vh).
-   gap لا يحسب الثابتَين (تنبيه الانقطاع وبطاقة النداء): هامشهما صفر (وإلا انزاحت بطاقة
-   النداء عن أعلى الشاشة)، ومن يليهما أوّلاً لا يأخذ هامشاً. */
+   gap لا يحسب تنبيه الانقطاع (ثابتٌ أسفل الشاشة): هامشه صفر، ومن يليه أوّلاً لا يأخذ هامشاً.
+   وشريط النداء أخٌ عاديّ في التدفّق (بين الترويسة والشبكة) فيأخذ هامشه كغيره. */
 .pd-root > * + * { margin-top: 1.2vh; }
 .pd-root > .pd-offline-alert,
-.pd-root > .pd-banner,
 .pd-root > .pd-offline-alert:first-child + * { margin-top: 0; }
+/* خانة الترويسة: شريط النداء يغطّيها لحظة النداء — ارتفاعها من الترويسة وحدها فلا تتغيّر الشبكة */
+.pd-top { flex: none; }
 
 /* ── الترويسة: الهوية، الساعة، ومؤشّرات صغيرة ── */
 /* ★ Chrome 66: لا gap في flex ولا margin-inline-* — فكانت الساعة تلتصق باسم المجمع بدل
    أن تُدفع يساراً، والشعار يلامس الاسم. البديل هوامش فيزيائية: الصفحة RTL دائماً، فالتالي
    من الإخوة يقع يسار سابقه والفاصل هامشه الأيمن، و«البداية» = اليمين. */
-.pd-head { display: flex; align-items: center; }
+.pd-head {
+  display: flex; align-items: center; flex: none;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+  padding: 0.9vh 1.3vw; border-radius: 2vh;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(143, 208, 245, 0.16);
+  box-shadow: 0 1vh 3vh rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
 .pd-head > * + * { margin-right: 1.5vw; }
 .pd-brand { display: flex; align-items: center; }
 .pd-brand > * + * { margin-right: 0.8vw; }
-.pd-logo { font-size: 3vw; }
-.pd-title { font-size: 1.8vw; font-weight: 800; white-space: nowrap; }  /* سطرٌ واحد — والفحص يقيس أنّه لا يلامس الساعة */
+/* لحظة النداء تتنحّى الترويسة ويحلّ الشريط مكانها */
+.pd-head.pd-head-away { opacity: 0; transform: scale(0.98); }
+.pd-logo { font-size: 3vw; }   /* الرمز في شاشة الدور (/order) */
+/* شعار الجمعية: خطٌّ أبيض وهلالٌ أزرق — مقاسه بعرضه، وارتفاعه يتبع الصورة */
+.pd-logo-img { display: block; width: 4.2vw; height: auto; flex: none; }
+.pd-titles { display: flex; flex-direction: column; line-height: 1.25; }
+.pd-title { font-size: 1.8vw; font-weight: 800; white-space: nowrap; color: #ffffff; }  /* سطرٌ واحد — والفحص يقيس أنّه لا يلامس الساعة */
+.pd-sub { font-size: 0.95vw; font-weight: 600; color: #8fd0f5; white-space: nowrap; margin-top: 0.2vh; }
 .pd-head > .pd-clock { margin-right: auto; }   /* يدفع الساعة والأدوات إلى اليسار */
-.pd-clock { text-align: center; line-height: 1.1; }
-.pd-time { font-size: 2.6vw; font-weight: 800; color: #7fd6b8; }
-.pd-date { font-size: 1vw; color: #b3c6c2; }
+.pd-clock {
+  text-align: center; line-height: 1.1; padding: 0 1.2vw;
+  border-right: 1px solid rgba(143, 208, 245, 0.18); border-left: 1px solid rgba(143, 208, 245, 0.18);
+}
+/* الساعة تدور كالرقم عند كلّ دقيقة (RollNumber) — النافذة تقصّ ما يصعد وما يدخل */
+.pd-time { font-size: 2.6vw; font-weight: 800; color: #ffffff; position: relative; overflow: hidden; }
+/* خطّ الثواني: يمتلئ من اليمين كلّ دقيقة */
+.pd-sec { position: relative; height: 2px; margin: 0.4vh 0; overflow: hidden; border-radius: 2px; background: rgba(143, 208, 245, 0.14); }
+.pd-sec i {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  transform-origin: 100% 50%; background: #7cc8f2;
+  animation: pd-sec 60s linear infinite;
+}
+.pd-date { font-size: 1vw; color: #9db1c4; }
 .pd-tools { display: flex; align-items: center; }
 .pd-tools > * + * { margin-right: 0.6vw; }
 /* height صريح لا aspect-ratio: الأخيرة غائبة في Chrome 66 فيبقى الارتفاع صفراً */
 .pd-dot { width: 0.8vw; height: 0.8vw; border-radius: 50%; }
-.pd-dot-on { background: #14b8a6; }
+.pd-dot-on { background: #33a9e8; }
 .pd-dot-off { background: #f0b37e; animation: pd-blink 1.2s ease-in-out infinite; }
 .pd-icon-btn {
   font-family: inherit; cursor: pointer; line-height: 1;
   font-size: 1.1vw;
-  color: #7fd6b8; background: rgba(127, 214, 184, 0.12);
-  border: 1px solid rgba(127, 214, 184, 0.3);
+  color: #8fd0f5; background: rgba(143, 208, 245, 0.08);
+  border: 1px solid rgba(143, 208, 245, 0.2);
   padding: 0.5vh 0.7vw; border-radius: 10px;
 }
 /* ═══ حدود الترويسة: media queries بدل clamp() ═══
@@ -1113,6 +1158,11 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
    مشتركة مع شاشة الدور (/order). والفحص يمنع عودة clamp/min()/max() هنا. */
 @media (max-width: 800px)   { .pd-logo { font-size: 24px; } }        /* 24 ÷ 3%   */
 @media (min-width: 1734px)  { .pd-logo { font-size: 52px; } }        /* 52 ÷ 3%   */
+@media (max-width: 809px)   { .pd-logo-img { width: 34px; } }        /* 34 ÷ 4.2% */
+@media (min-width: 1810px)  { .pd-logo-img { width: 76px; } }        /* 76 ÷ 4.2% */
+@media (max-width: 1157px)  { .pd-sub { font-size: 11px; } }         /* 11 ÷ 0.95% */
+@media (min-width: 1895px)  { .pd-sub { font-size: 18px; } }         /* 18 ÷ 0.95% */
+@media (max-width: 899px)   { .pd-sub { display: none; } }           /* الجوال: الاسم وحده */
 @media (max-width: 888px)   { .pd-title { font-size: 16px; } }       /* 16 ÷ 1.8% */
 @media (min-width: 1889px)  { .pd-title { font-size: 34px; } }       /* 34 ÷ 1.8% */
 @media (max-width: 846px)   { .pd-time { font-size: 22px; } }        /* 22 ÷ 2.6% */
@@ -1128,7 +1178,8 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .pd-urgent-banner {
   text-align: center; font-weight: 800;
   font-size: 1.4vw;
-  color: #0b1615; background: #f0b37e;
+  color: #2a1600; background: linear-gradient(90deg, #f6c177, #f0a64e);
+  box-shadow: 0 0.6vh 2vh rgba(240, 166, 78, 0.25);
   padding: 0.8vh 1vw; border-radius: 12px;
 }
 /* clamp(13px, 1.4vw, 26px) بلا clamp — Chrome 66 (انظر حدود الترويسة أعلاه) */
@@ -1160,11 +1211,38 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   min-width: 0;
   box-sizing: border-box;
   text-align: center;
-  background: #10201e;
-  border: 2px solid rgba(127, 214, 184, 0.18);
-  border-radius: 1.4vh;
+  position: relative;            /* مرجع شريط الضوء ومسحة الضوء — ومرجع انزلاق الحبّات */
+  overflow: hidden;
+  /* هالةٌ خفيفة خلف الرقم فوق تدرّجٍ ليليّ — خلفيةٌ ثابتة بلا عنصرٍ إضافي */
+  background:
+    radial-gradient(ellipse 70% 42% at 50% 48%, rgba(0, 144, 220, 0.16), rgba(0, 144, 220, 0) 70%),
+    linear-gradient(165deg, #10263d 0%, #0b1b2d 55%, #091626 100%);
+  border: 2px solid rgba(143, 208, 245, 0.12);
+  border-radius: 1.8vh;
+  box-shadow: 0 1.2vh 3vh rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   /* الحشو يُحسب في JS (cardFonts) لأنه داخلٌ في ميزانية الارتفاع */
   padding: var(--pd-pad-y, 0.8vh) var(--pd-pad-x, 0.8vw);
+  transition: opacity 1.2s ease, border-color 0.6s ease, box-shadow 0.6s ease;
+  /* دخول البطاقات عند فتح الشاشة: موجةٌ من اليمين (--i من JS). backwards لا both: بعد
+     انتهائها لا تُمسك الشفافية، فتبقى «انتهى الدوام» باهتةً كما يجب */
+  animation: pd-card-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.pd-card > * { position: relative; }
+/* شريط الضوء أعلى البطاقة بلون الهلال: يلمع لحظةً كلّ تسع ثوانٍ، ولكلّ بطاقةٍ طورها */
+.pd-card::before {
+  content: ''; position: absolute; top: 0; right: 0; left: 0; height: 0.45vh;
+  background: linear-gradient(90deg, rgba(0, 144, 220, 0) 0%, #0090dc 30%, #7cc8f2 50%, #0090dc 70%, rgba(0, 144, 220, 0) 100%);
+  opacity: 0.55;
+  animation: pd-strip 9s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -1.3s);
+}
+/* مسحة الضوء: تعبر البطاقة حين يتغيّر رقمها (pd-flash) — مرّتين في نافذة الوميض */
+.pd-card::after {
+  content: ''; position: absolute; top: -10%; bottom: -10%; left: 0; width: 45%; z-index: 2;
+  opacity: 0; pointer-events: none;
+  background: linear-gradient(100deg, rgba(143, 208, 245, 0) 0%, rgba(143, 208, 245, 0.1) 40%,
+    rgba(225, 243, 255, 0.22) 50%, rgba(143, 208, 245, 0.1) 60%, rgba(143, 208, 245, 0) 100%);
 }
 /* ترويسة البطاقة: كتلة مرنة عمودية بأسطر لا تتراكب. الاعتماد على ارتفاع
    السطر وحده جعل «يُخدَم الآن» يركب على الاختصاص عند أربع بطاقات. */
@@ -1178,12 +1256,12 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
    المقاسان من JS (cardFonts)، و--fit درجة التصغير بعد القياس (PublicDisplay: fitStyle) —
    calc() بمتغيّرٍ يعمل في Chrome 66، وما بقي فائضاً بعد الحدّ الأدنى يُقصّ بنقاط. */
 .pd-specialty {
-  font-size: calc(var(--pd-specialty, 20px) * var(--fit, 1)); font-weight: 800; line-height: 1.15;
+  font-size: calc(var(--pd-specialty, 20px) * var(--fit, 1)); font-weight: 800; line-height: 1.15; color: #ffffff;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .pd-doctor {
   /* 1.3 لا 1.15: بخطٍّ صغير تُقصّ نقاط «ي» السفلية بحدّ overflow (داخلٌ في ميزانية cardFonts) */
-  font-size: calc(var(--pd-doctor, 13px) * var(--fit, 1)); font-weight: 600; color: #b3c6c2; line-height: 1.3;
+  font-size: calc(var(--pd-doctor, 13px) * var(--fit, 1)); font-weight: 600; color: #a7bccf; line-height: 1.3;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
@@ -1202,7 +1280,7 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
    خطّها ٥٨px: تُرسم خارج صندوقها فيقصّها overflow:hidden وتختفي تماماً من الشاشة.
    flex:none لكلٍّ منها يُبقي لكلٍّ ارتفاع محتواه الحقيقي. */
 .pd-label, .pd-room { flex: none; }
-.pd-label { font-size: var(--pd-label, 15px); color: #7fd6b8; font-weight: 700; line-height: 1.2; }
+.pd-label { font-size: var(--pd-label, 15px); color: #8fd0f5; font-weight: 700; line-height: 1.2; }
 /* الرقم الحالي هو بطل الشاشة: يُقرأ من آخر الصالة */
 .pd-number {
   /* ═══ الرقم لا ينكمش أبداً ═══
@@ -1215,11 +1293,25 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   /* المقاس يُحسب في JS من مقاس البطاقة (cardFonts) ويصل متغيّرَ CSS:
      container queries غائبة في Chrome 66 — متصفّح تلفاز الصالة. */
   font-size: var(--pd-number, 56px);
-  font-weight: 800; color: #14b8a6;
+  font-weight: 800; color: #ffffff;
   line-height: 1.02;
+  position: relative; overflow: hidden;   /* نافذة دوران الرقم */
+}
+/* ═══ الرقم الدوّار (RollNumber): أبيض يميل إلى أزرق الهلال في أسفله ═══ */
+.pd-roll {
+  display: inline-block;
+  background: linear-gradient(180deg, #ffffff 30%, #7cc8f2 95%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.pd-roll-in { animation: pd-roll-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.pd-roll-out {
+  position: absolute; top: 0; right: 0; left: 0; text-align: center;
+  animation: pd-roll-out 0.9s cubic-bezier(0.6, 0, 0.2, 1) both;
 }
 
-.pd-number.pd-dim { color: rgba(127, 214, 184, 0.3); }
+.pd-number.pd-dim { color: rgba(143, 208, 245, 0.28); }
+.pd-number.pd-dim .pd-roll { background: none; -webkit-text-fill-color: rgba(143, 208, 245, 0.28); }
 /* ═══ الغرفة: ثانية الأهمية بعد الرقم ═══
    عدّة أطباء يتشاركون رقم «التالي» في اللحظة نفسها، فالغرفة هي ما يميّز النداء.
    كانت 24px بلونٍ باهت فلا تُقرأ من آخر الصالة. الآن مقاسٌ محسوب، ولونٌ فاتح
@@ -1227,8 +1319,9 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .pd-room {
   font-size: var(--pd-room, 28px);
   font-weight: 800;
-  color: #0b1615;
-  background: #7fd6b8;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0aa0ee 0%, #0077c2 100%);
+  box-shadow: 0 0.25em 0.7em rgba(0, 144, 220, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   border-radius: 0.5em;
   padding: 0.08em 0.5em;
   margin-top: 0.3vh;
@@ -1247,12 +1340,12 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .pd-chips {
   flex: none; min-width: 0;
   padding-top: calc(var(--pd-chip, 34px) * 0.25);
-  border-top: 1px solid rgba(127, 214, 184, 0.18);
+  border-top: 1px solid rgba(143, 208, 245, 0.12);
   text-align: center;
   overflow: hidden;
 }
 .pd-chip-title {
-  font-size: var(--pd-chip-title, 15px); color: #9fb4b0; font-weight: 700;
+  font-size: var(--pd-chip-title, 15px); color: #9db1c4; font-weight: 700;
   line-height: 1.25; margin-bottom: calc(4px + var(--pd-chip, 34px) * 0.08);
 }
 .pd-chip-row {
@@ -1265,25 +1358,32 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   font-size: var(--pd-chip, 34px); font-weight: 800; line-height: 1.2;
   padding: 0.12em 0.4em; margin: 0 0.15em;
   border: 1px solid transparent; border-radius: 0.28em;
-  color: #eef7f5; background: rgba(238, 247, 245, 0.1);
-  /* الانتقال الوحيد: حين تصير الحبّة الثانية أولى بعد نداء — تلوّنٌ هادئ لا حركة */
-  transition: background-color 0.4s ease, color 0.4s ease;
+  color: #eef4fa; background-color: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.08);
+  /* الحبّة تنزلق إلى مقعدها الجديد بعد النداء (useChipGlide — transform وحده)، والجديدة
+     تدخل بحركتها (pd-chip-in)، واللون يتبدّل بهدوء حين تصير الثانية أولى */
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.5s ease, color 0.5s ease;
+  animation: pd-chip-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards;
 }
-/* الأولى = التالي مباشرةً: بلون «يُخدَم الآن» نفسه ونصٍّ داكن (تباين ≈٨:١، والأبيض ≈٢٫٥:١) */
-.pd-chip-first { background: #14b8a6; color: #0b1615; }
+/* الأولى = التالي مباشرةً: بأزرق «العيادة» ونصٍّ أبيض — أزرقٌ أغمق من الهلال فالتباين كافٍ */
+.pd-chip-first {
+  color: #ffffff; border-color: transparent;
+  background-image: linear-gradient(135deg, #0aa0ee 0%, #0077c2 100%);
+  box-shadow: 0 0.15em 0.5em rgba(0, 144, 220, 0.4);
+}
 /* ما لم يتّسع يُعلن عن نفسه — قصٌّ صامت أسوأ من رقمٍ ناقص */
-.pd-chip-more { color: #7fd6b8; background: transparent; border-color: rgba(127, 214, 184, 0.3); }
+.pd-chip-more { color: #8fd0f5; background-color: transparent; border-color: rgba(143, 208, 245, 0.3); }
 /* «بانتظار العودة» (خروج مؤقت): أزرق هادئ من عائلة شارة الاستقبال (--status-review
-   الداكنة) — ليسوا التالين، فلا لون لافت ولا وميض */
-.pd-chip-return { color: #58b6e8; background: rgba(88, 182, 232, 0.14); border-color: rgba(88, 182, 232, 0.35); }
-.pd-chip-return.pd-chip-more { background: transparent; }
+   الداكنة) — ليسوا التالين، فلا لون لافت ولا وميض. ★ صار بنفسجيّاً هادئاً: الأزرق اليوم
+   لون «التالي» و«العيادة» فلا يشتبهان */
+.pd-chip-return { color: #c9b8ff; background-color: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.35); }
+.pd-chip-return.pd-chip-more { background-color: transparent; }
 /* فاصلٌ بين المجموعتين في الصفّ المدموج (٠٫٤em — محسوبٌ في planChips) */
 .pd-chip-sep { display: inline-block; width: 0.4em; }
 /* علامة العودة قبل حبّاتها: أيقونة + كلمة (كبير) أو أيقونة وحدها بحجم الحبّة (متوسّط) */
 .pd-return-mark {
   display: inline-block; vertical-align: middle;
   font-size: var(--pd-chip-title, 15px); font-weight: 700; line-height: 1.2;
-  color: #58b6e8; margin: 0 0.15em;
+  color: #c9b8ff; margin: 0 0.15em;
 }
 .pd-return-mark-icon { font-size: calc(var(--pd-chip, 34px) * 0.75); }
 .pd-return-icon { display: inline-block; vertical-align: -0.15em; width: 1.1em; height: 1.1em; }
@@ -1302,9 +1402,13 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .pd-up-num.pd-dim { color: rgba(238, 247, 245, 0.28); }
 
 /* بطاقة العيادة المنادية — إطار متوهّج يربط الصوت بالمكان */
-.pd-card.pd-card-active { border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.35); }
-/* وميض عند تغيّر الرقم: يلفت النظر حتى لو كان الصوت مقفولاً */
-.pd-card.pd-flash { animation: pd-flash 0.8s ease-in-out 3; }
+.pd-card.pd-card-active {
+  border-color: #5cbef2;
+  box-shadow: 0 0 0 3px rgba(92, 190, 242, 0.45), 0 1.2vh 4vh rgba(0, 144, 220, 0.4);
+}
+/* عند تغيّر الرقم: مسحة ضوءٍ تعبر البطاقة — تلفت النظر حتى لو كان الصوت مقفولاً */
+.pd-card.pd-flash { border-color: rgba(124, 200, 242, 0.55); }
+.pd-card.pd-flash::after { animation: pd-sweep 1.5s ease-in-out 2; }
 
 /* ── لافتة الصوت المقفول: تغطّي عرض الشاشة، لا تُفوَّت ── */
 /* صفٌّ عادي في الشبكة لا طبقة عائمة: التثبيت في الأعلى كان يغطّي الترويسة
@@ -1316,8 +1420,9 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   padding: 1.2vh 1vw; border-radius: 12px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
 }
-.pd-offline-alert {
-  /* left/right لا inset-inline (Chrome 87) */
+.pd-offline-alert,
+.pd-root > .pd-offline-alert {
+  /* left/right لا inset-inline (Chrome 87). والمحدِّد الثاني يغلب «.pd-root > *» (relative) */
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 55;
   text-align: center; font-weight: 800;
   font-size: 1.5vw;
@@ -1325,12 +1430,12 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   padding: 1vh 1vw;
 }
 
-.pd-msg { text-align: center; font-size: 2vw; color: #b3c6c2; align-self: center; }
+.pd-msg { text-align: center; font-size: 2vw; color: #b1c2d3; align-self: center; }
 .pd-err { text-align: center; font-size: 1.2vw; color: #f08a8a; }
 
 /* لوحة إعدادات الصوت — للاستقبال وقت الضبط، لا للعرض الدائم */
 .pd-settings {
-  background: #10201e; border: 1px solid rgba(127, 214, 184, 0.25);
+  background: #0d1f33; border: 1px solid rgba(143, 208, 245, 0.25);
   border-radius: 12px; padding: 1vh 1vw;
   font-size: 1vw;
 }
@@ -1359,70 +1464,189 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 @media (max-width: 1100px)  { .pd-settings { font-size: 11px; } }       /* 11 ÷ 1%   */
 @media (min-width: 1800px)  { .pd-settings { font-size: 18px; } }       /* 18 ÷ 1%   */
 
-/* ═══ بطاقة النداء: تغطي الشاشة لحظة النداء ثم تنسحب ═══ */
+/* ═══ شريط النداء: يحلّ مكان الترويسة ═══
+   كان طبقةً تغطّي الشاشة كلّها فيضيع من ينتظر عيادةً أخرى. صار شريطاً فوق الترويسة بمقاسها
+   تماماً: الشبكة لا تتحرّك ولا تصغر، وكلّ عيادةٍ في مكانها وبحجمها طوال النداء.
+   الخطوط بـ vw بحدودٍ (media queries — لا clamp، Chrome 66) وتتبع الترويسة نفسها (vw)،
+   فيبقى الشريط داخل ارتفاعها بكلّ عرض. ★ لا gap في flex: الفواصل هوامشُ يمين (RTL). */
 .pd-banner {
-  /* top/right/bottom/left لا inset (Chrome 87): التلفاز على Chrome 66 */
-  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50;
-  display: flex; align-items: center; justify-content: center;
-  background: rgba(6, 15, 14, 0.94);
-  animation: pd-banner-in 0.35s ease-out;
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 3;
+  border-radius: 2vh; overflow: hidden;
+  background: linear-gradient(180deg, #133b60 0%, #0d2945 58%, #0a213a 100%);
+  border: 1px solid rgba(143, 208, 245, 0.34);
+  box-shadow: 0 1.6vh 4.5vh rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  /* يتفتّح من وسطه أفقياً — والمحتوى يدخل بعده بالترتيب */
+  animation: pd-band-open 0.8s cubic-bezier(0.7, 0, 0.2, 1) backwards;
+}
+/* شريط الضوء أعلاه يُرسم من الوسط، وضوءٌ خفيف عند طرفه الأيمن (حيث «نداء» والرقم) */
+.pd-banner::before {
+  content: ''; position: absolute; top: 0; right: 0; left: 0; height: 3px; z-index: 1;
+  background: linear-gradient(90deg, rgba(0, 144, 220, 0) 0%, #0090dc 25%, #bfe6fb 50%, #0090dc 75%, rgba(0, 144, 220, 0) 100%);
+  animation: pd-band-strip 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s backwards;
+}
+.pd-banner::after {
+  content: ''; position: absolute; top: -40%; right: -4%; width: 40%; height: 180%; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(0, 144, 220, 0.34), rgba(0, 144, 220, 0) 65%);
 }
 .pd-banner-inner {
-  /* السقف يجعل الاسم الطويل يفيض داخلها فيُقاس ويصغر — بدل أن تتّسع البطاقة خارج الشاشة */
-  max-width: 92vw; box-sizing: border-box;
-  text-align: center; padding: 4vh 5vw;
-  border: 3px solid #14b8a6; border-radius: 3vh;
-  background: #10201e;
-  animation: pd-pulse 1.4s ease-in-out infinite;
+  position: relative; z-index: 1; height: 100%; box-sizing: border-box;
+  display: flex; align-items: center;
+  padding: 0 2.2vw;
 }
+.pd-banner-inner > * + * { margin-right: 1.4vw; }
 .pd-banner-label {
-  font-size: 1.5vw; font-weight: 700; color: #7fd6b8;
-  letter-spacing: 0.4em; margin-bottom: 1vh;
+  flex: none; font-size: 1.6vw; font-weight: 800; color: #8fd0f5; line-height: 1.3;
+  animation: pd-band-in-r 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s backwards;
 }
+/* الرقم المنادى أكبر ما في الشريط — أبيض يميل إلى أزرق الهلال، يهبط إلى مكانه */
 .pd-banner-number {
-  font-size: 16vw; font-weight: 800; color: #14b8a6; line-height: 0.9;
+  flex: none; font-size: 4.2vw; font-weight: 800; line-height: 1.05; color: #ffffff;
+  white-space: nowrap; padding: 0 0.02em;
+  background: linear-gradient(180deg, #ffffff 32%, #8fd0f5 95%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: pd-band-drop 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.45s backwards;
 }
-.pd-banner-dest { font-size: 2.4vw; font-weight: 600; color: #b3c6c2; margin-top: 2vh; }
-/* اسم المريض تحت الرقم: يُقرأ من آخر الصالة. الطويل ينكسر سطرين بمقاسه الكامل (أقرأ من
-   البعيد من سطرٍ مصغَّر)، وما فاض عن سطرين يصغر بالقياس (--fit)، وتحت الحدّ يُقصّ بنقاط.
-   -webkit-line-clamp موجودةٌ في Chrome 66. */
+.pd-banner-sep {
+  flex: none; width: 2px; height: 60%;
+  background: linear-gradient(180deg, rgba(143, 208, 245, 0), rgba(143, 208, 245, 0.55), rgba(143, 208, 245, 0));
+  animation: pd-band-grow 0.6s ease-out 0.6s backwards;
+}
+.pd-banner-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.pd-banner-main > * + * { margin-right: 1.4vw; }
+/* الاسم سطرٌ واحد يملأ ما بقي: يصغر بالقياس (data-fit) حتى حدّه ثمّ يُقصّ بنقاط */
 .pd-banner-name {
-  font-size: calc(4vw * var(--fit, 1)); font-weight: 800; color: #eef7f5; line-height: 1.3;
-  margin-top: 1.4vh;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  flex: 1 1 auto; min-width: 0;
+  font-size: calc(2.4vw * var(--fit, 1)); font-weight: 800; color: #ffffff; line-height: 1.35;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.pd-banner-dest b { color: #7fd6b8; font-weight: 800; }
-/* ═══ حدود بطاقة النداء: media queries بدل clamp() — كالترويسة ═══
-   clamp() غائبة في Chrome 66 فكان الرقم المنادى نفسه ينزل إلى ١٦px على التلفاز.
-   كلّ حدٍّ عند العرض الذي يبلغه فيه vw بالضبط (الحدّ ÷ النسبة × ١٠٠). وما تحت 1024
-   تحكمه كتلة الجوال أدناه (رقمٌ بـ 34vw وتسميةٌ 16px) بحدودها هي. */
-@media (max-width: 933px)   { .pd-banner-label { font-size: 14px; } }    /* 14 ÷ 1.5%  */
-@media (min-width: 1867px)  { .pd-banner-label { font-size: 28px; } }    /* 28 ÷ 1.5%  */
-@media (max-width: 562px)   { .pd-banner-number { font-size: 90px; } }   /* 90 ÷ 16%   */
-@media (min-width: 1875px)  { .pd-banner-number { font-size: 300px; } }  /* 300 ÷ 16%  */
-@media (max-width: 750px)   { .pd-banner-dest { font-size: 18px; } }     /* 18 ÷ 2.4%  */
-@media (min-width: 1917px)  { .pd-banner-dest { font-size: 46px; } }     /* 46 ÷ 2.4%  */
-@media (max-width: 600px)   { .pd-banner-name { font-size: calc(24px * var(--fit, 1)); } }  /* 24 ÷ 4% */
-@media (min-width: 1800px)  { .pd-banner-name { font-size: calc(72px * var(--fit, 1)); } }  /* 72 ÷ 4% */
+/* كلمةً كلمة: كلّ كلمةٍ تصعد من خلف حافّتها السفلى */
+.pd-banner-wm { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.14em; margin-bottom: -0.14em; }
+.pd-banner-word {
+  display: inline-block;
+  animation: pd-word-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(0.7s + var(--w, 0) * 0.12s);
+}
+.pd-banner-dest {
+  flex: none; font-size: 1.4vw; font-weight: 700; color: #c6d6e4; white-space: nowrap;
+  animation: pd-band-in-l 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.95s backwards;
+}
+.pd-banner-dest b {
+  display: inline-block; margin-right: 0.3em;
+  font-size: 1.4em; font-weight: 800; color: #ffffff; line-height: 1.3;
+  padding: 0.02em 0.55em 0.12em; border-radius: 0.4em;
+  background: linear-gradient(135deg, #0aa0ee 0%, #0077c2 100%);
+  box-shadow: 0 0.2em 0.6em rgba(0, 144, 220, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.pd-banner-spec {
+  display: inline-block; margin-right: 0.6em;
+  font-size: 0.85em; color: #8fd0f5;
+  padding: 0.05em 0.55em 0.15em; border-radius: 0.4em;
+  border: 1px solid rgba(143, 208, 245, 0.38);
+}
+/* الخروج: المحتوى يذوي ثمّ ينطوي الشريط وتعود الترويسة (BAND_OUT_MS) */
+.pd-banner.pd-banner-out { animation: pd-band-close 0.62s cubic-bezier(0.7, 0, 0.84, 0) forwards; }
+.pd-banner.pd-banner-out .pd-banner-inner { animation: pd-fade-out 0.3s ease-in forwards; }
 
-@keyframes pd-banner-in {
-  from { opacity: 0; transform: scale(0.92); }
-  to   { opacity: 1; transform: scale(1); }
+/* ═══ حدود شريط النداء: media queries بدل clamp() — كالترويسة ═══
+   كلّ حدٍّ عند العرض الذي يبلغه فيه vw بالضبط (الحدّ ÷ النسبة × ١٠٠). */
+@media (max-width: 750px)   { .pd-banner-label { font-size: 12px; } }     /* 12 ÷ 1.6% */
+@media (min-width: 1875px)  { .pd-banner-label { font-size: 30px; } }     /* 30 ÷ 1.6% */
+@media (max-width: 809px)   { .pd-banner-number { font-size: 34px; } }    /* 34 ÷ 4.2% */
+@media (min-width: 1905px)  { .pd-banner-number { font-size: 80px; } }    /* 80 ÷ 4.2% */
+@media (max-width: 833px)   { .pd-banner-name { font-size: calc(20px * var(--fit, 1)); } }  /* 20 ÷ 2.4% */
+@media (min-width: 1917px)  { .pd-banner-name { font-size: calc(46px * var(--fit, 1)); } }  /* 46 ÷ 2.4% */
+@media (max-width: 857px)   { .pd-banner-dest { font-size: 12px; } }      /* 12 ÷ 1.4% */
+@media (min-width: 1929px)  { .pd-banner-dest { font-size: 27px; } }      /* 27 ÷ 1.4% */
+/* الجوال والتابلت العموديّ: الأهمّ وحده — الرقم والاسم وشارة العيادة */
+@media (max-width: 1023px) {
+  .pd-banner-sep, .pd-banner-spec, .pd-banner-go { display: none; }
 }
-@keyframes pd-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.55); }
-  50%      { box-shadow: 0 0 60px 12px rgba(20, 184, 166, 0.28); }
+
+/* ═══ حركات شاشة الصالة ═══
+   كلّها transform وopacity: رخيصة على معالج التلفاز ولا تُعيد حسبة التخطيط. */
+@keyframes pd-drift-a {
+  from { transform: translate(0, 0); }
+  to   { transform: translate(-6vw, 5vh); }
 }
-@keyframes pd-flash {
-  0%, 100% { background: #10201e; }
-  50%      { background: #1d4f45; border-color: #14b8a6; }
+@keyframes pd-drift-b {
+  from { transform: translate(0, 0); }
+  to   { transform: translate(5vw, -4vh); }
+}
+@keyframes pd-sec {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes pd-card-in {
+  from { opacity: 0; transform: translateY(3vh) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-strip {
+  0%, 84%, 100% { opacity: 0.55; }
+  91%           { opacity: 1; }
+}
+@keyframes pd-sweep {
+  from { opacity: 1; transform: translateX(240%); }
+  to   { opacity: 1; transform: translateX(-120%); }
+}
+@keyframes pd-roll-in {
+  from { opacity: 0; transform: translateY(70%); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-roll-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(-70%); }
+}
+@keyframes pd-chip-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-band-open {
+  from { opacity: 0; transform: scaleX(0.06) scaleY(0.55); }
+  45%  { opacity: 1; }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-band-close {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: scaleX(0.4) scaleY(0.6); }
+}
+@keyframes pd-band-strip {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes pd-band-in-r {
+  from { opacity: 0; transform: translateX(36px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-band-in-l {
+  from { opacity: 0; transform: translateX(-60px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-band-drop {
+  from { opacity: 0; transform: translateY(-40%) scale(1.2); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-band-grow {
+  from { opacity: 0; transform: scaleY(0); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-word-rise {
+  from { transform: translateY(115%); }
+  to   { transform: none; }
+}
+@keyframes pd-fade-out {
+  to { opacity: 0; transform: translateY(-12px); }
 }
 @keyframes pd-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 
-/* من يعاني حساسية الحركة: نُبقي كل شيء ثابتاً بلا نبض ولا وميض */
+/* من يعاني حساسية الحركة: كلّ شيءٍ ثابت — بلا ضوءٍ يتحرّك ولا دورانٍ ولا انزلاق.
+   والشريط يظهر ويختفي فوراً (reducedMotion في PublicDisplay.jsx). */
 @media (prefers-reduced-motion: reduce) {
-  .pd-banner, .pd-banner-inner, .pd-card.pd-flash, .pd-dot-off { animation: none; }
-  .pd-chip { transition: none; }
+  .pd-root::before, .pd-root::after, .pd-card, .pd-card::before, .pd-card.pd-flash::after,
+  .pd-chip, .pd-roll-in, .pd-roll-out, .pd-banner, .pd-banner::before, .pd-banner-inner,
+  .pd-banner-label, .pd-banner-number, .pd-banner-sep, .pd-banner-word, .pd-banner-dest,
+  .pd-banner.pd-banner-out, .pd-banner.pd-banner-out .pd-banner-inner, .pd-dot-off { animation: none; }
+  .pd-card, .pd-chip, .pd-head { transition: none; }
+  .pd-sec { display: none; }
 }
 
 /* ═══ موقع المريض العام — بحث عن الدور ═══ */
@@ -1893,18 +2117,8 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
      54px على أي تلفاز يُبلغ المتصفح بعرضٍ أقل من 1024 مهما كبر ارتفاعه. المقاسات الآن
      تتبع البطاقة، وتُحسب في JS — انظر cardFonts في PublicDisplay.jsx.) */
 
-  /* رقم النداء 190px يفيض عرض الجوال — 34vw بحدَّين (أدناه) يُبقيه أكبر ما تحتمله الشاشة.
-     width + max-width = min(92vw, 560px) بلا min() — غائبة في Chrome 66 */
-  .pd-banner-inner { padding: 32px 24px; border-radius: 24px; width: 92vw; max-width: 560px; }
-  .pd-banner-number { font-size: 34vw; }
-  .pd-banner-label { font-size: 16px; letter-spacing: 4px; }
-  .pd-banner-doctor { font-size: 22px; margin-top: 14px; }
-  .pd-banner-room { font-size: 20px; }
+  /* (بطاقة النداء الكاملة صارت شريطاً — حدوده على الجوال مع قواعده في كتلة شاشة الصالة) */
 }
-
-/* حدّا رقم النداء على الجوال (كانا clamp(88px, 34vw, 190px)) — بعد كتلة 1023 لتغلبها */
-@media (max-width: 258px)                        { .pd-banner-number { font-size: 88px; } }   /* 88 ÷ 34%  */
-@media (min-width: 559px) and (max-width: 1023px) { .pd-banner-number { font-size: 190px; } }  /* 190 ÷ 34% */
 
 @media (max-width: 639px) {
   .public-display-grid { grid-template-columns: 1fr; }
@@ -2133,8 +2347,8 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
   min-height: 0; min-width: 0;
   box-sizing: border-box;
   text-align: center;
-  background: #10201e;
-  border: 2px solid rgba(127, 214, 184, 0.18);
+  background: linear-gradient(165deg, #10263d 0%, #0b1b2d 55%, #091626 100%);
+  border: 2px solid rgba(143, 208, 245, 0.12);
   border-radius: 1.4vh;
   padding: 0.8vh 0.8vw;
   overflow: hidden;
@@ -2148,17 +2362,17 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
 .od-room {
   display: inline-block; margin-top: 0.3vh;
   font-size: var(--od-room, 22px); font-weight: 800; line-height: 1.25;
-  color: #0b1615; background: #7fd6b8;
+  color: #ffffff; background: linear-gradient(135deg, #0aa0ee 0%, #0077c2 100%);
   border-radius: 0.5em; padding: 0.04em 0.45em;
   max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.od-label { font-size: var(--od-label, 13px); color: #7fd6b8; font-weight: 700; line-height: 1.2; }
+.od-label { font-size: var(--od-label, 13px); color: #8fd0f5; font-weight: 700; line-height: 1.2; }
 .od-current { min-height: 0; }
 .od-current-num {
   display: block;
-  font-size: var(--od-current, 44px); font-weight: 800; color: #14b8a6; line-height: 1.05;
+  font-size: var(--od-current, 44px); font-weight: 800; color: #ffffff; line-height: 1.05;
 }
-.od-current-num.pd-dim { color: rgba(127, 214, 184, 0.3); }
+.od-current-num.pd-dim { color: rgba(143, 208, 245, 0.28); }
 
 .od-list-wrap {
   /* عمودٌ مرن: العنوان ثابت، والقائمة تأخذ الباقي وتُقصّ عنده.
@@ -2166,7 +2380,7 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
      أن يُختصر بـ«+N» — والفرق أنّ المقصوص لا يُعلن عن نفسه. */
   display: flex; flex-direction: column;
   min-height: 0; overflow: hidden;
-  border-top: 1px solid rgba(127, 214, 184, 0.18);
+  border-top: 1px solid rgba(143, 208, 245, 0.12);
   padding-top: 0.5vh;
 }
 .od-list-wrap > .od-list-label { flex: none; }
@@ -2179,22 +2393,23 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
 }
 /* صفٌّ أفقي بلا flex gap: الهامش بين الابنَين يعمل في كل متصفّح */
 .od-list li { display: block; white-space: nowrap; }
-.od-idx { color: #7d938f; font-weight: 700; }
+.od-idx { color: #7b8da0; font-weight: 700; }
 /* margin-right لا margin-inline-start (Chrome 69): الشاشة RTL دائماً فالبداية يمين */
-.od-num { margin-right: 0.4em; color: #eef7f5; }
+.od-num { margin-right: 0.4em; color: #eef4fa; }
 /* «+N»: ما لم يتّسع له ارتفاع البطاقة — فلا تُقصّ القائمة بصمت */
-.od-more { color: #7fd6b8; font-weight: 800; }
-.od-empty { font-size: var(--od-label, 13px); color: #7d938f; margin-top: 0.6vh; }
+.od-more { color: #8fd0f5; font-weight: 800; }
+.od-empty { font-size: var(--od-label, 13px); color: #7b8da0; margin-top: 0.6vh; }
 
 /* ═══ «انتهى الدوام» على شاشة الصالة ═══
    البطاقة تبقى إلى آخر اليوم (اختفاؤها يُقلق من ينتظر ويظنّ دكتوره أُلغي)،
    لكنها تبهت فلا تزاحم بصرياً من يعمل. ولا container queries هنا: المقاس
    يتبع --pd-room المحسوب في JS — Chrome 66 لا يملك غيرها. */
 .pd-card-closed { opacity: 0.45; }
+.pd-card-closed::before { display: none; }   /* لا شريط ضوءٍ يلمع على عيادةٍ لا تعمل */
 .pd-closed {
   font-size: var(--pd-room, 28px);
   font-weight: 800;
-  color: #9fb4b0;
+  color: #a9c3d9;
   line-height: 1.3;
   white-space: nowrap;
 }

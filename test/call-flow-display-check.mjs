@@ -54,7 +54,10 @@ const run = async () => {
   const browser = await chromium.launch()
   console.log('\n═══ شاشة الصالة: أبواب الكشف الصامتة ═══\n')
   const snap = board(null, [1, 2, 3], 20, [21, 22])
-  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
+  // حركةٌ مخفّفة: الفحص يقرأ ما تعرضه الشاشة بعد كلّ حدث (الرقم، الشريط، الوميض) — والرقم
+  // الدوّار وطيّ الشريط يُبقيان القديم ظاهراً لحظات فتصير القراءة رهينة التوقيت.
+  // المسار المتحرّك نفسه يفحصه قسم «الحركة» في test:board.
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' })
   await ctx.addInitScript((s) => {
     const orig = CSS.supports.bind(CSS)
     CSS.supports = (...a) => /container-type|aspect-ratio/.test(a.join(' ')) ? false : orig(...a)
