@@ -21,7 +21,7 @@ export function profitRow(d) {
   const took = d.due === null || d.due === undefined ? shares : d.due
   return { id: d.doctorId, doctor: d.doctor, specialty: d.specialty, brought, took, profit: brought - took,
     // عدد المرضى وأيام الدوام (2026-11-22) — رقما «المرضى» و«الحضور» في بطاقة الدكتور نفسها
-    patients: d.patients || 0, days: d.attendance?.days || 0,
+    patients: d.patients || 0, days: (d.attendance?.days || 0) + (d.attendance?.procOnlyDays || 0),
     noSalary: d.due === null || d.due === undefined || !!d.noPay }
 }
 

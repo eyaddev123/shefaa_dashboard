@@ -112,11 +112,14 @@ function ApologyDialog({ doctor, date, onClose, onDone }) {
 // «أحياناً بيجي الدكتور بس بيعمل إجراءات… ما بياخد أجار اليوم، مو شي دائم»: تعليمٌ لهذا اليوم وحده.
 // أثره على الحساب وحده (قرار المستخدم): لا يومية ولا ساعات، والإجراءات وسعر المريض كما هما، والحجز كما هو.
 // يومٌ مضى بسببٍ إلزاميّ — يغيّر حساباً قد يكون قُرئ.
+const fmtNum = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
 function ProcDayDialog({ doctor, date, onClose, onDone }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   const past = date < todayLocal()
+  const pay = doctor.pay
+  const offParts = pay?.dailyRate && pay?.hourlyRate ? 'يومية ولا ساعات' : pay?.dailyRate ? 'يومية' : 'ساعات'
   const save = async (e) => {
     e.preventDefault()
     if (past && !reason.trim()) { setErr('هذا يومٌ مضى — اكتبي السبب'); return }
@@ -130,9 +133,15 @@ function ProcDayDialog({ doctor, date, onClose, onDone }) {
       subtitle={`${weekday} ${day}/${month} وحده — جاي للإجراءات بس.`}>
       <form onSubmit={save} className="pdd-form">
         <ul className="pdd-effects">
-          <li className="is-off">ما بينحسبله يومية ولا ساعات لهاليوم</li>
+          {/* ما يتغيّر له فعلاً من حسابه (pay من day-doctors): سطر المرضى لمن له سعرٌ على المريض وحده (2026-11-30) */}
+          {pay?.dailyRate || pay?.hourlyRate
+            ? <li className="is-off">ما بينحسبله {offParts} لهاليوم</li>
+            : <li className="is-same">ما إله يومية ولا ساعات أصلاً، فالتعليم ما بيغيّر حسابه</li>}
           <li className="is-on">حصّته من الإجراءات بتضل متل ما هي</li>
-          <li className="is-on">إذا شاف مريض معاينة بينحسبله متل العادة</li>
+          {pay?.patientRate && (
+            <li className="is-on">{pay.patientScope === 'consultation' ? 'المعاينات اللي' : 'المرضى اللي'} بيشوفهم هاليوم بينحسبولو على
+              السعر متل العادة ({fmtNum(pay.patientRate)} على المريض)</li>
+          )}
           <li className="is-same">الحجز والدور والشاشة ما بيتغيّروا</li>
         </ul>
         <div className="field"><label htmlFor="pdd-reason">السبب {past ? '(مطلوب لأنّ اليوم مضى)' : '(اختياري)'}</label>

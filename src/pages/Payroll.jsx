@@ -8,7 +8,7 @@ import { PeriodBar } from './DoctorAccounts.jsx'
 import ProcedureEarnings from './ProcedureEarnings.jsx'
 import { matchesAr } from '../arabic-search.js'
 import { procSummary } from '../components/payroll/proc-summary.js'
-import { procOnlyNote } from '../pay-parts.js'
+import { workedDays, procOnlyOfNote } from '../pay-parts.js'
 
 // ═══ الرواتب والأجور (طلب المستخدم 2026-11-18) ═══
 // «صفحة مالية مخصّصة: رواتب الدكتور وأجوره وأجوره من الإجراءات» — و«المستحقات» خرجت من صفحة الإجراءات
@@ -29,8 +29,7 @@ const stamp = () => {
   const d = new Date()
   return `${fmtDay(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
-const activityOf = (d) => (d.due ?? 0) > 0 || d.patients > 0 || d.procedures > 0 || d.attendance.days > 0
-  || d.attendance.procOnlyDays > 0 || d.ironCount > 0
+const activityOf = (d) => (d.due ?? 0) > 0 || d.patients > 0 || d.procedures > 0 || workedDays(d.attendance) > 0 || d.ironCount > 0
 
 async function downloadPdf(statements, filename, setBusy, showToast) {
   setBusy(true)
@@ -79,9 +78,9 @@ function StatementBody({ st }) {
         </div>
         <div className="dr-stat">
           <span className="dr-stat-lbl">الدوام</span>
-          <strong className="dr-stat-val">{n(d.attendance.days)} يوم</strong>
+          <strong className="dr-stat-val">{n(workedDays(d.attendance))} يوم</strong>
           <span className="dr-stat-sub">{d.attendance.minutes ? `${hm(d.attendance.minutes)} ساعة` : 'لا ساعات مسجّلة'}
-            {d.attendance.procOnlyDays > 0 && <> {procOnlyNote(d.attendance.procOnlyDays)}</>}</span>
+            {d.attendance.procOnlyDays > 0 && <> · {procOnlyOfNote(d.attendance.procOnlyDays)}</>}</span>
         </div>
         <div className="dr-stat">
           <span className="dr-stat-lbl">المرضى</span>
@@ -154,7 +153,7 @@ function StatementBody({ st }) {
 
       {st.shifts.length > 0 && (
         <section className="card pr-section">
-          <h3>أيام الدوام ({n(d.attendance.days)}{d.attendance.procOnlyDays > 0 ? ` ${procOnlyNote(d.attendance.procOnlyDays)}` : ''})</h3>
+          <h3>أيام الدوام ({n(workedDays(d.attendance))}{d.attendance.procOnlyDays > 0 ? ` · ${procOnlyOfNote(d.attendance.procOnlyDays)}` : ''})</h3>
           <table className="rtable pr-table">
             <thead><tr><th>التاريخ</th><th>الوصول</th><th>الانصراف</th><th className="num">الساعات</th></tr></thead>
             <tbody>
@@ -417,10 +416,10 @@ function StatementsTab({ showToast, dayOnly = false }) {
                           {d.noPay && <small className="pr-flag"> · بلا طريقة حساب</small>}
                           {d.openDays?.length > 0 && <small className="pr-flag"> · بلا انصراف</small>}
                         </td>
-                        <td data-label="الدوام">{d.attendance.days > 0
-                          ? <>{n(d.attendance.days)} {d.attendance.days === 1 ? 'يوم' : 'أيام'}{d.attendance.minutes > 0 && <span className="muted"> · {hm(d.attendance.minutes)}</span>}</>
+                        <td data-label="الدوام">{workedDays(d.attendance) > 0
+                          ? <>{n(workedDays(d.attendance))} {workedDays(d.attendance) === 1 ? 'يوم' : 'أيام'}{d.attendance.minutes > 0 && <span className="muted"> · {hm(d.attendance.minutes)}</span>}</>
                           : <span className="muted">—</span>}
-                          {d.attendance.procOnlyDays > 0 && <small className="pr-po-note">{procOnlyNote(d.attendance.procOnlyDays)}</small>}</td>
+                          {d.attendance.procOnlyDays > 0 && <small className="pr-po-note">{procOnlyOfNote(d.attendance.procOnlyDays)}</small>}</td>
                         <td data-label="المرضى" className="num">{n(d.patients)}</td>
                         <td data-label="الإجراءات" className="num">{d.procedures ? n(d.procedures) : <span className="muted">—</span>}</td>
                         <td data-label="المستحقّ" className="num pr-due">{d.payableNoHours != null

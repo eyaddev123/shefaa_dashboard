@@ -91,3 +91,7 @@ export function accountLines(src, q) {
 export const daysCountAr = (k) => (k === 1 ? 'يوم واحد' : k === 2 ? 'يومان' : k <= 10 ? `${k} أيام` : `${k} يوماً`)
 /** «+ يومان إجراءات فقط» أو '' */
 export const procOnlyNote = (k) => (k > 0 ? `+ ${daysCountAr(k)} إجراءات فقط` : '')
+/** أيام الحضور كلّها: المحسوبة (days) + «إجراءات فقط» — «داوم 3 أيام» لا «يومان» (طلب المستخدم 2026-11-30) */
+export const workedDays = (a) => (a?.days || 0) + (a?.procOnlyDays || 0)
+/** «منها يوم إجراءات فقط» / «منها يومان إجراءات فقط» / «منها 3 أيام إجراءات فقط» أو '' */
+export const procOnlyOfNote = (k) => (k > 0 ? `منها ${k === 1 ? 'يوم' : daysCountAr(k)} إجراءات فقط` : '')

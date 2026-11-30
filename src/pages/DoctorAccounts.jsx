@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, todayLocal, fmtDay, fmtMonth } from '../api.js'
 import { matchesAr } from '../arabic-search.js'
 import { fmtClock, clockTitle } from '../components/Punctuality.jsx'
-import { accountLines, partsOf, salaryPatientsOf } from '../pay-parts.js'
+import { accountLines, partsOf, salaryPatientsOf, workedDays, procOnlyOfNote } from '../pay-parts.js'
 import { useToast } from '../action-feedback.jsx'
 
 // ═══ حسابات الدكاترة — لشهر أو يوم أو فترة ═══
@@ -49,10 +49,10 @@ const SORTS = [
   ['profit', 'الأعلى ربحاً', (a, b) => (b.diff ?? -Infinity) - (a.diff ?? -Infinity)],
   ['patients', 'الأكثر مرضى', (a, b) => b.patients - a.patients],
   ['late', 'الأكثر تأخيراً', (a, b) => (b.p?.lateRate ?? -1) - (a.p?.lateRate ?? -1) || (b.p?.late ?? 0) - (a.p?.late ?? 0)],
-  ['hours', 'الأكثر حضوراً', (a, b) => b.attendance.days - a.attendance.days || b.attendance.minutes - a.attendance.minutes],
+  ['hours', 'الأكثر حضوراً', (a, b) => workedDays(b.attendance) - workedDays(a.attendance) || b.attendance.minutes - a.attendance.minutes],
   ['name', 'أبجدياً', (a, b) => a.doctor.localeCompare(b.doctor, 'ar')],
 ]
-const hasActivity = (d) => d.patients > 0 || d.procedures > 0 || d.attendance.days > 0 || d.shifa > 0 || d.ironCount > 0
+const hasActivity = (d) => d.patients > 0 || d.procedures > 0 || workedDays(d.attendance) > 0 || d.shifa > 0 || d.ironCount > 0
   || (d.p && (d.p.scheduled > 0 || d.p.apologized > 0))
 const pct = (x) => `${Math.round(x * 100).toLocaleString('ar-SY-u-nu-latn')}%`
 const minText = (m) => {
@@ -208,15 +208,17 @@ function Summary({ data, active }) {
   const absent = active.reduce((n, d) => n + (d.p?.absent || 0), 0)
   const apologized = active.reduce((n, d) => n + (d.p?.apologized || 0), 0)
   const appt = active.filter((d) => d.p?.appointmentsBased).length
-  const days = active.reduce((s, d) => s + d.attendance.days, 0)
+  const days = active.reduce((s, d) => s + workedDays(d.attendance), 0)
+  const procOnly = active.reduce((s, d) => s + (d.attendance.procOnlyDays || 0), 0)
   const minutes = active.reduce((s, d) => s + d.attendance.minutes, 0)
-  const present = active.filter((d) => d.attendance.days > 0).length
+  const present = active.filter((d) => workedDays(d.attendance) > 0).length
   return (
     <div className="dr-summary">
       <div className="dr-stat">
         <span className="dr-stat-lbl">الحضور</span>
         <strong className="dr-stat-val">{days ? daysText(days) : '—'}</strong>
-        <span className="dr-stat-sub" title={minutes ? clockTitle(minutes) : undefined}>{minutes ? `${hoursText(minutes)} عمل` : 'لا ساعات مسجّلة'}</span>
+        <span className="dr-stat-sub" title={minutes ? clockTitle(minutes) : undefined}>{minutes ? `${hoursText(minutes)} عمل` : 'لا ساعات مسجّلة'}
+          {procOnly > 0 && <> · {procOnlyOfNote(procOnly)}</>}</span>
         {present > 0 && <span className="dr-stat-foot">حضر {present === 1 ? 'دكتورٌ واحد' : present === 2 ? 'دكتوران' : `${fmtNum(present)} ${present <= 10 ? 'دكاترة' : 'دكتوراً'}`}</span>}
       </div>
       <div className="dr-stat">
@@ -323,8 +325,9 @@ function DoctorCard({ d, share, link }) {
       <div className="dr-figs">
         <div className="dr-fig">
           <span className="dr-fig-lbl">الحضور</span>
-          <strong>{a.days ? daysText(a.days) : '—'}</strong>
-          <span className="dr-fig-sub" title={a.minutes ? clockTitle(a.minutes) : undefined}>{a.minutes ? hoursText(a.minutes) : a.days ? 'بلا ساعات' : 'لم يحضر'}</span>
+          <strong>{workedDays(a) ? daysText(workedDays(a)) : '—'}</strong>
+          <span className="dr-fig-sub" title={a.minutes ? clockTitle(a.minutes) : undefined}>{a.minutes ? hoursText(a.minutes) : workedDays(a) ? 'بلا ساعات' : 'لم يحضر'}
+            {a.procOnlyDays > 0 && <> · {procOnlyOfNote(a.procOnlyDays)}</>}</span>
         </div>
         <div className="dr-fig">
           <span className="dr-fig-lbl">المرضى</span>
