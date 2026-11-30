@@ -33,6 +33,10 @@ export default function ProfitSheet({ data, rows, printedAt }) {
   const sum = (k) => rows.reduce((t, r) => t + r[k], 0)
   const total = { brought: sum('brought'), took: sum('took'), profit: sum('profit'), patients: sum('patients'), days: sum('days') }
   const noSalary = rows.filter((r) => r.noSalary).length
+  // خدمات العيادة (2026-11-30، طلب المستخدم): «الخدمة وعدد المرضى وحصّة الشفاء — بس هيك»
+  // المرضى = الجلسات غير الملغاة، وحصّة الشفاء بلقطة كلّ جلسة (من /clinic/doctor-accounts: iron.services) — بالورقة «أرباح الشفاء» (طلب المستخدم)
+  const services = (data.iron?.services || []).filter((s) => s.count > 0)
+  const svcShifa = services.reduce((t, s) => t + s.shifa, 0)
   return (
     <article className="pay-sheet prf-sheet" dir="rtl">
       <header className="pay-head" data-unit>
@@ -73,9 +77,41 @@ export default function ProfitSheet({ data, rows, printedAt }) {
         </tbody>
       </table>
 
+      {services.length > 0 && <>
+        <h2 className="pay-h2" data-unit>خدمات العيادة</h2>
+        <table className="pay-table prf-table prf-svc">
+          <thead><tr data-unit>
+            <th className="pay-num">#</th><th>الخدمة</th>
+            <th className="prf-cnt">المرضى</th>
+            <th className="prf-amt">أرباح الشفاء</th>
+          </tr></thead>
+          <tbody>
+            {services.map((s, i) => (
+              <tr key={s.name} data-unit>
+                <td className="pay-num">{n(i + 1)}</td>
+                <td className="pay-name">{s.name}</td>
+                <td className="prf-cnt">{n(s.count)}</td>
+                <td className="prf-amt prf-profit">{n(s.shifa)}</td>
+              </tr>
+            ))}
+            {services.length > 1 && (
+              <tr className="prf-total" data-unit>
+                <td colSpan={2}>المجموع</td>
+                <td className="prf-cnt">{n(services.reduce((t, s) => t + s.count, 0))}</td>
+                <td className="prf-amt prf-profit">{n(svcShifa)}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        <p className="prf-grand" data-unit>
+          مجموع ربح الشفاء: <span>الأطباء {signed(total.profit)} + الخدمات {n(svcShifa)} =</span> <strong>{signed(total.profit + svcShifa)}</strong>
+        </p>
+      </>}
+
       <div className="prf-notes" data-unit>
         <p>المرضى = عدد مرضاه في الفترة. أيام الدوام = الأيام التي حضر فيها.</p>
         <p>جاب = الكشوفات + الإجراءات بعد حقّ المواد. أخد = كلّ ما يأخذه الطبيب منّا في الفترة: راتبه (شهري أو يومية أو ساعات أو مرضى) وحصّته من الإجراءات وخدمات العيادة. الربح = جاب − أخد. المبالغ بالليرة السورية.</p>
+        {services.length > 0 && <p>خدمات العيادة: المرضى = عدد الجلسات بلا الملغاة. أرباح الشفاء = حصّتها من كلّ جلسة كما حُسبت يومها.</p>}
         {noSalary > 0 && <p>* بلا راتب مضبوط للفترة: «أخد» حصصه وحدها.</p>}
         {printedAt && <p className="pay-printed">أُعدّ التقرير: {printedAt}</p>}
       </div>

@@ -249,6 +249,8 @@ export const api = {
     clinicServices: () => http('/clinic/services'),
     addClinicService: (body) => http('/clinic/services', { method: 'POST', body: JSON.stringify(body) }),
     updateClinicService: (id, body) => http(`/clinic/services/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+    // تطبيق سقف الخدمة الحالي على جلساتها السابقة في فترة (2026-11-30) — preview: true للأرقام بلا كتابة
+    applyServiceCap: (id, body) => http(`/clinic/iron/services/${id}/apply-cap`, { method: 'POST', body: JSON.stringify(body) }),
     setIronSettings: (body) => http('/clinic/iron/settings', { method: 'PUT', body: JSON.stringify(body) }),
     addNurse: (body) => http('/clinic/iron/nurses', { method: 'POST', body: JSON.stringify(body) }),
     updateNurse: (id, body) => http(`/clinic/iron/nurses/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),

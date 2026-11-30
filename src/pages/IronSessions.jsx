@@ -39,12 +39,14 @@ const kindText = (r) => `${r.service || 'حديد'}${r.serviceDual === false ? '
 function EditSharesDialog({ row, onClose, onSaved }) {
   const [doctor, setDoctor] = useState(String(row.split.doctor))
   const [nurse, setNurse] = useState(String(row.split.nurse))
+  // سقف الشفاء لهذه الجلسة (2026-11-30): المشرفة ترفعه لجلسةٍ سُجّلت على السقف القديم، والفرق من الفاضل
+  const [cap, setCap] = useState(String(row.shifaCap ?? ''))
   const [reason, setReason] = useState('')
   const [tried, setTried] = useState(false)
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
-  const pv = previewShareEdit(row, doctor, nurse)
+  const pv = previewShareEdit(row, doctor, nurse, row.shifaCap === null || row.shifaCap === undefined ? undefined : cap)
   const a = pv.after
   const reasonErr = tried && !reason.trim() ? 'اكتبي سبب التعديل: يبقى في أثر الجلسة' : null
   const unchanged = tried && a && !a.negative && !pv.changed
@@ -55,7 +57,8 @@ function EditSharesDialog({ row, onClose, onSaved }) {
     sending.current = true
     setBusy(true); setErr(null)
     try {
-      await api.clinic.setIronShares(row.id, { ...(row.doctorId ? { doctor_share: doctor } : {}), nurse_share: nurse, reason })
+      await api.clinic.setIronShares(row.id, { ...(row.doctorId ? { doctor_share: doctor } : {}), nurse_share: nurse,
+        ...(row.shifaCap === null || row.shifaCap === undefined ? {} : { shifa_cap: cap }), reason })
       onSaved()
     } catch (ex) { setErr(ex.message); setBusy(false) } finally { sending.current = false }
   }
@@ -71,11 +74,12 @@ function EditSharesDialog({ row, onClose, onSaved }) {
     </div>
   )
   return (
-    <Modal title={`تعديل حصص جلسة ${row.patient}`} subtitle="لهذه الجلسة وحدها — يُعاد الحساب بسقف الشفاء لحظة تسجيلها" onClose={onClose} busy={busy} sheet>
+    <Modal title={`تعديل حصص جلسة ${row.patient}`} subtitle="لهذه الجلسة وحدها — حصّة الشفاء حتى السقف، والباقي للصندوق" onClose={onClose} busy={busy} sheet>
       <form onSubmit={save} className="iron-form" noValidate>
         <div className="iron-ed-rows">
           {row.doctorId && share('iron-ed-doctor', 'حصّة الدكتور', row.split.doctor, doctor, setDoctor, pv.bad.doctor)}
           {share('iron-ed-nurse', 'حصّة الممرضة', row.split.nurse, nurse, setNurse, pv.bad.nurse)}
+          {row.shifaCap !== null && row.shifaCap !== undefined && share('iron-ed-cap', 'سقف الشفاء', row.shifaCap, cap, setCap, pv.bad.cap)}
         </div>
         <div className="iron-effect" aria-live="polite">
           {!a ? <p className="iron-effect-line">صحّحي المبلغ لتظهر النتيجة.</p>
@@ -186,6 +190,8 @@ function EditChanges({ e }) {
     <>
       {e.old_doctor !== e.new_doctor && <>الدكتور <bdi>{fmtNum(e.old_doctor)}</bdi> ← <bdi>{fmtNum(e.new_doctor)}</bdi> </>}
       {e.old_nurse !== e.new_nurse && <>الممرضة <bdi>{fmtNum(e.old_nurse)}</bdi> ← <bdi>{fmtNum(e.new_nurse)}</bdi> </>}
+      {/* الشفاء (2026-11-30): يتغيّر برفع السقف وحده أو بتعديل حصّة — يظهر حين تغيّر فعلاً */}
+      {e.old_shifa !== null && e.old_shifa !== undefined && e.old_shifa !== e.new_shifa && <>الشفاء <bdi>{fmtNum(e.old_shifa)}</bdi> ← <bdi>{fmtNum(e.new_shifa)}</bdi> </>}
     </>
   )
 }
@@ -607,7 +613,7 @@ function ShareField({ id, label, kind, value, disabled, onKind, onValue, hint })
   )
 }
 
-function ServiceForm({ service, canWrite, onSaved, showToast, onClose, feeMode = false }) {
+function ServiceForm({ service, canWrite, onSaved, showToast, onClose, onApplyCap, feeMode = false }) {
   const isNew = !service
   const [f, setF] = useState(() => (isNew ? BLANK_SERVICE : formOf(service)))
   const [err, setErr] = useState(null)
@@ -631,7 +637,8 @@ function ServiceForm({ service, canWrite, onSaved, showToast, onClose, feeMode =
       const body = payloadOf(feeMode ? { ...f, dual_price: false } : f)
       const out = isNew ? await api.clinic.addClinicService(body) : await api.clinic.updateClinicService(service.id, body)
       showToast(isNew ? `أُضيفت خدمة «${f.name.trim()}» — تظهر للاستقبال فوراً` : 'حُفظت الخدمة — تسري على الجلسات القادمة وحدها', 'success', 3500)
-      await onSaved(isNew ? out.id : service.id)
+      // تغيّر السقف ⇒ تسأل الصفحة: تطبيقه على الجلسات السابقة؟ (2026-11-30)
+      await onSaved(isNew ? out.id : service.id, { capChanged: !isNew && f.shifa_cap !== base.shifa_cap })
     } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
   const toggle = async () => {
@@ -700,12 +707,94 @@ function ServiceForm({ service, canWrite, onSaved, showToast, onClose, feeMode =
       {err && <p className="error" role="alert">{err}</p>}
       {canWrite && <button type="submit" disabled={!dirty || busy || incBad}>{busy ? 'جارٍ الحفظ…' : isNew ? 'إضافة الخدمة' : 'حفظ'}</button>}
       {canWrite && !isNew && <button type="button" className="ghost svc-toggle" disabled={busy} onClick={toggle}>{service.is_active ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}</button>}
+      {canWrite && !isNew && onApplyCap && <button type="button" className="ghost svc-toggle" disabled={busy || dirty} title={dirty ? 'احفظي التعديل أوّلاً' : undefined}
+        onClick={onApplyCap}>تطبيق السقف على جلسات سابقة…</button>}
       {onClose && <button type="button" className="ghost svc-toggle" disabled={busy} onClick={onClose}>{canWrite ? 'رجوع' : 'إغلاق'}</button>}
     </form>
   )
 }
 
 /** معاينة توزيع الخدمة بلا مواد — داخل نافذتها */
+// ═══════ تطبيق سقف الخدمة على جلساتها السابقة (طلب المستخدم 2026-11-30) ═══════
+// «رفعت السقف لـ1000 آخر الشهر، والجلسات مسجّلة على 750» ⇒ فترةٌ (افتراضاً من أوّل الشهر لليوم) ومعاينة
+// الأرقام قبل وبعد من الخادم نفسه، ثمّ سببٌ واحد لكلّ الجلسات. الحصص لا تتغيّر — الفرق بين الشفاء والفاضل وحده.
+// asked: فُتحت بعد حفظ سقفٍ جديد (السؤال) — لا من الزرّ اليدوي
+function ApplyCapDialog({ service, asked = false, onClose, onDone }) {
+  const today = todayLocal()
+  const [from, setFrom] = useState(`${today.slice(0, 8)}01`)
+  const [to, setTo] = useState(today)
+  const [pv, setPv] = useState(null)
+  const [reason, setReason] = useState('')
+  const [tried, setTried] = useState(false)
+  const [err, setErr] = useState(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let live = true
+    setPv(null); setErr(null)
+    if (!from || !to || to < from) return undefined
+    api.clinic.applyServiceCap(service.id, { from, to, preview: true })
+      .then((d) => { if (live) setPv(d) }).catch((ex) => { if (live) setErr(ex.message) })
+    return () => { live = false }
+  }, [service.id, from, to])
+  const reasonErr = tried && !reason.trim() ? 'اكتبي السبب: يبقى في أثر كلّ جلسة' : null
+  const apply = async (e) => {
+    e.preventDefault()
+    setTried(true)
+    if (busy || !pv || pv.count === 0 || !reason.trim()) return
+    setBusy(true); setErr(null)
+    try {
+      const out = await api.clinic.applyServiceCap(service.id, { from, to, reason })
+      onDone(out)
+    } catch (ex) { setErr(ex.message); setBusy(false) }
+  }
+  const delta = pv ? pv.shifaAfter - pv.shifaBefore : 0
+  const countText = (n) => (n === 1 ? 'جلسة واحدة' : sessionsText(n))
+  return (
+    <Modal title={`تطبيق سقف ${fmtNum(service.shifa_cap)} على جلسات «${service.name}» السابقة`}
+      subtitle="الحصص لا تتغيّر — أرباح الشفاء حتى السقف الجديد، والباقي للصندوق" onClose={onClose} busy={busy} sheet>
+      <form onSubmit={apply} className="iron-form cap-apply" noValidate>
+        <div className="inline cap-range">
+          <div className="field"><label htmlFor="cap-from">من</label>
+            <input id="cap-from" type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div className="field"><label htmlFor="cap-to">إلى</label>
+            <input id="cap-to" type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></div>
+        </div>
+        <div className="iron-effect" aria-live="polite">
+          {to < from ? <p className="iron-err" role="alert">نهاية الفترة قبل بدايتها.</p>
+            : !pv ? !err && <p className="iron-effect-line">جارٍ الحساب…</p>
+            : pv.count === 0 ? <p className="iron-effect-line">كلّ جلسات «{pv.service}» في هذه الفترة على سقف {fmtNum(pv.cap)} — لا شيء يُطبَّق.</p> : (
+            <>
+              <p className="iron-effect-line"><strong>{countText(pv.count)}</strong> بسقفٍ غير {fmtNum(pv.cap)}:</p>
+              <table className="iron-effect-table">
+                <thead><tr><th /><th className="num">الآن</th><th className="num">بعد التطبيق</th></tr></thead>
+                <tbody>
+                  <tr><td>أرباح الشفاء</td><td className="num">{fmtNum(pv.shifaBefore)}</td><td className="num">{fmtNum(pv.shifaAfter)}</td></tr>
+                  <tr className="iron-effect-fund"><td>الفاضل لصندوق العيادات</td><td className="num">{fmtNum(pv.surplusBefore)}</td><td className="num">{fmtNum(pv.surplusAfter)}</td></tr>
+                </tbody>
+              </table>
+              {delta !== 0 && <p className="iron-effect-line">
+                {delta > 0 ? 'الصندوق ينقص' : 'الصندوق يزيد'} <strong className="iron-fund-delta">{fmtNum(Math.abs(delta))} ل.س</strong> — حركةٌ بيوم التطبيق، وكلّ جلسةٍ سطرٌ في أثرها.</p>}
+            </>
+          )}
+        </div>
+        {pv && pv.count > 0 && (
+          <div className="field">
+            <label htmlFor="cap-reason">السبب <span className="iron-required">(إلزامي)</span></label>
+            <input id="cap-reason" value={reason} maxLength={300} placeholder="مثال: رفع حصّة الشفاء من بداية الشهر"
+              aria-invalid={!!reasonErr || undefined} onChange={(e) => setReason(e.target.value)} />
+            {reasonErr && <small className="iron-err" role="alert">{reasonErr}</small>}
+          </div>
+        )}
+        {err && <p className="error" role="alert">{err}</p>}
+        <div className="inline iron-actions">
+          {pv && pv.count > 0 && <button type="submit" disabled={busy}>{busy ? 'جارٍ التطبيق…' : `تطبيق على ${countText(pv.count)}`}</button>}
+          <button type="button" className="ghost" disabled={busy} onClick={onClose}>{!(pv && pv.count > 0) ? 'إغلاق' : asked ? 'لا، الجلسات القادمة وحدها' : 'رجوع'}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 function ServicePreview({ svc }) {
   return (
     <div className="svc-preview">
@@ -767,6 +856,7 @@ function SettingsTab({ canWrite, showToast }) {
   const [err, setErr] = useState(null)
   const [open, setOpen] = useState(null)     // null · 'new' · معرّف الخدمة المفتوحة في نافذتها
   const [newNurse, setNewNurse] = useState('')
+  const [capFor, setCapFor] = useState(null)  // {id, asked} — خدمةٌ نافذةُ «تطبيق السقف على جلسات سابقة» مفتوحةٌ لها
 
   const load = () => api.clinic.clinicServices().then(setData).catch((e) => setErr(e.message))
   useEffect(() => { load() }, [])
@@ -775,6 +865,7 @@ function SettingsTab({ canWrite, showToast }) {
   if (!data) return <p className="empty">جارٍ التحميل…</p>
 
   const svc = open && open !== 'new' ? data.services.find((x) => x.id === open) : null
+  const capSvc = capFor ? data.services.find((x) => String(x.id) === String(capFor.id)) : null
   const addNurse = async (e) => {
     e.preventDefault()
     if (!newNurse.trim()) return
@@ -808,10 +899,18 @@ function SettingsTab({ canWrite, showToast }) {
           subtitle={open === 'new' ? 'تظهر للاستقبال فور إضافتها' : svc.is_active ? 'تسري التعديلات على الجلسات القادمة وحدها' : 'موقوفة — لا تظهر للاستقبال'}
           onClose={() => setOpen(null)} wide sheet>
           <ServiceForm key={open} service={svc} canWrite={canWrite} showToast={showToast} feeMode={!!data.fee_mode}
-            onClose={() => setOpen(null)} onSaved={async () => { setOpen(null); await load() }} />
+            onClose={() => setOpen(null)} onApplyCap={svc ? () => { setOpen(null); setCapFor({ id: svc.id, asked: false }) } : null}
+            onSaved={async (id, info) => { setOpen(null); await load(); if (info?.capChanged) setCapFor({ id, asked: true }) }} />
           {svc && <ServicePreview svc={svc} />}
         </Modal>
       )}
+
+      {capSvc && <ApplyCapDialog service={capSvc} asked={capFor.asked} onClose={() => setCapFor(null)}
+        onDone={async (out) => {
+          setCapFor(null)
+          showToast(`طُبّق سقف ${fmtNum(out.cap)} على ${out.count === 1 ? 'جلسة واحدة' : sessionsText(out.count)} — أرباح الشفاء ${fmtNum(out.shifaBefore)} ← ${fmtNum(out.shifaAfter)}`, 'success', 5000)
+          await load()
+        }} />}
 
       <div className="card earn-card">
         <div className="earn-head"><h3>الممرضات</h3></div>
