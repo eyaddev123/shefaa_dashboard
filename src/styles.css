@@ -6830,3 +6830,24 @@ button.pr-reset { align-self: flex-start; }
 .cons-hint .cons-names { color: var(--text-secondary); font-weight: 600; }
 /* إجراءٌ أُضيف قبل الحضور (2026-11-28): يُقبض مع الكشفية عند «حضر» — لونٌ هادئ لا «بانتظار المحاسبة» */
 .pay-badge.is-pending-arrival { color: var(--text-secondary); background: var(--surface-1); border: 1px dashed var(--grid); }
+
+/* ═══ يوم «إجراءات فقط» (2026-11-30): أزرق «المراجعة» — معلومةٌ لا إنذار ═══ */
+.dd-po, .pr-po-tag { display: inline-block; margin-inline-start: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px;
+  font-weight: 700; color: var(--status-review); background: var(--status-review-bg); }
+.dd-po-btn { padding: 3px 10px; font-size: 11.5px; margin-inline-end: 6px; }
+.pr-po-note { display: block; font-size: 11.5px; font-weight: 600; color: var(--status-review); margin-top: 2px; }
+.pdd-form { display: grid; gap: 12px; }
+.pdd-effects { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.pdd-effects li { padding-inline-start: 22px; position: relative; }
+.pdd-effects li::before { position: absolute; inset-inline-start: 0; font-weight: 800; }
+.pdd-effects .is-off::before { content: '✕'; color: var(--status-bad); }
+.pdd-effects .is-on::before { content: '✓'; color: var(--status-good); }
+.pdd-effects .is-same::before { content: '='; color: var(--muted); }
+.pdd-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.pn-cell.is-procday { background: var(--status-review); border-color: var(--status-review); color: #fff; }
+:root[data-theme='dark'] .pn-cell.is-procday { color: #0b1a2a; }
+.pn-legend i.is-procday { background: var(--status-review); }
+.pn-log-po, .dd-day-po { display: inline-block; font-size: 12px; font-weight: 700; color: var(--status-review); }
+.pn-log-po { margin-inline-start: 8px; }
+.dd-po-wrap { display: block; margin-top: 4px; }
+.dd-po-why { margin-inline-start: 6px; font-size: 12px; }

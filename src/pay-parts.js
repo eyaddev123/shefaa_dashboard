@@ -85,3 +85,9 @@ export function accountLines(src, q) {
     qty: countText(src.ironCount, 'جلسة واحدة', 'جلستان', 'جلسات', 'جلسة'), value: src.ironDoctor })
   return out
 }
+
+// ═══ يوم «إجراءات فقط» (2026-11-30): حضر الطبيب للإجراءات وحدها ⇒ لا يومية ولا ساعات لذلك اليوم ═══
+/** «يوم واحد»، «يومان»، «3 أيام»، «11 يوماً» — كـ procOnlyDaysText في الخادم */
+export const daysCountAr = (k) => (k === 1 ? 'يوم واحد' : k === 2 ? 'يومان' : k <= 10 ? `${k} أيام` : `${k} يوماً`)
+/** «+ يومان إجراءات فقط» أو '' */
+export const procOnlyNote = (k) => (k > 0 ? `+ ${daysCountAr(k)} إجراءات فقط` : '')

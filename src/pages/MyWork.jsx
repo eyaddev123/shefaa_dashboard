@@ -224,9 +224,11 @@ function DutyCard({ punct, sal, mode, from, to }) {
                   {!arrival ? 'لا وصول مسجَّل' : <>
                     وصول <bdi dir="ltr">{arrival}</bdi>
                     {t?.departed ? <>، انصراف <bdi dir="ltr">{t.departed}</bdi></>
-                      : t?.state === 'no_departure' ? <>، <span className="dw-warn-text">انصراف غير مسجَّل</span></> : null}
+                      : t?.state === 'no_departure' && !t.procOnly ? <>، <span className="dw-warn-text">انصراف غير مسجَّل</span></> : null}
                     {t?.minutes != null && <>، {fmtDuration(t.minutes)}</>}
                   </>}
+                  {/* يوم «إجراءات فقط» (2026-11-30): علّمته المشرفة — حصّته من الإجراءات وحدها */}
+                  {t?.procOnly && <span className="dd-day-po">{' · '}إجراءات فقط — بلا يومية ولا ساعات</span>}
                 </div>
               </li>
             )
