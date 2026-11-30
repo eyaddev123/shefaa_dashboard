@@ -356,6 +356,10 @@ export const api = {
     apologize: (body) => http('/clinic/apologies', { method: 'POST', body: JSON.stringify(body) }),
     undoApology: (doctorId, date) =>
       http(`/clinic/apologies/${doctorId}/${date}`, { method: 'DELETE' }),
+    // يوم «إجراءات فقط»: لا يومية ولا ساعات لذلك اليوم (2026-11-30)
+    markProcedureDay: (body) => http('/clinic/procedure-days', { method: 'POST', body: JSON.stringify(body) }),
+    undoProcedureDay: (doctorId, date) =>
+      http(`/clinic/procedure-days/${doctorId}/${date}`, { method: 'DELETE' }),
     sessions: (date) => http(`/clinic/sessions?date=${date}`),
     generateSessions: (date) =>
       http('/clinic/sessions/generate', { method: 'POST', body: JSON.stringify({ date }) }),

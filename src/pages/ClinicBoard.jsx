@@ -108,6 +108,46 @@ function ApologyDialog({ doctor, date, onClose, onDone }) {
   )
 }
 
+// ═══ يوم «إجراءات فقط» (2026-11-30) ═══
+// «أحياناً بيجي الدكتور بس بيعمل إجراءات… ما بياخد أجار اليوم، مو شي دائم»: تعليمٌ لهذا اليوم وحده.
+// أثره على الحساب وحده (قرار المستخدم): لا يومية ولا ساعات، والإجراءات وسعر المريض كما هما، والحجز كما هو.
+// يومٌ مضى بسببٍ إلزاميّ — يغيّر حساباً قد يكون قُرئ.
+function ProcDayDialog({ doctor, date, onClose, onDone }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const past = date < todayLocal()
+  const save = async (e) => {
+    e.preventDefault()
+    if (past && !reason.trim()) { setErr('هذا يومٌ مضى — اكتبي السبب'); return }
+    setBusy(true); setErr(null)
+    try { await api.clinic.markProcedureDay({ doctor_id: doctor.doctor_id, date, reason: reason.trim() || null }); onDone() }
+    catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
+  const { weekday, day, month } = dayLabel(date)
+  return (
+    <Modal title={`${doctor.doctor_name} — إجراءات فقط`} onClose={onClose} busy={busy}
+      subtitle={`${weekday} ${day}/${month} وحده — جاي للإجراءات بس.`}>
+      <form onSubmit={save} className="pdd-form">
+        <ul className="pdd-effects">
+          <li className="is-off">ما بينحسبله يومية ولا ساعات لهاليوم</li>
+          <li className="is-on">حصّته من الإجراءات بتضل متل ما هي</li>
+          <li className="is-on">إذا شاف مريض معاينة بينحسبله متل العادة</li>
+          <li className="is-same">الحجز والدور والشاشة ما بيتغيّروا</li>
+        </ul>
+        <div className="field"><label htmlFor="pdd-reason">السبب {past ? '(مطلوب لأنّ اليوم مضى)' : '(اختياري)'}</label>
+          <input id="pdd-reason" autoFocus value={reason} maxLength={200} placeholder="مثلاً: إجا لجلسات الحديد بس"
+            onChange={(e) => setReason(e.target.value)} /></div>
+        {err && <p className="error">{err}</p>}
+        <div className="pdd-actions">
+          <button type="button" className="ghost" onClick={onClose} disabled={busy}>رجوع</button>
+          <button disabled={busy}>{busy ? '…' : 'تعليم «إجراءات فقط»'}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 // «مريضٌ واحد، مريضان، ٣ مرضى، ١١ مريضاً» — العدد في نافذة نقل الغرفة
 const patientsAr = (n) => n === 1 ? 'مريضٌ واحد' : n === 2 ? 'مريضان'
   : n >= 3 && n <= 10 ? `${n} مرضى` : `${n} مريضاً`
@@ -146,6 +186,7 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
   const [busy, setBusy] = useState(null)
   const [apologizing, setApologizing] = useState(null)   // الدكتور قيد التعليم
   const [editing, setEditing] = useState(null)           // الدكتور قيد «تعديل اليوم»
+  const [procDayFor, setProcDayFor] = useState(null)     // الدكتور قيد تعليم «إجراءات فقط»
   const [askUndo, setAskUndo] = useState(null)           // {doctor, warning} بعد جلسةٍ يدوية
   const [exportTo, setExportTo] = useState('')           // مدى التصدير: فارغ = يومٌ واحد
   const [exporting, setExporting] = useState(null)
@@ -166,6 +207,14 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
     try { await api.clinic.undoApology(d.doctor_id, date) }
     catch (ex) { setErr(ex.message) }
     setBusy(null); await load(); onChanged()
+  }
+
+  // التراجع عن «إجراءات فقط»: لا يحذف شيئاً (يُعلَّم في الخادم) فلا تأكيد قبله
+  const undoProcDay = async (d) => {
+    setBusy(d.doctor_id); setErr(null)
+    try { await api.clinic.undoProcedureDay(d.doctor_id, date); showToast(`${d.doctor_name}: رجع يوماً عادياً بيوميته`, 'success', 3500) }
+    catch (ex) { setErr(ex.message) }
+    setBusy(null); await load()
   }
 
   // تبديلٌ استثنائي: جلسةٌ يدوية لدكتورٍ خارج دوره، بأوقات قالبه إن وُجدت
@@ -284,6 +333,11 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
                 {d.apologized && d.apology_reason && (
                   <span className="muted" style={{ marginInlineStart: 6 }}>{d.apology_reason}</span>
                 )}
+                {d.procedures_only && (
+                  <span className="dd-po-wrap" title={d.procedures_only_by ? `علّمته ${d.procedures_only_by}` : ''}>
+                    <span className="dd-po">إجراءات فقط — بلا يومية ولا ساعات</span>
+                    {d.procedures_only_reason && <span className="muted dd-po-why">{d.procedures_only_reason}</span>}</span>
+                )}
                 {!d.apologized && d.day_override?.changed && (
                   <span className="dd-ov" title={`من جدول الدوام: ${d.day_override.orig.start_time} – ${d.day_override.orig.end_time} · ${capText(d.day_override.orig.capacity, d.day_override.orig.online_capacity)}${d.day_override.by ? ` — عدّلته ${d.day_override.by}` : ''}`}>
                     معدَّل لهذا اليوم{d.day_override.reason ? `: ${d.day_override.reason}` : ''}</span>
@@ -307,8 +361,17 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
                       <button className="ghost dd-edit-btn" disabled={busy === d.doctor_id}
                         onClick={() => setEditing(d)}>تعديل اليوم</button>
                     )}
-                    <button className="ghost" style={{ padding: '3px 10px', fontSize: 11.5 }}
-                      disabled={busy === d.doctor_id} onClick={() => setApologizing(d)}>معتذر</button>
+                    {d.procedures_only ? (
+                      <button className="ghost dd-po-btn" disabled={busy === d.doctor_id}
+                        title="يرجع يوماً عادياً: يومية وساعات" onClick={() => undoProcDay(d)}>إلغاء «إجراءات فقط»</button>
+                    ) : (
+                      <>
+                        <button className="ghost dd-po-btn" disabled={busy === d.doctor_id}
+                          title="جاي للإجراءات بس — بلا يومية ولا ساعات لهاليوم" onClick={() => setProcDayFor(d)}>إجراءات فقط</button>
+                        <button className="ghost" style={{ padding: '3px 10px', fontSize: 11.5 }}
+                          disabled={busy === d.doctor_id} onClick={() => setApologizing(d)}>معتذر</button>
+                      </>
+                    )}
                     {d.off_week && !d.session_id && (
                       <button className="ghost" style={{ padding: '3px 10px', fontSize: 11.5, marginInlineStart: 6 }}
                         disabled={busy === d.doctor_id} onClick={() => makeSession(d)}>إنشاء جلسة</button>
@@ -328,6 +391,13 @@ function DayDoctors({ date, generation, canEdit, onChanged, allRooms, onRoomChan
             showToast(r.shifted ? `حُفظ لهذا اليوم — زِيحت أوقات ${r.shifted} من المحجوزين، والاستقبال تبلّغهم من الدور`
               : r.override ? 'حُفظ لهذا اليوم' : 'رجع لجدول الدوام', 'success', 4500)
             await load(); onChanged()
+          }} />
+      )}
+      {procDayFor && (
+        <ProcDayDialog doctor={procDayFor} date={date} onClose={() => setProcDayFor(null)}
+          onDone={async () => {
+            const name = procDayFor.doctor_name
+            setProcDayFor(null); showToast(`${name}: إجراءات فقط — بلا يومية ولا ساعات لهاليوم`, 'success', 3500); await load()
           }} />
       )}
       {apologizing && (
