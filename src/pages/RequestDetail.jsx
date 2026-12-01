@@ -511,7 +511,8 @@ export default function RequestDetail() {
             )}
           </div>
 
-          {referable && <ReferralCard r={r} onChanged={load} />}
+          {/* الأرشيف المقفل بلا توجيه لا بطاقة له؛ المقفل بعد توجيهٍ يبقى يعرض جهته وكتابه */}
+          {referable && (r.status !== 'closed' || r.referred_at) && <ReferralCard r={r} onChanged={load} />}
 
           <div className="card">
             <h3>سندات الصرف على هذا الطلب</h3>
