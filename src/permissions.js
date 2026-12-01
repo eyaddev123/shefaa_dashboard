@@ -124,6 +124,11 @@ export const canSeeVisitAudit = (role) => role === 'clinic_admin' || role === MA
 // شاشة الطبيب الخاصة — مربوطة بسجلّ دكتور، فلا معنى لها لغير الطبيب
 export const canSeeDoctorScreen = (role) => role === 'doctor'
 
+// الجهات الخارجية لطلبات المساعدة: موظف الإدخال والمحاسب يضيفان ويعدّلان (PARTY_WRITERS في الخادم)،
+// وبقية قسم المساعدات يطالعون. والتوجيه وكتاب التحويل لموظف الإدخال وحده.
+export const canWriteParties = (role) => role === 'officer' || role === 'accountant'
+export const canReferRequest = (role) => role === 'officer'
+
 // شاشة الإعدادات: مسؤول العيادات والمشرف العام يعدّلان، المجلس يطالع فقط
 export const canSeeSettings = (role) =>
   role === 'clinic_admin' || role === 'board' || role === SUPER_ADMIN || role === MANAGER

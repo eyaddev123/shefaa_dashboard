@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
 import { Link, useParams } from 'react-router-dom'
-import { api, AID_TYPES, DECISION_TYPES, PAYMENT_METHODS, RELATIONS, SERVICE_UNITS, STATUSES, committedFromDecision, fmtDate, fmtMoney } from '../api.js'
+import { api, AID_TYPES, DECISION_TYPES, PARTY_KINDS, PAYMENT_METHODS, REFERABLE_DECISIONS, RELATIONS, SERVICE_UNITS, STATUSES, committedFromDecision, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
+import { canReferRequest } from '../permissions.js'
+import Combobox, { byNameAr } from '../components/Combobox.jsx'
+import PartyDialog from '../components/PartyDialog.jsx'
+import ReferralLetter, { printLetter } from '../components/ReferralLetter.jsx'
 
 // 09XXXXXXXX → 9639XXXXXXXX لرابط واتساب
 const waNumber = (mobile) => {
@@ -157,6 +161,110 @@ function DecisionForm({ request, onSaved }) {
   )
 }
 
+// «مرّة واحدة»، «مرّتين»، «٣ مرّات»… «١١ مرّة»
+const timesAr = (n) => (n === 1 ? 'مرّة واحدة' : n === 2 ? 'مرّتين'
+  : `${n.toLocaleString('ar-SY')} ${n >= 3 && n <= 10 ? 'مرّات' : 'مرّة'}`)
+
+// ═══ التوجيه إلى الجهة الخارجية — بعد القرار ═══
+// القرار رجع لموظف الإدخال: يثبّت الجهة (المقترحة مع الطلب غالباً)، ويطبع كتاب التحويل، ويُبلغ المستفيد.
+function ReferralCard({ r, onChanged }) {
+  const dlg = useDialogs()
+  const { role, user } = useRole()
+  const canRefer = canReferRequest(role)
+  const [parties, setParties] = useState([])
+  const [editing, setEditing] = useState(!r.referred_at)
+  const [partyId, setPartyId] = useState(r.party_id ? String(r.party_id) : '')
+  const [adding, setAdding] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const loadParties = useCallback(() => api.parties().then((d) => setParties(d.parties)).catch(() => {}), [])
+  useEffect(() => { if (canRefer) loadParties() }, [canRefer, loadParties])
+  useEffect(() => { setEditing(!r.referred_at); setPartyId(r.party_id ? String(r.party_id) : '') }, [r.referred_at, r.party_id])
+
+  const options = parties
+    .filter((p) => p.is_active || String(p.id) === partyId)
+    .sort(byNameAr)
+    .map((p) => ({ value: String(p.id), label: p.name, meta: PARTY_KINDS[p.kind] }))
+
+  const run = async (fn) => {
+    setBusy(true)
+    try { await fn() } catch (ex) { await dlg.alert({ title: 'تعذّر التنفيذ', body: ex.message }) } finally { setBusy(false) }
+  }
+  const refer = () => run(async () => {
+    const changing = r.referred_at && String(r.party_id) !== partyId
+    if (changing && r.letter_printed_at) {
+      const ok = await dlg.confirm({ title: 'تغيير الجهة', confirmLabel: 'تغيير الجهة',
+        body: `طُبع كتاب تحويل إلى «${r.party_name}». بعد التغيير يُطبع كتابٌ جديد للجهة الجديدة، والقديم لا يُعتمد.` })
+      if (!ok) return
+    }
+    await api.referRequest(r.id, Number(partyId))
+    await onChanged()
+  })
+  const print = () => run(async () => {
+    await api.letterPrinted(r.id)
+    printLetter()
+    await onChanged()
+  })
+
+  return (
+    <div className="card ap-refer">
+      <h3>التوجيه إلى الجهة</h3>
+      {r.referred_at && !editing ? (
+        <>
+          <div className="ap-refer-to">
+            <span className="ap-refer-label">وُجِّه إلى</span>
+            <Link className="ap-refer-name plain" to={`/parties/${r.party_id}`}>{r.party_name}</Link>
+            <span className="ap-refer-meta">
+              {PARTY_KINDS[r.party_kind]}{r.party_phone && <> · <bdi dir="ltr">{r.party_phone}</bdi></>}
+            </span>
+          </div>
+          <p className="ap-refer-line">ثبّته {r.referred_by_name || '—'} في {fmtDateTime(r.referred_at)}</p>
+          <p className="ap-refer-line">
+            {r.letter_printed_at
+              ? <>طُبع كتاب التحويل {timesAr(r.letter_print_count)} — أوّلها في {fmtDateTime(r.letter_printed_at)}{r.letter_printed_by_name && ` (${r.letter_printed_by_name})`}</>
+              : <strong>لم يُطبع كتاب التحويل بعد</strong>}
+          </p>
+          {canRefer && (
+            <div className="ap-refer-actions">
+              <button type="button" disabled={busy} onClick={print}>
+                {r.letter_printed_at ? 'إعادة طباعة كتاب التحويل' : 'طباعة كتاب التحويل'}
+              </button>
+              {r.vouchers.length === 0 && (
+                <button type="button" className="ghost" disabled={busy} onClick={() => setEditing(true)}>تغيير الجهة</button>
+              )}
+            </div>
+          )}
+          <ReferralLetter r={r} signer={user?.display_name} />
+        </>
+      ) : canRefer ? (
+        <>
+          <p className="ap-refer-hint">
+            {r.referred_at ? 'اختر الجهة الجديدة.'
+              : r.party_id ? <>صدر القرار. الجهة المقترحة مع الطلب: <strong>{r.party_name}</strong> — ثبّتها أو اختر غيرها.</>
+              : 'صدر القرار. اختر الجهة التي سيُحوَّل إليها المستفيد.'}
+          </p>
+          <div className="ap-refer-pick">
+            <Combobox id="refer-party" options={options} value={partyId} onChange={setPartyId}
+              placeholder="اختر الجهة…" emptyText="لا جهات بعد — أضف واحدة" />
+            <button type="button" className="ghost" onClick={() => setAdding(true)}>＋ جهة جديدة</button>
+          </div>
+          <div className="ap-refer-actions">
+            <button type="button" disabled={busy || !partyId} onClick={refer}>تثبيت التوجيه</button>
+            {r.referred_at && <button type="button" className="ghost" disabled={busy} onClick={() => { setEditing(false); setPartyId(String(r.party_id)) }}>إلغاء</button>}
+          </div>
+          {adding && (
+            <PartyDialog onClose={() => setAdding(false)}
+              onSaved={async (p) => { setAdding(false); await loadParties(); setPartyId(String(p.id)) }} />
+          )}
+        </>
+      ) : (
+        <p className="empty">
+          بانتظار موظف الإدخال لتثبيت الجهة{r.party_name && <> — المقترحة: <strong>{r.party_name}</strong></>}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export default function RequestDetail() {
   const dlg = useDialogs()
   const { id } = useParams()
@@ -179,14 +287,21 @@ export default function RequestDetail() {
   const allReviewed = pendingMembers.length === 0
   const decided = !!r.decision_type
 
+  const referable = REFERABLE_DECISIONS.includes(r.decision_type)
   const notifyWhatsApp = async () => {
     try {
       await api.notify(r.id)
-      const msg =
-        `السلام عليكم، جمعية الشفاء الخيرية.\n` +
-        `تمت الموافقة على طلبكم رقم ${r.request_no} (ملف ${r.file_number}) — ${DECISION_TYPES[r.decision_type]}` +
-        (r.decision_value ? ` (${r.decision_type === 'percentage' ? r.decision_value + '٪' : fmtMoney(r.decision_value)})` : '') +
-        `.\nالرجاء الحضور إلى مقر الجمعية لاستلام الوصل.`
+      const head = `السلام عليكم، جمعية الشفاء الخيرية.\n`
+      const ref = `طلبكم رقم ${r.request_no} (ملف ${r.file_number})`
+      const msg = r.decision_type === 'rejected'
+        ? head + `نعتذر، لم تتمّ الموافقة على ${ref}.`
+        : r.decision_type === 'postponed'
+          ? head + `أُجِّل النظر في ${ref}، وسنتواصل معكم.`
+          : head + `تمت الموافقة على ${ref} — ${DECISION_TYPES[r.decision_type]}` +
+            (r.decision_value ? ` (${r.decision_type === 'percentage' ? Number(r.decision_value) + '٪' : fmtMoney(r.decision_value)})` : '') +
+            (r.referred_at
+              ? `.\nالرجاء الحضور إلى مقرّ الجمعية لاستلام كتاب التحويل إلى ${r.party_name}.`
+              : `.\nالرجاء الحضور إلى مقرّ الجمعية.`)
       window.open(`https://wa.me/${waNumber(r.mobile || r.family_mobile || '')}?text=${encodeURIComponent(msg)}`, '_blank')
       load()
     } catch (e) { await dlg.alert({ title: 'تعذّر التنفيذ', body: e.message }) }
@@ -209,7 +324,8 @@ export default function RequestDetail() {
     { key: 'submitted', label: 'مُقدّم', done: true },
     { key: 'review', label: `مراجعة المجلس ${r.reviews.length}/${totalMembers}`, done: allReviewed, now: !allReviewed && !decided },
     { key: 'decided', label: 'القرار النهائي', done: decided, now: allReviewed && !decided },
-    { key: 'notified', label: 'إبلاغ المستفيد', done: !!r.notified_at, now: decided && !r.notified_at && r.decision_type !== 'rejected' },
+    ...(referable || !decided ? [{ key: 'referred', label: r.referred_at ? `وُجِّه إلى ${r.party_name}` : 'التوجيه لجهة', done: !!r.referred_at, now: referable && !r.referred_at }] : []),
+    { key: 'notified', label: 'إبلاغ المستفيد', done: !!r.notified_at, now: decided && !r.notified_at && (!referable || !!r.referred_at) },
     { key: 'fulfilled', label: 'استفاد (مطابقة الأمين)', done: !!r.fulfilled_at, now: !!r.notified_at && !r.fulfilled_at },
   ]
 
@@ -254,6 +370,13 @@ export default function RequestDetail() {
             )}
           </p>
         )}
+        <p style={{ marginTop: 10, fontSize: 13 }}>
+          🏥 الجهة:{' '}
+          {r.party_id
+            ? <><Link className="plain" to={`/parties/${r.party_id}`}><strong>{r.party_name}</strong></Link>{' '}
+                <span style={{ color: 'var(--text-secondary)' }}>({PARTY_KINDS[r.party_kind]}{r.referred_at ? ' — وُجِّه إليها' : ' — مقترحة، تُثبَّت بعد القرار'})</span></>
+            : <span style={{ color: 'var(--text-secondary)' }}>لم تُحدَّد بعد — تُحدَّد بعد القرار</span>}
+        </p>
         <p style={{ marginTop: 10, fontSize: 13, color: 'var(--text-secondary)' }}>
           المستفيدون:{' '}
           {r.beneficiaries.map((b, i) => (
@@ -368,11 +491,13 @@ export default function RequestDetail() {
                 <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
                   جلسة {r.session_no || '—'} · {fmtDate(r.decided_at)}
                 </p>
-                {r.decision_type !== 'rejected' && (
-                  <button className="whatsapp" style={{ marginTop: 12 }} onClick={notifyWhatsApp}>
-                    {r.notified_at ? 'إعادة إرسال إشعار واتساب' : '📱 إبلاغ المستفيد عبر واتساب'}
-                  </button>
+                <button className="whatsapp" style={{ marginTop: 12 }} onClick={notifyWhatsApp}>
+                  {r.notified_at ? 'إعادة إرسال إشعار واتساب' : '📱 إبلاغ المستفيد عبر واتساب'}
+                </button>
+                {referable && !r.referred_at && (
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>ثبّت الجهة أوّلاً كي يذكرها الإشعار.</p>
                 )}
+                {r.notified_at && <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>أُبلغ في {fmtDateTime(r.notified_at)}</p>}
               </div>
             ) : allReviewed ? (
               isChairman
@@ -385,6 +510,8 @@ export default function RequestDetail() {
               </p>
             )}
           </div>
+
+          {referable && <ReferralCard r={r} onChanged={load} />}
 
           <div className="card">
             <h3>سندات الصرف على هذا الطلب</h3>

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import FamilyCombobox from '../components/FamilyCombobox.jsx'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, AID_TYPES, RELATIONS, SERVICE_UNITS, fmtMoney } from '../api.js'
+import { api, AID_TYPES, PARTY_KINDS, RELATIONS, SERVICE_UNITS, fmtMoney } from '../api.js'
+import Combobox, { byNameAr } from '../components/Combobox.jsx'
+import PartyDialog from '../components/PartyDialog.jsx'
 import { useRole } from '../RoleContext.jsx'
 import useDraft, { fmtDraftTime } from '../useDraft.js'
 
@@ -28,8 +30,13 @@ export default function NewRequest() {
   const [quantity, setQuantity] = useState(1)
   const [expectedCost, setExpectedCost] = useState('')
   const [costTouched, setCostTouched] = useState(false)
+  // الجهة المقترحة: المريض غالباً جاء من المشفى ومعه السعر — تُثبَّت بعد القرار
+  const [parties, setParties] = useState([])
+  const [partyId, setPartyId] = useState('')
+  const [addingParty, setAddingParty] = useState(false)
+  const loadParties = () => api.parties().then((d) => setParties(d.parties)).catch(() => {})
 
-  useEffect(() => { api.catalog().then(setCatalog) }, [])
+  useEffect(() => { api.catalog().then(setCatalog); loadParties() }, [])
   useEffect(() => {
     if (familyId) api.family(familyId).then((h) => {
       setMembers(h.members)
@@ -42,8 +49,8 @@ export default function NewRequest() {
 
   // حفظ تلقائي للمسودة (الملفات لا تُحفظ — يعاد إرفاقها عند الاستعادة)
   const draftState = useMemo(
-    () => ({ familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched }),
-    [familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched])
+    () => ({ familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched, partyId }),
+    [familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched, partyId])
   const { savedAt, restored, clearDraft } = useDraft(
     'draft:new-request',
     draftState,
@@ -57,6 +64,7 @@ export default function NewRequest() {
       setQuantity(d.quantity || 1)
       setExpectedCost(d.expectedCost || '')
       setCostTouched(d.costTouched || false)
+      setPartyId(d.partyId || '')
     },
     (s) => !s.familyId && !s.description.trim() && s.selected.length === 0,
   )
@@ -112,6 +120,7 @@ export default function NewRequest() {
         ...(serviceId ? { service_id: Number(serviceId) } : {}),
         quantity: Number(quantity) || 1,
         ...(expectedCost ? { expected_cost: Number(expectedCost) } : {}),
+        ...(partyId ? { party_id: Number(partyId) } : {}),
       }, files)
       clearDraft()
       navigate(`/requests/${created.id}`)
@@ -186,9 +195,23 @@ export default function NewRequest() {
           )}
         </div>
 
-        {/* ٣ — الكلفة المتوقعة */}
+        {/* ٣ — الجهة والكلفة المتوقعة */}
         <div className="card">
-          <h3>٣ · الكلفة المتوقعة — من كتالوج الأسعار الطبية <span style={{ fontWeight: 500, fontSize: 12, color: 'var(--muted)' }}>(اختياري لكنه أساس حسابات الخزينة)</span></h3>
+          <h3>٣ · الجهة والكلفة المتوقعة <span style={{ fontWeight: 500, fontSize: 12, color: 'var(--muted)' }}>(الكلفة أساس قرار المجلس وحسابات الخزينة)</span></h3>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end', marginBottom: 12 }}>
+            <div className="field" style={{ minWidth: 280 }}>
+              <label htmlFor="np-party">الجهة التي سيُحوَّل إليها (إن كانت معروفة)</label>
+              <Combobox id="np-party" value={partyId} onChange={setPartyId} placeholder="— لم تُحدَّد بعد —"
+                emptyText="لا جهات بعد — أضف واحدة"
+                options={[{ value: '', label: '— لم تُحدَّد بعد —' },
+                  ...parties.filter((p) => p.is_active).sort(byNameAr)
+                    .map((p) => ({ value: String(p.id), label: p.name, meta: PARTY_KINDS[p.kind] }))]} />
+            </div>
+            <button type="button" className="ghost" style={{ marginBottom: 2 }} onClick={() => setAddingParty(true)}>＋ جهة جديدة</button>
+            <span style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
+              مقترحة — يثبّتها موظف الإدخال بعد قرار المجلس، ويمكن تغييرها حينها.
+            </span>
+          </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
             <div className="field">
               <label>المرض</label>
@@ -253,6 +276,10 @@ export default function NewRequest() {
           {err && <span className="error" style={{ margin: 0 }}>{err}</span>}
         </div>
       </form>
+      {addingParty && (
+        <PartyDialog onClose={() => setAddingParty(false)}
+          onSaved={async (p) => { setAddingParty(false); await loadParties(); setPartyId(String(p.id)) }} />
+      )}
     </>
   )
 }
