@@ -6,15 +6,18 @@ import { useToast } from '../action-feedback.jsx'
 import { useDialogs } from '../dialogs.jsx'
 import { canCancelIron, canCollectIron, canSeeIronSplit, canWriteIronSettings } from '../permissions.js'
 import IronSessionDialog, { printIronReceipt } from '../components/IronSessionDialog.jsx'
-import { materialsSummary } from '../components/MaterialsEditor.jsx'
+import MaterialsEditor, { materialsSummary, qtyValid, toPayload } from '../components/MaterialsEditor.jsx'
 import { Modal, fmtQty } from '../components/inventory/shared.jsx'
+import Combobox from '../components/Combobox.jsx'
 import { loadPrinter } from '../ticket-print.js'
 import { usePeriod, PeriodPicker, useLoad } from './ClinicFunds.jsx'
 import { fundOf, previewShareEdit } from '../iron-shares.js'
 import { ReferralRow, useReferralOptions } from '../components/ReferralFields.jsx'
 import { blankReferral, draftFromIronReferral, ironDraftDiscount, ironReferralPayload, referralReady, amountText } from '../referral.js'
 
-// ═══ جلسات الحديد ═══
+// ═══ خدمات العيادة (كانت «جلسات الحديد») ═══
+// ★ منذ 2026-11-19: حديد، رذاذ، تحاليل… كلّها خدماتٌ من كتالوجٍ تكتبه المشرفة (clinic-services.js في الخادم):
+//   لكلّ خدمة سعرٌ أو سعران، وحصّة ممرضة ودكتور (مبلغ أو نسبة)، وسقف الشفاء. وفي رأس الصفحة زرٌّ لكلّ خدمة.
 // خدمةٌ مباشرة تُقبض لحظة تسجيلها: بلا دور ولا عيادة ولا حجز. ثلاثة تبويبات:
 //   السجلّ      الجلسات لفترة — للاستقبال بلا توزيع (لا يصله من الخادم أصلاً)، وللمشرفة والاطّلاع معه
 //   المستحقات   الممرضات والدكاترة، وما ذهب للشفاء وللصندوق
@@ -23,23 +26,27 @@ import { blankReferral, draftFromIronReferral, ironDraftDiscount, ironReferralPa
 // الإحالة على السطر: «المبلغ» هو المقبوض (السعر − الخصم) والسعر تحته، وزرّ «إحالة» يضيف أو يعدّل أو يحذف —
 // للاستقبال يوم الجلسة وحده وللمشرفة أيّ وقت (والخادم يحرس الاثنين).
 
-const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY', { maximumFractionDigits: 2 })
+const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })
 function Money({ value }) {
   return <>{fmtNum(value)}<span className="cash-unit">ل.س</span></>
 }
 const sessionsText = (n) => `${fmtNum(n)} ${n === 1 ? 'جلسة' : 'جلسات'}`
+/** نوع الجلسة بالكلام: «حديد · مع دواء» — والخدمة بسعرٍ واحد باسمها وحده */
+const kindText = (r) => `${r.service || 'حديد'}${r.serviceDual === false ? '' : ` · ${r.withDrug ? 'مع دواء' : 'بلا دواء'}`}`
 
 // ═══════ تعديل حصّة جلسة: بسبب، وبلا مساس بالإعدادات ═══════
 // المعاينة تحسب بأرقام الجلسة نفسها قبل الحفظ، والخادم يعيد الحساب ويقرّر
 function EditSharesDialog({ row, onClose, onSaved }) {
   const [doctor, setDoctor] = useState(String(row.split.doctor))
   const [nurse, setNurse] = useState(String(row.split.nurse))
+  // سقف الشفاء لهذه الجلسة (2026-11-30): المشرفة ترفعه لجلسةٍ سُجّلت على السقف القديم، والفرق من الفاضل
+  const [cap, setCap] = useState(String(row.shifaCap ?? ''))
   const [reason, setReason] = useState('')
   const [tried, setTried] = useState(false)
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
-  const pv = previewShareEdit(row, doctor, nurse)
+  const pv = previewShareEdit(row, doctor, nurse, row.shifaCap === null || row.shifaCap === undefined ? undefined : cap)
   const a = pv.after
   const reasonErr = tried && !reason.trim() ? 'اكتبي سبب التعديل: يبقى في أثر الجلسة' : null
   const unchanged = tried && a && !a.negative && !pv.changed
@@ -50,7 +57,8 @@ function EditSharesDialog({ row, onClose, onSaved }) {
     sending.current = true
     setBusy(true); setErr(null)
     try {
-      await api.clinic.setIronShares(row.id, { ...(row.doctorId ? { doctor_share: doctor } : {}), nurse_share: nurse, reason })
+      await api.clinic.setIronShares(row.id, { ...(row.doctorId ? { doctor_share: doctor } : {}), nurse_share: nurse,
+        ...(row.shifaCap === null || row.shifaCap === undefined ? {} : { shifa_cap: cap }), reason })
       onSaved()
     } catch (ex) { setErr(ex.message); setBusy(false) } finally { sending.current = false }
   }
@@ -66,21 +74,22 @@ function EditSharesDialog({ row, onClose, onSaved }) {
     </div>
   )
   return (
-    <Modal title={`تعديل حصص جلسة ${row.patient}`} subtitle="لهذه الجلسة وحدها — يُعاد الحساب بسقف الشفاء لحظة تسجيلها" onClose={onClose} busy={busy} sheet>
+    <Modal title={`تعديل حصص جلسة ${row.patient}`} subtitle="لهذه الجلسة وحدها — حصّة الشفاء حتى السقف، والباقي للصندوق" onClose={onClose} busy={busy} sheet>
       <form onSubmit={save} className="iron-form" noValidate>
         <div className="iron-ed-rows">
           {row.doctorId && share('iron-ed-doctor', 'حصّة الدكتور', row.split.doctor, doctor, setDoctor, pv.bad.doctor)}
           {share('iron-ed-nurse', 'حصّة الممرضة', row.split.nurse, nurse, setNurse, pv.bad.nurse)}
+          {row.shifaCap !== null && row.shifaCap !== undefined && share('iron-ed-cap', 'سقف الشفاء', row.shifaCap, cap, setCap, pv.bad.cap)}
         </div>
         <div className="iron-effect" aria-live="polite">
           {!a ? <p className="iron-effect-line">صحّحي المبلغ لتظهر النتيجة.</p>
-            : a.negative ? <p className="share-warn" role="alert">⚠ مجموع الحصّتين أكبر من سعر الجلسة ({fmtNum(row.price)}) — لا يُحفظ.</p> : (
+            : a.negative ? <p className="share-warn" role="alert">⚠ مجموع الحصّتين أكبر من {row.feeMode ? `أجرة الخدمة (${fmtNum(row.basePrice)})` : `سعر الجلسة (${fmtNum(row.price)})`} — لا يُحفظ.</p> : (
             <>
               <table className="iron-effect-table">
                 <thead><tr><th /><th className="num">الآن</th><th className="num">بعد التعديل</th></tr></thead>
                 <tbody>
                   <tr><td>حصّة الشفاء</td><td className="num">{fmtNum(row.split.shifa)}</td><td className="num">{fmtNum(a.shifa)}</td></tr>
-                  <tr><td>المواد</td><td className="num">{fmtNum(row.split.materials)}</td><td className="num">{fmtNum(a.materials)}</td></tr>
+                  <tr><td>{row.feeMode ? 'المواد والمستهلكات' : 'المواد'}</td><td className="num">{fmtNum(row.split.materials)}</td><td className="num">{fmtNum(a.materials)}</td></tr>
                   <tr><td>الفاضل</td><td className="num">{fmtNum(row.split.surplus)}</td><td className="num">{fmtNum(a.surplus)}</td></tr>
                   <tr className="iron-effect-fund"><td>لصندوق العيادات</td><td className="num">{fmtNum(fundOf(row.split))}</td><td className="num">{fmtNum(fundOf(a))}</td></tr>
                 </tbody>
@@ -147,7 +156,7 @@ function ReferralDialog({ row, onClose, onSaved }) {
     if (ok) run(() => api.clinic.removeIronReferral(row.id, reason.trim()), () => 'حُذفت الإحالة')
   }
   return (
-    <Modal title={`${existing ? 'تعديل إحالة' : 'إحالة على'} جلسة ${row.patient}`} subtitle={`${row.withDrug ? 'مع دواء' : 'بلا دواء'} — السعر ${fmtNum(row.price)} ل.س`} onClose={onClose} busy={busy} wide sheet>
+    <Modal title={`${existing ? 'تعديل إحالة' : 'إحالة على'} جلسة ${row.patient}`} subtitle={`${kindText(row)} — السعر ${fmtNum(row.price)} ل.س`} onClose={onClose} busy={busy} wide sheet>
       <form onSubmit={save} className="iron-form" noValidate>
         <div className="ref-box open iron-ref">
           <ReferralRow value={draft} onChange={setDraft} scopes={null} idPrefix="iron-ref" combo options={options} optionsErr={optErr}
@@ -157,7 +166,7 @@ function ReferralDialog({ row, onClose, onSaved }) {
           </p>
           <small className="hint">توزيع الجلسة (الممرضة والدكتور والشفاء والصندوق) لا يتغيّر — الخصم وحده على الجهة.</small>
         </div>
-        {tried && !ready && <p className="iron-err" role="alert">{!draft.referral_source_id ? 'اختاري الجهة المحيلة' : 'قيمة الخصم رقمٌ أكبر من صفر (النسبة حتى ١٠٠٪)'}</p>}
+        {tried && !ready && <p className="iron-err" role="alert">{!draft.referral_source_id ? 'اختاري الجهة المحيلة' : 'قيمة الخصم رقمٌ أكبر من صفر (النسبة حتى 100%)'}</p>}
         <div className="field">
           <label htmlFor="iron-ref-reason">السبب <span className="opt">(اختياري — يبقى في أثر الجلسة)</span></label>
           <input id="iron-ref-reason" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
@@ -181,11 +190,18 @@ function EditChanges({ e }) {
     <>
       {e.old_doctor !== e.new_doctor && <>الدكتور <bdi>{fmtNum(e.old_doctor)}</bdi> ← <bdi>{fmtNum(e.new_doctor)}</bdi> </>}
       {e.old_nurse !== e.new_nurse && <>الممرضة <bdi>{fmtNum(e.old_nurse)}</bdi> ← <bdi>{fmtNum(e.new_nurse)}</bdi> </>}
+      {/* الشفاء (2026-11-30): يتغيّر برفع السقف وحده أو بتعديل حصّة — يظهر حين تغيّر فعلاً */}
+      {e.old_shifa !== null && e.old_shifa !== undefined && e.old_shifa !== e.new_shifa && <>الشفاء <bdi>{fmtNum(e.old_shifa)}</bdi> ← <bdi>{fmtNum(e.new_shifa)}</bdi> </>}
     </>
   )
 }
 const drugText = (v) => (v ? 'مع دواء' : 'بلا دواء')
 const isToday = (r) => r.date === todayLocal()
+// ★ (2026-11-22) الإصداران اللذان يقبل الخادم تعديلهما (EDITABLE_VERSIONS): 2 السقف، و3 «أجرة + مواد».
+//   كانت الواجهة تقبل 2 وحده، فكلّ جلسة بعد قلبة 19/11 بدت «مجمّدة» عند المشرفة: لا «تعديل الجلسة»
+//   ولا «تعديل الحصص»، وتحت التوزيع «جلسة قبل نظام السقف». الاستقبال لا يصلها الإصدار (بلا توزيع).
+const EDITABLE_VERSIONS = [2, 3]
+const editableVersion = (r) => r.version === undefined || EDITABLE_VERSIONS.includes(r.version)
 
 /** شارات الجلسة على سطرها وفي ورقتها */
 function SessionBadges({ r }) {
@@ -204,12 +220,12 @@ function SessionBadges({ r }) {
 function SessionRow({ r, multiDay, onOpen, onPrint }) {
   return (
     <li className={`ir-row${r.cancelled ? ' is-cancelled' : ''}`}>
-      <button type="button" className="ir-row-main" onClick={onOpen} aria-label={`جلسة ${r.patient} — تفاصيل`}>
+      <button type="button" className="ir-row-main" onClick={onOpen} aria-label={`جلسة ${r.service || 'حديد'} ${r.patient} — تفاصيل`}>
         <span className="ir-when" dir="ltr">{multiDay && <small>{r.date.slice(5)}</small>}{r.time}</span>
         <span className="ir-who">
           <strong className="ir-patient">{r.patient}</strong>
           <span className="ir-meta">
-            <span className={`ir-type${r.withDrug ? ' is-drug' : ''}`}>{drugText(r.withDrug)}</span>
+            <span className={`ir-type${r.withDrug ? ' is-drug' : ''}`}>{kindText(r)}</span>
             <span>{r.nurse}</span>
             {r.doctor && <span>{r.doctor}</span>}
           </span>
@@ -288,7 +304,7 @@ function SessionSheet({ r, split, actions, onClose }) {
   const sum = (k) => mats.reduce((t, m) => t + (m[k] ?? 0), 0)
   const oldBasis = split && r.materials.some((m) => m.costBasis !== 'sale')
   return (
-    <Modal title={r.patient} subtitle={`جلسة حديد — ${r.date} الساعة ${r.time}`} onClose={onClose} wide sheet>
+    <Modal title={r.patient} subtitle={`جلسة ${r.service || 'حديد'} — ${r.date} الساعة ${r.time}`} onClose={onClose} wide sheet>
       <div className="ir-sheet">
         <div className="ir-sheet-badges"><SessionBadges r={r} /></div>
         <div className="ir-facts">
@@ -296,8 +312,12 @@ function SessionSheet({ r, split, actions, onClose }) {
             <span>{r.referral ? 'دفعه المريض' : 'المبلغ المقبوض'}</span>
             <strong><Money value={r.paid ?? r.price} /></strong>
             {r.referral && <small>من {fmtNum(r.price)} — خصم {fmtNum(r.discount)} على {r.referral.source}{r.referral.referral_doc_number && <> (ورقة <bdi>{r.referral.referral_doc_number}</bdi>)</>}</small>}
+            {r.extrasTotal > 0 && (r.feeMode
+              ? <small>الأجرة {fmtNum(r.basePrice)} + مواد {fmtNum(r.extrasTotal - r.consumables)}{r.consumables > 0 && ` + مستهلكات ${fmtNum(r.consumables)}`}</small>
+              : <small>السعر {fmtNum(r.basePrice)} + مواد زيادة {fmtNum(r.extrasTotal)} ({r.extras.map((x) => `${x.name} ×${fmtNum(x.qty)}`).join('، ')})</small>)}
           </div>
-          <div className="ir-fact"><span>النوع</span><strong>{drugText(r.withDrug)}</strong></div>
+          <div className="ir-fact"><span>الخدمة</span><strong>{r.service || 'حديد'}</strong></div>
+          {r.serviceDual !== false && <div className="ir-fact"><span>النوع</span><strong>{drugText(r.withDrug)}</strong></div>}
           <div className="ir-fact"><span>الممرضة</span><strong>{r.nurse}</strong></div>
           <div className="ir-fact"><span>الدكتور</span><strong>{r.doctor || 'بلا دكتور'}</strong></div>
           <div className="ir-fact"><span>القابضة</span><strong>{r.by}</strong></div>
@@ -341,7 +361,7 @@ function SessionSheet({ r, split, actions, onClose }) {
               ))}
             </div>
             <p className="earn-note">يدخل صندوق العيادات <bdi>{fmtNum(fundOf(s))}</bdi> ل.س (المواد والفاضل).{r.shifaCap !== null && <> سقف الشفاء لهذه الجلسة <bdi>{fmtNum(r.shifaCap)}</bdi>.</>}
-              {r.overPrice && ' المواد فوق ما بقي بعد الحصص: سُقّفت والشفاء صفر.'}{r.version !== 2 && ' جلسة قبل نظام السقف: أرقامها مجمّدة.'}</p>
+              {r.overPrice && ' المواد فوق ما بقي بعد الحصص: سُقّفت والشفاء صفر.'}{!editableVersion(r) && ' جلسة قبل نظام السقف: أرقامها مجمّدة.'}</p>
           </section>
         )}
 
@@ -372,11 +392,14 @@ function LogTab({ split, canPrint, canCancel, reload, showToast }) {
   const [openId, setOpenId] = useState(null)       // الورقة من السطر الحيّ: تتحدّث بعد كلّ حفظ
   const [mode, setMode] = useState(null)           // null | 'edit' | 'shares' | 'refer' — نافذةٌ واحدة فوق الورقة
   const [data, err] = useLoad(() => api.clinic.ironSessions(p.query), p.key, reload + bump)
+  const [svc, setSvc] = useState(null)              // تصفية السجلّ بخدمة — على الأسطر المحمّلة
   const r = openId && data?.rows.find((x) => x.id === openId)
+  const byService = data?.totals.byService || []
+  const shown = !data ? [] : svc && byService.some((g) => g.id === svc) ? data.rows.filter((x) => x.serviceId === svc) : data.rows
   const refresh = () => setBump((n) => n + 1)
   // الاستقبال يوم الجلسة وحده، والمشرفة أيّ وقت (canCancel = المشرفة) — والخادم يحرس الاثنين
   const inTime = (x) => canCancel || isToday(x)
-  const editable = (x) => !x.cancelled && canPrint && inTime(x) && (x.version === undefined || x.version === 2)
+  const editable = (x) => !x.cancelled && canPrint && inTime(x) && editableVersion(x)
   const print = async (x) => {
     const out = await printIronReceipt(x, 1)
     if (!out.ok) showToast(`تعذّرت الطباعة${out.reason ? ` (${out.reason})` : ''}`)
@@ -406,11 +429,14 @@ function LogTab({ split, canPrint, canCancel, reload, showToast }) {
     <div className="card earn-card ir-log">
       <PeriodPicker p={p} data={data} formal />
       {err ? <p className="error">{err}</p> : !data ? <p className="empty">جارٍ التحميل…</p>
-        : data.rows.length === 0 ? <p className="empty">لا جلسات حديد في هذه الفترة.</p> : (
+        : data.rows.length === 0 ? <p className="empty">لا جلسات في هذه الفترة.</p> : (
         <>
           <div className="ir-strip">
             <div className="ir-stat"><span>الجلسات</span><strong>{fmtNum(t.count)}</strong>
-              <small>{t.withDrug > 0 ? `منها ${fmtNum(t.withDrug)} مع دواء` : 'كلّها بلا دواء'}{t.cancelled > 0 && ` · ملغاة ${fmtNum(t.cancelled)}`}</small></div>
+              {/* خدمةٌ واحدة في الفترة: «مع دواء» كما كان · أكثر: عدد كلّ خدمة (والتصفية تحتها) */}
+              <small>{byService.length > 1 ? `${fmtNum(byService.length)} خدمات — ${byService.slice(0, 2).map((g) => `${g.name} ${fmtNum(g.count)}`).join(' · ')}${byService.length > 2 ? '…' : ''}`
+                : t.withDrug > 0 ? `منها ${fmtNum(t.withDrug)} مع دواء` : byService[0] && !data.rows.some((x) => x.serviceDual !== false) ? byService[0].name : 'كلّها بلا دواء'}
+                {t.cancelled > 0 && ` · ملغاة ${fmtNum(t.cancelled)}`}</small></div>
             <div className="ir-stat is-hero"><span>المقبوض</span><strong><Money value={t.paid ?? t.price} /></strong>
               {t.discount > 0 && <small>بعد خصم إحالات {fmtNum(t.discount)} على الجهات</small>}</div>
             {split && t.split && <>
@@ -420,9 +446,17 @@ function LogTab({ split, canPrint, canCancel, reload, showToast }) {
                 <small>ممرضات {fmtNum(t.split.nurse)}{t.split.doctor > 0 && ` · دكاترة ${fmtNum(t.split.doctor)}`}</small></div>
             </>}
           </div>
+          {byService.length > 1 && (
+            <div className="field ir-svc-filter">
+              <label htmlFor="ir-svc-filter">الخدمة</label>
+              <Combobox id="ir-svc-filter" value={svc || ''} onChange={(v) => setSvc(v || null)}
+                options={[{ value: '', label: 'كل الخدمات', meta: `${fmtNum(t.count)} ${t.count === 1 ? 'جلسة' : 'جلسات'}` },
+                  ...byService.map((g) => ({ value: g.id, label: g.name, meta: `${fmtNum(g.count)} · ${fmtNum(g.paid)} ل.س` }))]} />
+            </div>
+          )}
           {t.overPrice > 0 && <p className="ir-alert">جلسات موادّها فوق السعر: {fmtNum(t.overPrice)} — الشفاء فيها صفر. افتحي الجلسة لمراجعتها.</p>}
           <ul className="ir-list">
-            {data.rows.map((x) => (
+            {shown.map((x) => (
               <SessionRow key={x.id} r={x} multiDay={data.from !== data.to} onOpen={() => { setOpenId(x.id); setMode(null) }}
                 onPrint={canPrint ? () => print(x) : null} />
             ))}
@@ -435,7 +469,7 @@ function LogTab({ split, canPrint, canCancel, reload, showToast }) {
           edit: editable(r) ? () => setMode('edit') : null,
           refer: !r.cancelled && canPrint && inTime(r) ? () => setMode('refer') : null,
           print: canPrint && !r.cancelled ? () => print(r) : null,
-          shares: canCancel && !r.cancelled && r.version === 2 ? () => setMode('shares') : null,
+          shares: canCancel && !r.cancelled && r.version !== undefined && editableVersion(r) ? () => setMode('shares') : null,
           cancel: canCancel && !r.cancelled ? () => { setOpenId(null); cancel(r) } : null,
           lockedNote: !r.cancelled && canPrint && !inTime(r) ? 'جلسة يومٍ سابق: يعدّلها ويضيف إحالتها مشرفة العيادات.' : null,
         }} />
@@ -490,7 +524,7 @@ function FragmentRows({ g, open, onToggle }) {
       {open && g.lines.map((l) => (
         <tr key={l.id} className="iron-line">
           <td className="rt-title">{l.patient}</td>
-          <td data-label="التاريخ"><bdi dir="ltr">{l.date} {l.time}</bdi> — {l.withDrug ? 'مع دواء' : 'بلا دواء'}</td>
+          <td data-label="التاريخ"><bdi dir="ltr">{l.date} {l.time}</bdi> — {kindText(l)}</td>
           <td className="num" data-label="الحصّة">{fmtNum(l.share)}</td>
           <td className="rt-actions" />
         </tr>
@@ -509,7 +543,7 @@ function DuesTab() {
         <div className="earn-head"><h3>توزيع الفترة</h3></div>
         <PeriodPicker p={p} data={data} />
         {err ? <p className="error">{err}</p> : !data ? <p className="empty">جارٍ التحميل…</p>
-          : data.totals.count === 0 ? <p className="empty">لا جلسات حديد في هذه الفترة.</p> : (
+          : data.totals.count === 0 ? <p className="empty">لا جلسات في هذه الفترة.</p> : (
           <div className="tiles earn-tiles">
             <div className="tile"><div className="label">المقبوض ({sessionsText(data.totals.count)})</div><div className="value"><Money value={data.totals.paid ?? data.totals.price} /></div>
               {data.totals.discount > 0 && <div className="hint">والسعر الكامل {fmtNum(data.totals.price)} — الفرق على الجهات المحيلة</div>}</div>
@@ -524,52 +558,314 @@ function DuesTab() {
       {data && data.totals.count > 0 && (
         <>
           <DuesTable title="مستحقات الممرضات" rows={data.nurses} empty="لا مستحقات." />
-          <DuesTable title="مستحقات الدكاترة من الحديد" rows={data.doctors} empty="لا جلسات بدكتور في هذه الفترة."
-            note={<>تظهر أيضاً مميَّزةً في <Link to="/clinic/procedures?tab=earnings">الإجراءات والمستحقات</Link> مع حصصهم من الإجراءات.</>} />
+          <DuesTable title="مستحقات الدكاترة من خدمات العيادة" rows={data.doctors} empty="لا جلسات بدكتور في هذه الفترة."
+            note={<>تظهر أيضاً مميَّزةً في <Link to="/clinic/payroll">الرواتب والأجور</Link> مع حصصهم من الإجراءات.</>} />
         </>
       )}
     </>
   )
 }
 
-// ═══════ الإعدادات ═══════
-const FIELDS = [
-  ['price_without_drug', 'سعر الجلسة بلا دواء'],
-  ['price_with_drug', 'سعر الجلسة مع دواء'],
-  ['nurse_share', 'حصّة الممرضة (إلزامية)'],
-  ['doctor_share', 'حصّة الدكتور (إن وُجد)'],
-  ['shifa_share', 'سقف حصّة الشفاء'],
-]
-const HISTORY_LABELS = { ...Object.fromEntries(FIELDS), drug_material: 'مادة الدواء (سابقاً)' }
-const scenarioText = (s) => `${s.with_drug ? 'مع دواء' : 'بلا دواء'} ${s.with_doctor ? '+ دكتور' : '— بلا دكتور'}`
+// ═══════ الإعدادات: كتالوج الخدمات + الممرضات ═══════
+// قائمة الخدمات بجانب نموذج المختارة منها (حاسوب الاستقبال أوّلاً، وعلى الجوال تحتها). كلّ خدمة: الاسم، سعرٌ واحد
+// أو سعران، حصّتا الممرضة والدكتور مبلغاً أو نسبة (لفوق لأقرب 50)، وسقف الشفاء. وتحتها معاينة توزيعها بلا مواد.
+// المشمول بسعر الخدمة (جولة 2): [{material_id, name, unit, qty}] لكلّ نوع، و charge_extras: ما فوقه على المريض
+const BLANK_SERVICE = { name: '', dual_price: false, price: '', price_with_drug: '', nurse_kind: 'fixed', nurse_value: '',
+  doctor_kind: 'fixed', doctor_value: '0', shifa_cap: '', charge_extras: true, inc_without: [], inc_with: [] }
+const incForm = (list) => (list || []).map((m) => ({ material_id: m.material_id, name: m.name, unit: m.unit, qty: String(m.qty) }))
+const formOf = (x) => ({
+  name: x.name, dual_price: x.dual_price, price: String(x.price), price_with_drug: x.price_with_drug === null ? '' : String(x.price_with_drug),
+  nurse_kind: x.nurse.kind, nurse_value: String(x.nurse.value), doctor_kind: x.doctor.kind, doctor_value: String(x.doctor.value),
+  shifa_cap: String(x.shifa_cap), charge_extras: !!x.charge_extras,
+  inc_without: incForm(x.included?.without), inc_with: incForm(x.included?.with),
+})
+const payloadOf = (f) => ({
+  name: f.name, dual_price: f.dual_price, price: f.price, ...(f.dual_price ? { price_with_drug: f.price_with_drug } : {}),
+  nurse: { kind: f.nurse_kind, value: f.nurse_value }, doctor: { kind: f.doctor_kind, value: f.doctor_value }, shifa_cap: f.shifa_cap,
+  charge_extras: f.charge_extras,
+  included: { without: toPayload(f.inc_without), ...(f.dual_price ? { with: toPayload(f.inc_with) } : {}) },
+})
+const includedSummary = (list) => (list?.length ? list.map((m) => `${m.name} ×${fmtNum(m.qty)}`).join('، ') : 'لا شيء')
+const shareText = (sh) => (sh.kind === 'percent' ? `${fmtNum(sh.value)}%` : fmtNum(sh.value))
+const priceText = (x) => (x.dual_price ? `${fmtNum(x.price)} / ${fmtNum(x.price_with_drug)}` : fmtNum(x.price))
+const HISTORY_LABELS = { created: 'أُضيفت', name: 'الاسم', dual_price: 'سعران', price: 'السعر (بلا دواء)', price_with_drug: 'السعر مع دواء',
+  nurse: 'حصّة الممرضة', doctor: 'حصّة الدكتور', shifa_cap: 'سقف حصّة الشفاء', is_active: 'فعّالة',
+  charge_extras: 'الزيادة على المريض', included: 'المشمول', included_with: 'المشمول مع دواء' }
+const historyValue = (field, v) => (v === null ? '—' : ['dual_price', 'is_active', 'charge_extras'].includes(field) ? (v === 'true' ? 'نعم' : 'لا') : v)
+const scenarioText = (x, s) => [x.dual_price ? (s.with_drug ? 'مع دواء' : 'بلا دواء') : 'الأجرة', x.doctor.value > 0 ? (s.with_doctor ? '+ دكتور' : '— بلا دكتور') : null].filter(Boolean).join(' ')
+
+/** مبلغ أو نسبة: حقل القيمة وبجانبه المفتاح — والقيمة بمعرّفها القديم (iron-nurse_share…) */
+function ShareField({ id, label, kind, value, disabled, onKind, onValue, hint }) {
+  return (
+    <div className="field svc-share">
+      <label htmlFor={id}>{label}</label>
+      <div className="svc-share-row">
+        <input id={id} value={value} inputMode="decimal" disabled={disabled} onChange={(e) => onValue(e.target.value)} />
+        <div className="svc-kind" role="radiogroup" aria-label={`${label}: مبلغ أو نسبة`}>
+          {[['fixed', 'ل.س'], ['percent', '%']].map(([k, t]) => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} disabled={disabled}
+              className={kind === k ? 'is-on' : ''} onClick={() => onKind(k)}>{t}</button>
+          ))}
+        </div>
+      </div>
+      {hint && <small className="hint">{hint}</small>}
+    </div>
+  )
+}
+
+function ServiceForm({ service, canWrite, onSaved, showToast, onClose, onApplyCap, feeMode = false }) {
+  const isNew = !service
+  const [f, setF] = useState(() => (isNew ? BLANK_SERVICE : formOf(service)))
+  const [err, setErr] = useState(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { setF(isNew ? BLANK_SERVICE : formOf(service)); setErr(null) }, [service?.id, isNew])
+  // كتالوج المواد للمشمول: المخزون للمشرفة، وقائمة العيادة لغيرها (المدير يطالع والحقول معطّلة)
+  const [catalog, setCatalog] = useState(null)
+  useEffect(() => {
+    api.inventory.materials().then((d) => d.materials).catch(() => api.clinic.materials())
+      .then((r) => setCatalog(r.filter((m) => m.is_active !== false && m.material_kind !== 'consumable'))).catch(() => setCatalog([]))
+  }, [])
+  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
+  const base = isNew ? BLANK_SERVICE : formOf(service)
+  const dirty = Object.keys(f).some((k) => JSON.stringify(f[k]) !== JSON.stringify(base[k]))
+  const incBad = !qtyValid(f.inc_without) || (f.dual_price && !qtyValid(f.inc_with))
+  const save = async (e) => {
+    e.preventDefault()
+    if (busy) return
+    setBusy(true); setErr(null)
+    try {
+      const body = payloadOf(feeMode ? { ...f, dual_price: false } : f)
+      const out = isNew ? await api.clinic.addClinicService(body) : await api.clinic.updateClinicService(service.id, body)
+      showToast(isNew ? `أُضيفت خدمة «${f.name.trim()}» — تظهر للاستقبال فوراً` : 'حُفظت الخدمة — تسري على الجلسات القادمة وحدها', 'success', 3500)
+      // تغيّر السقف ⇒ تسأل الصفحة: تطبيقه على الجلسات السابقة؟ (2026-11-30)
+      await onSaved(isNew ? out.id : service.id, { capChanged: !isNew && f.shifa_cap !== base.shifa_cap })
+    } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
+  const toggle = async () => {
+    setBusy(true); setErr(null)
+    try {
+      await api.clinic.updateClinicService(service.id, { is_active: !service.is_active })
+      showToast(service.is_active ? `أُوقفت «${service.name}» — لا تظهر للاستقبال، وجلساتها القديمة باقية` : `فُعّلت «${service.name}»`, 'success', 3500)
+      await onSaved(service.id)
+    } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
+  const off = !canWrite || busy
+  return (
+    <form onSubmit={save} className="svc-form">
+      <div className="field">
+        <label htmlFor="iron-svc-name">اسم الخدمة</label>
+        <input id="iron-svc-name" value={f.name} disabled={off} placeholder="مثال: رذاذ، تحليل سكر، إبرة عضل" onChange={(e) => set('name')(e.target.value)} />
+      </div>
+      {!feeMode && <div className="field">
+        <span className="svc-label">السعر</span>
+        <div className="svc-kind svc-dual" role="radiogroup" aria-label="سعر واحد أو سعران">
+          {[[false, 'سعر واحد'], [true, 'سعران: بلا دواء / مع دواء']].map(([v, t]) => (
+            <button key={t} type="button" role="radio" aria-checked={f.dual_price === v} disabled={off}
+              className={f.dual_price === v ? 'is-on' : ''} onClick={() => set('dual_price')(v)}>{t}</button>
+          ))}
+        </div>
+      </div>}
+      <div className="iron-settings-grid">
+        <div className="field">
+          <label htmlFor="iron-price_without_drug">{feeMode ? 'أجرة الإيد' : f.dual_price ? 'سعر الجلسة بلا دواء' : 'سعر الجلسة'}</label>
+          <input id="iron-price_without_drug" value={f.price} inputMode="decimal" disabled={off} onChange={(e) => set('price')(e.target.value)} />
+        </div>
+        {!feeMode && f.dual_price && <div className="field">
+          <label htmlFor="iron-price_with_drug">سعر الجلسة مع دواء</label>
+          <input id="iron-price_with_drug" value={f.price_with_drug} inputMode="decimal" disabled={off} onChange={(e) => set('price_with_drug')(e.target.value)} />
+        </div>}
+        <ShareField id="iron-nurse_share" label="حصّة الممرضة" kind={f.nurse_kind} value={f.nurse_value} disabled={off}
+          onKind={set('nurse_kind')} onValue={set('nurse_value')} hint={f.nurse_kind === 'percent' ? `نسبةٌ من ${feeMode ? 'الأجرة' : 'سعر الجلسة'}، لفوق لأقرب 50` : null} />
+        <ShareField id="iron-doctor_share" label="حصّة الدكتور" kind={f.doctor_kind} value={f.doctor_value} disabled={off}
+          onKind={set('doctor_kind')} onValue={set('doctor_value')}
+          hint={Number(f.doctor_value) === 0 ? 'صفر: خدمة بلا دكتور — لا يُسأل عنه عند التسجيل' : 'إن سُجّلت بدكتور'} />
+        <div className="field">
+          <label htmlFor="iron-shifa_share">سقف حصّة الشفاء</label>
+          <input id="iron-shifa_share" value={f.shifa_cap} inputMode="decimal" disabled={off} onChange={(e) => set('shifa_cap')(e.target.value)} />
+          <small className="hint">{feeMode ? 'ما يزيد من الأجرة بعد الحصص يذهب لصندوق العيادات' : 'ما يزيد بعد الحصص والمواد يذهب لصندوق العيادات'}</small>
+        </div>
+      </div>
+      {feeMode && <p className="hint svc-fee-hint">الحصص والشفاء من الأجرة وحدها، والمواد (والدواء منها) والمستهلكات تُضاف فوقها على المريض.</p>}
+      <fieldset className="svc-included">
+        <legend>{feeMode ? 'المواد المعتادة' : 'المواد المشمولة بالسعر'}</legend>
+        <p className="hint">{feeMode ? 'ما يُصرف عادةً في الجلسة: يُعبّأ وحده عند التسجيل، والاستقبال تزيد أو تنقص أو تشيل. كلّ مادة على المريض بسعر بيعها — لا أثر لهذه القائمة بالسعر.'
+          : 'ما يُصرف عادةً في الجلسة. عند التسجيل تُعبّأ وحدها، والاستقبال تزيد أو تنقص.'}</p>
+        {!feeMode && <label className="svc-extras-toggle">
+          <input type="checkbox" checked={f.charge_extras} disabled={off} onChange={(e) => set('charge_extras')(e.target.checked)} />
+          ما يُصرف فوق المشمول يُضاف على المريض بسعر البيع
+        </label>}
+        {!feeMode && !f.charge_extras && <small className="hint warn-hint">متوقّف: كلّ المواد تُطرح من سعر الجلسة كما كان، والمريض يدفع السعر وحده.</small>}
+        {[['inc_without', f.dual_price && !feeMode ? 'بلا دواء' : null], ...(f.dual_price && !feeMode ? [['inc_with', 'مع دواء']] : [])].map(([k, title]) => (
+          <div key={k} className="svc-inc-group">
+            {title && <h5>{title}</h5>}
+            <MaterialsEditor catalog={catalog} value={f[k]} onChange={set(k)} disabled={off} comboHint={feeMode ? 'أضيفي مادة معتادة…' : 'أضيفي مادة مشمولة…'} />
+            {f[k].length === 0 && <small className="hint">{feeMode ? 'لا مواد معتادة — الاستقبال تضيف ما يُصرف.' : f.charge_extras ? 'لا شيء مشمول — كلّ مادة تُضاف على المريض.' : 'لا شيء مشمول.'}</small>}
+          </div>
+        ))}
+        {incBad && <small className="iron-err" role="alert">صحّحي الكمّية المعلَّمة: رقمٌ أكبر من صفر</small>}
+      </fieldset>
+      {err && <p className="error" role="alert">{err}</p>}
+      {canWrite && <button type="submit" disabled={!dirty || busy || incBad}>{busy ? 'جارٍ الحفظ…' : isNew ? 'إضافة الخدمة' : 'حفظ'}</button>}
+      {canWrite && !isNew && <button type="button" className="ghost svc-toggle" disabled={busy} onClick={toggle}>{service.is_active ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}</button>}
+      {canWrite && !isNew && onApplyCap && <button type="button" className="ghost svc-toggle" disabled={busy || dirty} title={dirty ? 'احفظي التعديل أوّلاً' : undefined}
+        onClick={onApplyCap}>تطبيق السقف على جلسات سابقة…</button>}
+      {onClose && <button type="button" className="ghost svc-toggle" disabled={busy} onClick={onClose}>{canWrite ? 'رجوع' : 'إغلاق'}</button>}
+    </form>
+  )
+}
+
+/** معاينة توزيع الخدمة بلا مواد — داخل نافذتها */
+// ═══════ تطبيق سقف الخدمة على جلساتها السابقة (طلب المستخدم 2026-11-30) ═══════
+// «رفعت السقف لـ1000 آخر الشهر، والجلسات مسجّلة على 750» ⇒ فترةٌ (افتراضاً من أوّل الشهر لليوم) ومعاينة
+// الأرقام قبل وبعد من الخادم نفسه، ثمّ سببٌ واحد لكلّ الجلسات. الحصص لا تتغيّر — الفرق بين الشفاء والفاضل وحده.
+// asked: فُتحت بعد حفظ سقفٍ جديد (السؤال) — لا من الزرّ اليدوي
+function ApplyCapDialog({ service, asked = false, onClose, onDone }) {
+  const today = todayLocal()
+  const [from, setFrom] = useState(`${today.slice(0, 8)}01`)
+  const [to, setTo] = useState(today)
+  const [pv, setPv] = useState(null)
+  const [reason, setReason] = useState('')
+  const [tried, setTried] = useState(false)
+  const [err, setErr] = useState(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let live = true
+    setPv(null); setErr(null)
+    if (!from || !to || to < from) return undefined
+    api.clinic.applyServiceCap(service.id, { from, to, preview: true })
+      .then((d) => { if (live) setPv(d) }).catch((ex) => { if (live) setErr(ex.message) })
+    return () => { live = false }
+  }, [service.id, from, to])
+  const reasonErr = tried && !reason.trim() ? 'اكتبي السبب: يبقى في أثر كلّ جلسة' : null
+  const apply = async (e) => {
+    e.preventDefault()
+    setTried(true)
+    if (busy || !pv || pv.count === 0 || !reason.trim()) return
+    setBusy(true); setErr(null)
+    try {
+      const out = await api.clinic.applyServiceCap(service.id, { from, to, reason })
+      onDone(out)
+    } catch (ex) { setErr(ex.message); setBusy(false) }
+  }
+  const delta = pv ? pv.shifaAfter - pv.shifaBefore : 0
+  const countText = (n) => (n === 1 ? 'جلسة واحدة' : sessionsText(n))
+  return (
+    <Modal title={`تطبيق سقف ${fmtNum(service.shifa_cap)} على جلسات «${service.name}» السابقة`}
+      subtitle="الحصص لا تتغيّر — أرباح الشفاء حتى السقف الجديد، والباقي للصندوق" onClose={onClose} busy={busy} sheet>
+      <form onSubmit={apply} className="iron-form cap-apply" noValidate>
+        <div className="inline cap-range">
+          <div className="field"><label htmlFor="cap-from">من</label>
+            <input id="cap-from" type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div className="field"><label htmlFor="cap-to">إلى</label>
+            <input id="cap-to" type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></div>
+        </div>
+        <div className="iron-effect" aria-live="polite">
+          {to < from ? <p className="iron-err" role="alert">نهاية الفترة قبل بدايتها.</p>
+            : !pv ? !err && <p className="iron-effect-line">جارٍ الحساب…</p>
+            : pv.count === 0 ? <p className="iron-effect-line">كلّ جلسات «{pv.service}» في هذه الفترة على سقف {fmtNum(pv.cap)} — لا شيء يُطبَّق.</p> : (
+            <>
+              <p className="iron-effect-line"><strong>{countText(pv.count)}</strong> بسقفٍ غير {fmtNum(pv.cap)}:</p>
+              <table className="iron-effect-table">
+                <thead><tr><th /><th className="num">الآن</th><th className="num">بعد التطبيق</th></tr></thead>
+                <tbody>
+                  <tr><td>أرباح الشفاء</td><td className="num">{fmtNum(pv.shifaBefore)}</td><td className="num">{fmtNum(pv.shifaAfter)}</td></tr>
+                  <tr className="iron-effect-fund"><td>الفاضل لصندوق العيادات</td><td className="num">{fmtNum(pv.surplusBefore)}</td><td className="num">{fmtNum(pv.surplusAfter)}</td></tr>
+                </tbody>
+              </table>
+              {delta !== 0 && <p className="iron-effect-line">
+                {delta > 0 ? 'الصندوق ينقص' : 'الصندوق يزيد'} <strong className="iron-fund-delta">{fmtNum(Math.abs(delta))} ل.س</strong> — حركةٌ بيوم التطبيق، وكلّ جلسةٍ سطرٌ في أثرها.</p>}
+            </>
+          )}
+        </div>
+        {pv && pv.count > 0 && (
+          <div className="field">
+            <label htmlFor="cap-reason">السبب <span className="iron-required">(إلزامي)</span></label>
+            <input id="cap-reason" value={reason} maxLength={300} placeholder="مثال: رفع حصّة الشفاء من بداية الشهر"
+              aria-invalid={!!reasonErr || undefined} onChange={(e) => setReason(e.target.value)} />
+            {reasonErr && <small className="iron-err" role="alert">{reasonErr}</small>}
+          </div>
+        )}
+        {err && <p className="error" role="alert">{err}</p>}
+        <div className="inline iron-actions">
+          {pv && pv.count > 0 && <button type="submit" disabled={busy}>{busy ? 'جارٍ التطبيق…' : `تطبيق على ${countText(pv.count)}`}</button>}
+          <button type="button" className="ghost" disabled={busy} onClick={onClose}>{!(pv && pv.count > 0) ? 'إغلاق' : asked ? 'لا، الجلسات القادمة وحدها' : 'رجوع'}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function ServicePreview({ svc }) {
+  return (
+    <div className="svc-preview">
+      <h4>معاينة التوزيع بلا مواد</h4>
+      <p className="earn-note">المواد المضافة تُنقص الباقي: تأخذ الشفاء منه حتى سقفها، والزيادة للصندوق.</p>
+      <table className="rtable earn-table">
+        <thead><tr><th>الحالة</th><th>السعر</th><th>الممرضة</th><th>الدكتور</th><th>الشفاء</th><th>الزيادة للصندوق</th></tr></thead>
+        <tbody>
+          {svc.preview.map((s) => (
+            <tr key={scenarioText(svc, s)} className={s.negative ? 'earn-neg' : undefined}>
+              <td className="rt-title">{scenarioText(svc, s)}</td>
+              <td className="num" data-label="السعر">{fmtNum(s.price)}</td>
+              <td className="num" data-label="الممرضة">{fmtNum(s.nurse)}</td>
+              <td className="num" data-label="الدكتور">{fmtNum(s.doctor)}</td>
+              <td className="num" data-label="الشفاء">{fmtNum(s.shifa)}</td>
+              <td className={`num${s.negative ? ' neg' : ''}`} data-label="الفاضل">
+                {s.negative ? 'الحصص فوق السعر ⚠' : fmtNum(s.surplus)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {svc.preview.some((s) => s.negative) && (
+        <p className="share-warn" role="alert">⚠ الحالة المعلَّمة تُرفض عند التسجيل حتى تُحدَّث الأرقام: مجموع الحصّتين أكبر من سعر الجلسة.</p>
+      )}
+    </div>
+  )
+}
+
+/** بطاقة خدمة في الكتالوج: الضغط يفتح نافذة تعديلها */
+function ServiceCard({ x, onOpen, feeMode = false }) {
+  const rows = feeMode ? [
+    ['الأجرة', <bdi>{fmtNum(x.price)}</bdi>],
+    ['الممرضة', <bdi>{shareText(x.nurse)}</bdi>],
+    ['الدكتور', x.doctor.value > 0 ? <bdi>{shareText(x.doctor)}</bdi> : 'بلا دكتور'],
+    ['سقف الشفاء', <bdi>{fmtNum(x.shifa_cap)}</bdi>],
+    ['المواد المعتادة', includedSummary(x.included?.without)],
+  ] : [
+    ['السعر', x.dual_price ? <><bdi>{fmtNum(x.price)}</bdi> بلا دواء · <bdi>{fmtNum(x.price_with_drug)}</bdi> مع دواء</> : <bdi>{fmtNum(x.price)}</bdi>],
+    ['الممرضة', <bdi>{shareText(x.nurse)}</bdi>],
+    ['الدكتور', x.doctor.value > 0 ? <bdi>{shareText(x.doctor)}</bdi> : 'بلا دكتور'],
+    ['سقف الشفاء', <bdi>{fmtNum(x.shifa_cap)}</bdi>],
+    ['المشمول بالسعر', x.charge_extras ? (x.dual_price
+      ? <><span>بلا دواء: {includedSummary(x.included?.without)}</span><span>مع دواء: {includedSummary(x.included?.with)}</span></>
+      : includedSummary(x.included?.without))
+      : 'الزيادة على المريض متوقّفة'],
+  ]
+  return (
+    <button type="button" className={`svc-cardx${x.is_active ? '' : ' is-off'}`} onClick={onOpen} aria-label={`${x.name} — تعديل`}>
+      <span className="svc-cardx-head"><strong>{x.name}</strong>{!x.is_active && <span className="badge sm">موقوفة</span>}</span>
+      <dl>{rows.map(([k, v]) => <div key={k} className={k === 'المشمول بالسعر' || k === 'المواد المعتادة' ? 'svc-inc-row' : undefined}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    </button>
+  )
+}
 
 function SettingsTab({ canWrite, showToast }) {
   const dialogs = useDialogs()
   const [data, setData] = useState(null)
-  const [form, setForm] = useState({})
   const [err, setErr] = useState(null)
-  const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(null)     // null · 'new' · معرّف الخدمة المفتوحة في نافذتها
   const [newNurse, setNewNurse] = useState('')
+  const [capFor, setCapFor] = useState(null)  // {id, asked} — خدمةٌ نافذةُ «تطبيق السقف على جلسات سابقة» مفتوحةٌ لها
 
-  const load = () => api.clinic.ironSettings().then((d) => {
-    setData(d)
-    setForm(Object.fromEntries(FIELDS.map(([k]) => [k, String(d.settings[k])])))
-  }).catch((e) => setErr(e.message))
+  const load = () => api.clinic.clinicServices().then(setData).catch((e) => setErr(e.message))
   useEffect(() => { load() }, [])
 
   if (err && !data) return <p className="error">{err}</p>
   if (!data) return <p className="empty">جارٍ التحميل…</p>
 
-  const dirty = FIELDS.some(([k]) => form[k] !== String(data.settings[k]))
-  const save = async (e) => {
-    e.preventDefault()
-    setBusy(true); setErr(null)
-    try {
-      await api.clinic.setIronSettings(form)
-      showToast('حُفظت الإعدادات — تسري على الجلسات القادمة وحدها', 'success', 3500)
-      await load()
-    } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
-  }
+  const svc = open && open !== 'new' ? data.services.find((x) => x.id === open) : null
+  const capSvc = capFor ? data.services.find((x) => String(x.id) === String(capFor.id)) : null
   const addNurse = async (e) => {
     e.preventDefault()
     if (!newNurse.trim()) return
@@ -587,47 +883,34 @@ function SettingsTab({ canWrite, showToast }) {
 
   return (
     <>
-      <div className="card earn-card">
-        <div className="earn-head"><h3>الأسعار والحصص</h3></div>
-        <form onSubmit={save}>
-          <div className="iron-settings-grid">
-            {FIELDS.map(([k, label]) => (
-              <div className="field" key={k}>
-                <label htmlFor={`iron-${k}`}>{label}</label>
-                <input id={`iron-${k}`} value={form[k]} inputMode="decimal" disabled={!canWrite}
-                  onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} />
-              </div>
-            ))}
+      <div className="card earn-card svc-card">
+        <div className="earn-head"><h3>الخدمات</h3>
+          {canWrite && <button type="button" onClick={() => setOpen('new')}>+ خدمة جديدة</button>}</div>
+        {data.services.length === 0 ? <p className="empty">لا خدمات بعد.</p> : (
+          <div className="svc-cards">
+            {data.services.map((x) => <ServiceCard key={x.id} x={x} feeMode={!!data.fee_mode} onOpen={() => setOpen(x.id)} />)}
           </div>
-          {err && <p className="error" role="alert">{err}</p>}
-          {canWrite && <button type="submit" disabled={!dirty || busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>}
-        </form>
+        )}
+        <p className="earn-note">اضغطي على الخدمة لتعديل سعرها وحصصها أو إيقافها — التعديل يسري على الجلسات القادمة وحدها.</p>
       </div>
 
-      <div className="card earn-card">
-        <div className="earn-head"><h3>معاينة التوزيع بلا مواد</h3></div>
-        <p className="earn-note">المواد المضافة تُنقص الباقي: تأخذ الشفاء منه حتى سقفها، والزيادة للصندوق.</p>
-        <table className="rtable earn-table">
-          <thead><tr><th>الحالة</th><th>السعر</th><th>الممرضة</th><th>الدكتور</th><th>الشفاء</th><th>الزيادة للصندوق</th></tr></thead>
-          <tbody>
-            {data.preview.map((s) => (
-              <tr key={scenarioText(s)} className={s.negative ? 'earn-neg' : undefined}>
-                <td className="rt-title">{scenarioText(s)}</td>
-                <td className="num" data-label="السعر">{fmtNum(s.price)}</td>
-                <td className="num" data-label="الممرضة">{fmtNum(s.nurse)}</td>
-                <td className="num" data-label="الدكتور">{fmtNum(s.doctor)}</td>
-                <td className="num" data-label="الشفاء">{fmtNum(s.shifa)}</td>
-                <td className={`num${s.negative ? ' neg' : ''}`} data-label="الفاضل">
-                  {s.negative ? 'الحصص فوق السعر ⚠' : fmtNum(s.surplus)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {data.preview.some((s) => s.negative) && (
-          <p className="share-warn" role="alert">⚠ الحالة المعلَّمة تُرفض عند التسجيل حتى تُحدَّث الأرقام: مجموع الحصّتين أكبر من سعر الجلسة.</p>
-        )}
-      </div>
+      {open && (open === 'new' || svc) && (
+        <Modal title={open === 'new' ? 'خدمة جديدة' : `${canWrite ? 'تعديل' : ''} ${svc.name}`.trim()}
+          subtitle={open === 'new' ? 'تظهر للاستقبال فور إضافتها' : svc.is_active ? 'تسري التعديلات على الجلسات القادمة وحدها' : 'موقوفة — لا تظهر للاستقبال'}
+          onClose={() => setOpen(null)} wide sheet>
+          <ServiceForm key={open} service={svc} canWrite={canWrite} showToast={showToast} feeMode={!!data.fee_mode}
+            onClose={() => setOpen(null)} onApplyCap={svc ? () => { setOpen(null); setCapFor({ id: svc.id, asked: false }) } : null}
+            onSaved={async (id, info) => { setOpen(null); await load(); if (info?.capChanged) setCapFor({ id, asked: true }) }} />
+          {svc && <ServicePreview svc={svc} />}
+        </Modal>
+      )}
+
+      {capSvc && <ApplyCapDialog service={capSvc} asked={capFor.asked} onClose={() => setCapFor(null)}
+        onDone={async (out) => {
+          setCapFor(null)
+          showToast(`طُبّق سقف ${fmtNum(out.cap)} على ${out.count === 1 ? 'جلسة واحدة' : sessionsText(out.count)} — أرباح الشفاء ${fmtNum(out.shifaBefore)} ← ${fmtNum(out.shifaAfter)}`, 'success', 5000)
+          await load()
+        }} />}
 
       <div className="card earn-card">
         <div className="earn-head"><h3>الممرضات</h3></div>
@@ -658,11 +941,11 @@ function SettingsTab({ canWrite, showToast }) {
 
       {data.history.length > 0 && (
         <details className="card earn-card iron-history">
-          <summary>سجلّ تعديل الإعدادات</summary>
+          <summary>سجلّ تعديل الخدمات</summary>
           <ul>
             {data.history.map((h) => (
               <li key={h.id}>
-                {HISTORY_LABELS[h.field]}: <bdi>{h.old_value ?? '—'}</bdi> ← <bdi>{h.new_value ?? '—'}</bdi>
+                <strong>{h.service}</strong> — {h.field === 'created' ? 'أُضيفت' : <>{HISTORY_LABELS[h.field]}: <bdi>{historyValue(h.field, h.old_value)}</bdi> ← <bdi>{historyValue(h.field, h.new_value)}</bdi></>}
                 <span className="muted"> — {h.by_name} — {fmtDateTime(h.changed_at)}</span>
               </li>
             ))}
@@ -682,7 +965,7 @@ export default function IronSessions() {
   const [params, setParams] = useSearchParams()
   const tab = tabs.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'log'
   const [toast, showToast] = useToast()
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(false)      // false | {serviceId}
   const [reload, setReload] = useState(0)
 
   // النافذة أُغلقت: الجلسة ظاهرة في سجلّ اليوم أيّاً كان التبويب أو الفترة، والرسالة تحمل ما كانت تقوله شاشة
@@ -709,15 +992,15 @@ export default function IronSessions() {
   return (
     <>
       {toast}
-      <div className="page-head">
+      <div className="page-head svc-head">
         <div>
-          <h2>جلسات الحديد</h2>
-          <p className="subtitle">تسريب حديد مباشر: يُسجَّل ويُقبض فوراً — بلا دور ولا عيادة ولا حجز.</p>
+          <h2>خدمات العيادة</h2>
+          <p className="subtitle">حديد، رذاذ، تحاليل… تُسجَّل وتُقبض فوراً — بلا دور ولا عيادة ولا حجز.</p>
         </div>
-        {canCollectIron(role) && <button type="button" onClick={() => setAdding(true)}>+ جلسة حديد</button>}
+        {canCollectIron(role) && <button type="button" onClick={() => setAdding({ serviceId: null })}>+ إضافة جلسة</button>}
       </div>
       {tabs.length > 0 && (
-        <div className="inline proc-tabs inv-tabs" role="tablist">
+        <div className="inline proc-tabs inv-tabs svc-tabs" role="tablist">
           {tabs.map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k}
               className={tab === k ? '' : 'ghost'} onClick={() => setParams(k === 'log' ? {} : { tab: k })}>{label}</button>
@@ -727,7 +1010,7 @@ export default function IronSessions() {
       {tab === 'log' && <LogTab split={split} canPrint={canCollectIron(role)} canCancel={canCancelIron(role)} reload={reload} showToast={showToast} />}
       {tab === 'dues' && <DuesTab />}
       {tab === 'settings' && <SettingsTab canWrite={canWriteIronSettings(role)} showToast={showToast} />}
-      {adding && <IronSessionDialog onClose={() => setAdding(false)} onSaved={sessionSaved} />}
+      {adding && <IronSessionDialog initialServiceId={adding.serviceId} onClose={() => setAdding(false)} onSaved={sessionSaved} />}
     </>
   )
 }

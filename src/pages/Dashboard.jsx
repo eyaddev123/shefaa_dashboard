@@ -83,10 +83,10 @@ function RequestRows({ rows, extra }) {
 function DecisionsInbox({ rows }) {
   const navigate = useNavigate()
   const decisionText = (r) => DECISION_TYPES[r.decision_type] + (r.decision_value != null && r.decision_type !== 'full_approval'
-    ? ` ${r.decision_type === 'percentage' ? Number(r.decision_value).toLocaleString('ar-SY') + '٪' : fmtMoney(r.decision_value)}` : '')
+    ? ` ${r.decision_type === 'percentage' ? Number(r.decision_value).toLocaleString('ar-SY-u-nu-latn') + '%' : fmtMoney(r.decision_value)}` : '')
   return (
     <div className="card ap-inbox">
-      <h3>قرارات صدرت — بانتظارك <span className="ap-inbox-n">{rows.length.toLocaleString('ar-SY')}</span></h3>
+      <h3>قرارات صدرت — بانتظارك <span className="ap-inbox-n">{rows.length.toLocaleString('ar-SY-u-nu-latn')}</span></h3>
       <p className="subtitle" style={{ marginTop: -4, marginBottom: 10 }}>
         وجّه كلّ طلبٍ موافَقٍ عليه إلى جهته واطبع له كتاب التحويل، وأبلغ أصحاب الطلبات المرفوضة أو المؤجّلة.
       </p>

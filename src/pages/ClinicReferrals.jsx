@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useDialogs } from '../dialogs.jsx'
-import { api, todayLocal } from '../api.js'
+import { api, todayLocal, fmtDay } from '../api.js'
 import { useToast } from '../action-feedback.jsx'
 import { useRole } from '../RoleContext.jsx'
 import { canWriteReferralSources } from '../permissions.js'
@@ -45,12 +45,12 @@ export function periodRange(key, today = todayLocal()) {
   return { from: `${today.slice(0, 8)}01`, to: today }
 }
 
-const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY', { maximumFractionDigits: 2 })
+const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })
 function Money({ value, className }) {
   return <span className={className}>{fmtNum(value)}<span className="cash-unit">ل.س</span></span>
 }
-const fmtLong = (d) => asDate(d).toLocaleDateString('ar-SY', { day: 'numeric', month: 'long' })
-const fmtWeekday = (d) => asDate(d).toLocaleDateString('ar-SY', { weekday: 'long', day: 'numeric', month: 'long' })
+const fmtLong = (d) => fmtDay(asDate(d), { year: false })
+const fmtWeekday = (d) => fmtDay(asDate(d), { weekday: true, year: false })
 const rangeWords = (from, to) => (from === to ? fmtWeekday(from) : `من ${fmtLong(from)} إلى ${fmtLong(to)}`)
 // «زيارة واحدة» · «زيارتان» · «٣ زيارات» · «١١ زيارة»
 function plural(n, one, two, few, many) {
@@ -81,7 +81,7 @@ export function groupVisits(lines) {
 }
 // «إجراء: بلازما» ⇐ «بلازما» — نوع البند يقوله لونه وعلامته
 const itemName = (l) => (l.kind === 'procedure' ? l.item.replace(/^إجراء:\s*/, '') : l.item)
-const pctText = (l) => (l.discount_type === 'percent' ? `خصم ${fmtNum(l.discount_value)}٪` : 'خصم ثابت')
+const pctText = (l) => (l.discount_type === 'percent' ? `خصم ${fmtNum(l.discount_value)}%` : 'خصم ثابت')
 
 // ═══════ إدارة الجهات (نافذة) ═══════
 function SourcesDialog({ sources, canWrite, onClose, onChanged, showToast }) {
@@ -247,7 +247,7 @@ export default function ClinicReferrals() {
     && (!needle || matchesAr(v.patient, needle) || matchesAr(v.doctor, needle) || String(v.doc).includes(needle)))
   const due = scoped.reduce((s, v) => s + v.due, 0)
   const byKind = (k) => scopedLines.filter((l) => l.kind === k).reduce((s, l) => s + l.discount, 0)
-  const parts = [['visit', 'الكشف'], ['procedure', 'الإجراءات'], ['iron', 'الحديد']]
+  const parts = [['visit', 'الكشف'], ['procedure', 'الإجراءات'], ['iron', 'خدمات العيادة']]
     .map(([k, label]) => ({ k, label, v: byKind(k) })).filter((p) => p.v > 0)
   const patients = new Set(scoped.map((v) => v.patient)).size
   const totals = data?.totals || []
@@ -267,6 +267,46 @@ export default function ClinicReferrals() {
     setExporting(true)
     try { const name = await api.clinic.exportReferralReport({ from: range.from, to: range.to, sourceId }); showToast(`نُزّل ${name}`, 'success', 3000) }
     catch (ex) { showToast(ex.message) } finally { setExporting(false) }
+  }
+  // PDF (طلب المستخدم 2026-11-20): الجهة المختارة وحدها، أو كلّ الجهات بملخّصٍ أوّلاً ثمّ جهةٌ بصفحة — بلا البحث
+  // ولا «بلا رقم ورقة» (كشفٌ يُرسل للجهة كاملاً)، والزيارات بترتيب التاريخ.
+  // ★ بنوعه (2026-11-22: «كلّ شي لحال»): قائمةٌ منسدلة — المعاينات والمراجعات · الإجراءات · خدمات العيادة · الكلّ.
+  //   الأسطر تُرشَّح بالنوع قبل التجميع، فمجاميع الجهات والملخّص من أسطر النوع وحده.
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfMenu, setPdfMenu] = useState(false)
+  const KIND_KEYS = ['visit', 'procedure', 'iron']
+  const kindAmount = (k) => scopedLines.filter((l) => k === 'all' || l.kind === k).reduce((t, l) => t + l.discount, 0)
+  const doPdf = async (kind = 'all') => {
+    setPdfMenu(false); setPdfBusy(true)
+    try {
+      const [{ sheetPdf }, { ReferralsSummarySheet, ReferralsSourceSheet, REFERRALS_TITLE, REFERRAL_KINDS }] =
+        await Promise.all([import('../payroll-pdf.jsx'), import('../components/reports/ReferralsSheet.jsx')])
+      const now = new Date()
+      const printedAt = `${fmtDay(now)} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+      const lines = kind === 'all' ? data.lines : data.lines.filter((l) => l.kind === kind)
+      const visits = groupVisits(lines)
+      // مجاميع الجهات من أسطر النوع (مجاميع الخادم لكلّ الأنواع)
+      const kTotals = totals.map((t) => {
+        const ls = lines.filter((l) => String(l.source_id) === String(t.source_id))
+        return { ...t, due: ls.reduce((a, l) => a + l.discount, 0), visits: new Set(ls.map((l) => l.visit_key)).size }
+      }).filter((t) => t.visits > 0)
+      const pickTotals = sourceId ? kTotals.filter((t) => String(t.source_id) === sourceId) : kTotals
+      if (pickTotals.length === 0) { showToast('لا إحالات من هذا النوع في الفترة'); return }
+      const sheets = []
+      if (!sourceId && kTotals.length > 1) {
+        sheets.push(<ReferralsSummarySheet key="sum" kind={kind} totals={kTotals} visits={new Set(lines.map((l) => l.visit_key)).size}
+          from={range.from} to={range.to} printedAt={printedAt} />)
+      }
+      for (const t of pickTotals) {
+        const vs = visits.filter((v) => String(v.sourceId) === String(t.source_id))
+          .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+        sheets.push(<ReferralsSourceSheet key={t.source_id} kind={kind} source={t.source} visits={vs} from={range.from} to={range.to} printedAt={printedAt} />)
+      }
+      const who = chosenName || onlyOne
+      const stampPart = range.from === range.to ? range.from : `${range.from}_${range.to}`
+      const kindPart = kind === 'all' ? '' : `-${REFERRAL_KINDS.find((x) => x.key === kind).title.replace(/ /g, '-')}`
+      await sheetPdf(sheets, `${REFERRALS_TITLE.replace(/ /g, '-')}${kindPart}${who ? `-${who.replace(/[\\/:*?"<>|\s]+/g, '_')}` : ''}-${stampPart}.pdf`)
+    } catch (ex) { showToast(`تعذّر إنشاء الـ PDF: ${ex.message}`) } finally { setPdfBusy(false) }
   }
   const pick = (k) => set(k === 'custom'
     ? { period: 'custom', from: range.from, to: range.to }
@@ -304,7 +344,7 @@ export default function ClinicReferrals() {
 
       {err ? <p className="error">{err}</p> : !data ? <p className="empty">جارٍ التحميل…</p> : (
         <>
-          {/* ١) كم لنا؟ */}
+          {/* 1) كم لنا؟ */}
           <section className="refx-hero" aria-label="المستحقّ">
             <div className="refx-hero-main">
               <span className="refx-hero-label">المستحقّ لنا على {whom}</span>
@@ -322,14 +362,40 @@ export default function ClinicReferrals() {
               </ul>
             )}
             <div className="refx-hero-actions">
-              <button type="button" disabled={exporting || scoped.length === 0} onClick={doExport}>
-                {exporting ? 'جارٍ التصدير…' : chosenName || onlyOne ? 'كشف الحساب (إكسل)' : 'كشف كلّ الجهات (إكسل)'}
-              </button>
+              <div className="refx-export">
+                <button type="button" disabled={exporting || scoped.length === 0} onClick={doExport}>
+                  {exporting ? 'جارٍ التصدير…' : chosenName || onlyOne ? 'كشف الحساب (إكسل)' : 'كشف كلّ الجهات (إكسل)'}
+                </button>
+                {/* PDF بنوعه: قائمةٌ منسدلة، وبجانب كلّ نوعٍ مبلغه للجهة المختارة (والنوع الفارغ معطّل) */}
+                <div className="refx-pdf">
+                  <button type="button" className="secondary" disabled={pdfBusy || scoped.length === 0} aria-haspopup="menu"
+                    aria-expanded={pdfMenu} onClick={() => setPdfMenu((v) => !v)}>
+                    {pdfBusy ? 'جارٍ إنشاء الـ PDF…' : 'PDF ▾'}
+                  </button>
+                  {pdfMenu && (
+                    <>
+                      <div className="refx-pdf-backdrop" onClick={() => setPdfMenu(false)} />
+                      <ul className="refx-pdf-menu" role="menu">
+                        {[['visit', 'المعاينات والمراجعات'], ['procedure', 'الإجراءات'], ['iron', 'خدمات العيادة'], ['all', 'كلّ الأنواع']].map(([k, label]) => {
+                          const amt = kindAmount(k)
+                          return (
+                            <li key={k} role="none">
+                              <button type="button" role="menuitem" disabled={amt <= 0} onClick={() => doPdf(k)}>
+                                <span>{label}</span><Money value={amt} className="refx-pdf-amt" />
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </div>
               <span className="refx-hero-hint">الملفّ الذي يُرسل للجهة: كلّ زيارةٍ برقم ورقتها.</span>
             </div>
           </section>
 
-          {/* ٢) على أيّ جهة؟ — حين تكون أكثر من جهة في الفترة */}
+          {/* 2) على أيّ جهة؟ — حين تكون أكثر من جهة في الفترة */}
           {totals.length > 1 && (
             <div className="refx-sources" role="group" aria-label="الجهة">
               <button type="button" aria-pressed={!sourceId} className={`refx-source${!sourceId ? ' is-on' : ''}`}
@@ -356,7 +422,7 @@ export default function ClinicReferrals() {
             </div>
           )}
 
-          {/* ٣) على مَن؟ — كشف الحساب يوماً بيوم */}
+          {/* 3) على مَن؟ — كشف الحساب يوماً بيوم */}
           {scoped.length > 0 && (
             <section className="card refx-list" aria-label="الزيارات">
               <div className="refx-list-head">

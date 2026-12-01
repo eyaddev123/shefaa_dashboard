@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, todayLocal } from '../api.js'
+import { api, todayLocal, fmtDay, fmtMonth } from '../api.js'
 import { matchesAr } from '../arabic-search.js'
 import { fmtClock, clockTitle } from '../components/Punctuality.jsx'
-import { accountLines, partsOf, salaryPatientsOf } from '../pay-parts.js'
+import { accountLines, partsOf, salaryPatientsOf, workedDays, procOnlyOfNote } from '../pay-parts.js'
+import { useToast } from '../action-feedback.jsx'
 
 // ═══ حسابات الدكاترة — لشهر أو يوم أو فترة ═══
 // صفحة «تقارير الدكاترة» وتبويب «حسابات الدكاترة» في صندوق العيادات يعرضان هذا نفسه.
@@ -13,8 +14,8 @@ import { accountLines, partsOf, salaryPatientsOf } from '../pay-parts.js'
 // الفترة في الرابط (?month= · ?day= · ?from=&to=)؛ البحث والترتيب في الصفحة وحدها.
 
 // المبالغ بالليرة الكاملة (الأسعار بالمئات — الكسر ضجيج)، والنسب بمنزلةٍ عشرية واحدة
-const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY', { maximumFractionDigits: 0 })
-const fmtOne = (h) => Number(h || 0).toLocaleString('ar-SY', { maximumFractionDigits: 1 })
+const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 0 })
+const fmtOne = (h) => Number(h || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 1 })
 // «+١٦٬٠٠٠» و«−٦٠٬٠٠٠» — الإشارة نصّاً: toLocaleString يسبق السالب بعلامة اتجاه تُرسم شرطةً ثانية
 const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtNum(Math.abs(n))}`
 // «يوم واحد» · «يومان» · «٥ أيام» · «١١ يوماً» — ولا «·» بجانب رقمٍ هنديّ (يُقرأ صفراً)
@@ -25,33 +26,35 @@ const countText = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : `
 const procText = (n) => (n ? countText(n, 'إجراء واحد', 'إجراءان', 'إجراءات', 'إجراءً') : 'بلا إجراءات')
 const initial = (name) => String(name || '').replace(/^د\.\s*/, '').trim().charAt(0) || '؟'
 
-const shiftMonth = (m, n) => {
+export const shiftMonth = (m, n) => {
   const [y, mm] = m.split('-').map(Number)
   const d = new Date(Date.UTC(y, mm - 1 + n, 1))
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
-const shiftDay = (day, n) => {
+// السبت الذي يبدأ أسبوع اليوم (الأسبوع من السبت — قرار المستخدم 2026-10-30)
+export const weekStartOf = (day) => shiftDay(day, -((new Date(`${day}T12:00:00Z`).getUTCDay() + 1) % 7))
+export const shiftDay = (day, n) => {
   const [y, m, d] = day.split('-').map(Number)
   const x = new Date(Date.UTC(y, m - 1, d + n))
   return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}-${String(x.getUTCDate()).padStart(2, '0')}`
 }
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')
 // «تشرين الثاني ٢٠٢٦» و«الأربعاء ١١ تشرين الثاني» — منتصف النهار UTC فلا يقفز اليوم بفرق التوقيت
-const monthLabel = (m) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString('ar-SY', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-const dayLabel = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('ar-SY', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-const shortDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('ar-SY', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+const monthLabel = (m) => fmtMonth(m)
+const dayLabel = (d) => fmtDay(`${d}T12:00:00Z`, { weekday: true, year: false, utc: true })
+const shortDay = (d) => fmtDay(`${d}T12:00:00Z`, { year: false, utc: true })
 
 const MODES = [['month', 'شهر'], ['day', 'يوم'], ['custom', 'فترة']]
 const SORTS = [
   ['profit', 'الأعلى ربحاً', (a, b) => (b.diff ?? -Infinity) - (a.diff ?? -Infinity)],
   ['patients', 'الأكثر مرضى', (a, b) => b.patients - a.patients],
   ['late', 'الأكثر تأخيراً', (a, b) => (b.p?.lateRate ?? -1) - (a.p?.lateRate ?? -1) || (b.p?.late ?? 0) - (a.p?.late ?? 0)],
-  ['hours', 'الأكثر حضوراً', (a, b) => b.attendance.days - a.attendance.days || b.attendance.minutes - a.attendance.minutes],
+  ['hours', 'الأكثر حضوراً', (a, b) => workedDays(b.attendance) - workedDays(a.attendance) || b.attendance.minutes - a.attendance.minutes],
   ['name', 'أبجدياً', (a, b) => a.doctor.localeCompare(b.doctor, 'ar')],
 ]
-const hasActivity = (d) => d.patients > 0 || d.procedures > 0 || d.attendance.days > 0 || d.shifa > 0 || d.ironCount > 0
+const hasActivity = (d) => d.patients > 0 || d.procedures > 0 || workedDays(d.attendance) > 0 || d.shifa > 0 || d.ironCount > 0
   || (d.p && (d.p.scheduled > 0 || d.p.apologized > 0))
-const pct = (x) => `${Math.round(x * 100).toLocaleString('ar-SY')}٪`
+const pct = (x) => `${Math.round(x * 100).toLocaleString('ar-SY-u-nu-latn')}%`
 const minText = (m) => {
   const h = Math.floor(m / 60), r = m % 60
   return h ? `${fmtNum(h)} س${r ? ` ${fmtNum(r)} د` : ''}` : `${fmtNum(r)} د`
@@ -94,7 +97,7 @@ function PunctStrip({ p }) {
         {p.onTime > 0 && <span className="on" style={{ width: `${onW}%` }} />}
         {p.late > 0 && <span className="late" style={{ width: `${100 - onW}%` }} />}
       </div>
-      {/* بلا «٠»: الصفر الهنديّ بجانب كلمة يُقرأ نقطة — فالجملة تُبنى على ما وقع */}
+      {/* بلا «0»: الصفر الهنديّ بجانب كلمة يُقرأ نقطة — فالجملة تُبنى على ما وقع */}
       <p className="dr-punct-sub">
         {p.late
           ? <>تأخّر في <b>{dayCount(p.late)}</b> من {fmtNum(p.actual)} — متوسّط التأخير <b>{minText(p.avgLate)}</b></>
@@ -127,7 +130,7 @@ function useAccounts(query) {
 }
 
 // حقل تاريخٍ بنصٍّ عربيّ: الحقل الأصليّ شفّافٌ فوق النصّ، والضغط يفتح منتقي المتصفّح
-function DateField({ type, value, label, onChange, min }) {
+export function DateField({ type, value, label, onChange, min }) {
   return (
     <label className="dr-date">
       <span>{label}</span>
@@ -140,13 +143,34 @@ function DateField({ type, value, label, onChange, min }) {
   )
 }
 
-function PeriodBar({ mode, cur, curDay, from, to, data, set }) {
+// modes: الأوضاع المعروضة (الرواتب والأجور: شهر وفترة وحدهما)
+// 'week' (أعمالي عند الطبيب، 2026-11-18): curDay = سبت الأسبوع، والسهمان ±7، والمنتقي أيّ يومٍ ⇒ سبته
+export function PeriodBar({ mode, cur, curDay, from, to, data, set, modes = MODES }) {
   const pickMode = (m) => set(m === 'day' ? { day: data?.today || todayLocal() }
+    : m === 'week' ? { week: weekStartOf(data?.today || todayLocal()) }
     : m === 'custom' ? { from: data?.from || todayLocal(), to: data?.to || todayLocal() } : {})
+  if (mode === 'week') return (
+    <div className="dr-period">
+      <div className="dr-seg" role="group" aria-label="الفترة">
+        {modes.map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={mode === k} className={mode === k ? 'is-on' : ''}
+            onClick={() => pickMode(k)}>{label}</button>
+        ))}
+      </div>
+      <div className="dr-nav" role="group" aria-label="الأسبوع">
+        <button type="button" className="dr-step" disabled={!curDay} onClick={() => set({ week: shiftDay(curDay, -7) })}
+          aria-label="الأسبوع السابق">›</button>
+        <DateField type="date" value={curDay} label={curDay ? `${shortDay(curDay)} – ${shortDay(shiftDay(curDay, 6))}` : '…'}
+          onChange={(v) => set({ week: weekStartOf(v) })} />
+        <button type="button" className="dr-step" disabled={!curDay} onClick={() => set({ week: shiftDay(curDay, 7) })}
+          aria-label="الأسبوع التالي">‹</button>
+      </div>
+    </div>
+  )
   return (
     <div className="dr-period">
       <div className="dr-seg" role="group" aria-label="الفترة">
-        {MODES.map(([k, label]) => (
+        {modes.map(([k, label]) => (
           <button key={k} type="button" aria-pressed={mode === k} className={mode === k ? 'is-on' : ''}
             onClick={() => pickMode(k)}>{label}</button>
         ))}
@@ -184,21 +208,23 @@ function Summary({ data, active }) {
   const absent = active.reduce((n, d) => n + (d.p?.absent || 0), 0)
   const apologized = active.reduce((n, d) => n + (d.p?.apologized || 0), 0)
   const appt = active.filter((d) => d.p?.appointmentsBased).length
-  const days = active.reduce((s, d) => s + d.attendance.days, 0)
+  const days = active.reduce((s, d) => s + workedDays(d.attendance), 0)
+  const procOnly = active.reduce((s, d) => s + (d.attendance.procOnlyDays || 0), 0)
   const minutes = active.reduce((s, d) => s + d.attendance.minutes, 0)
-  const present = active.filter((d) => d.attendance.days > 0).length
+  const present = active.filter((d) => workedDays(d.attendance) > 0).length
   return (
     <div className="dr-summary">
       <div className="dr-stat">
         <span className="dr-stat-lbl">الحضور</span>
         <strong className="dr-stat-val">{days ? daysText(days) : '—'}</strong>
-        <span className="dr-stat-sub" title={minutes ? clockTitle(minutes) : undefined}>{minutes ? `${hoursText(minutes)} عمل` : 'لا ساعات مسجّلة'}</span>
+        <span className="dr-stat-sub" title={minutes ? clockTitle(minutes) : undefined}>{minutes ? `${hoursText(minutes)} عمل` : 'لا ساعات مسجّلة'}
+          {procOnly > 0 && <> · {procOnlyOfNote(procOnly)}</>}</span>
         {present > 0 && <span className="dr-stat-foot">حضر {present === 1 ? 'دكتورٌ واحد' : present === 2 ? 'دكتوران' : `${fmtNum(present)} ${present <= 10 ? 'دكاترة' : 'دكتوراً'}`}</span>}
       </div>
       <div className="dr-stat">
         <span className="dr-stat-lbl">المرضى</span>
         <strong className="dr-stat-val">{fmtNum(t.patients)}</strong>
-        <span className="dr-stat-sub">كشفٌ منتهٍ</span>
+        <span className="dr-stat-sub">من حضر وقُطع وصله</span>
         <span className="dr-stat-foot">ومعها {procText(t.procedures)}</span>
       </div>
       <div className="dr-stat">
@@ -212,7 +238,7 @@ function Summary({ data, active }) {
         <strong className="dr-stat-val">{fmtNum(t.due)}<small> ل.س</small></strong>
         <span className="dr-stat-sub">رواتب {fmtNum(t.salary)}</span>
         <span className="dr-stat-foot">{t.procDoctor > 0 || t.ironDoctor > 0
-          ? ['وحصصهم من', t.procDoctor > 0 && `الإجراءات ${fmtNum(t.procDoctor)}`, t.ironDoctor > 0 && `${t.procDoctor > 0 ? 'و' : ''}الحديد ${fmtNum(t.ironDoctor)}`].filter(Boolean).join(' ')
+          ? ['وحصصهم من', t.procDoctor > 0 && `الإجراءات ${fmtNum(t.procDoctor)}`, t.ironDoctor > 0 && `${t.procDoctor > 0 ? 'و' : ''}خدمات العيادة ${fmtNum(t.ironDoctor)}`].filter(Boolean).join(' ')
           : 'بلا حصص من الإجراءات'}</span>
       </div>
       {data.punct && (
@@ -299,8 +325,9 @@ function DoctorCard({ d, share, link }) {
       <div className="dr-figs">
         <div className="dr-fig">
           <span className="dr-fig-lbl">الحضور</span>
-          <strong>{a.days ? daysText(a.days) : '—'}</strong>
-          <span className="dr-fig-sub" title={a.minutes ? clockTitle(a.minutes) : undefined}>{a.minutes ? hoursText(a.minutes) : a.days ? 'بلا ساعات' : 'لم يحضر'}</span>
+          <strong>{workedDays(a) ? daysText(workedDays(a)) : '—'}</strong>
+          <span className="dr-fig-sub" title={a.minutes ? clockTitle(a.minutes) : undefined}>{a.minutes ? hoursText(a.minutes) : workedDays(a) ? 'بلا ساعات' : 'لم يحضر'}
+            {a.procOnlyDays > 0 && <> · {procOnlyOfNote(a.procOnlyDays)}</>}</span>
         </div>
         <div className="dr-fig">
           <span className="dr-fig-lbl">المرضى</span>
@@ -320,7 +347,7 @@ function DoctorCard({ d, share, link }) {
       <div className="dr-share" title="حصّته من دخل الشفاء في الفترة">
         <div className="dr-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}
           aria-label="حصّته من دخل الفترة"><span style={{ width: `${Math.max(share, share > 0 ? 2 : 0)}%` }} /></div>
-        <span className="dr-share-txt">{fmtOne(share)}٪ من دخل الفترة</span>
+        <span className="dr-share-txt">{fmtOne(share)}% من دخل الفترة</span>
       </div>
 
       {(a.noDeparture > 0 || a.onDuty > 0) && (
@@ -339,7 +366,34 @@ function DoctorCard({ d, share, link }) {
 }
 
 // linkDashboard: صفحة «تقارير الدكاترة» تفتح لوحة الدكتور من اسمه (بدل البروفايل للمشرفة في الصندوق)
-export function DoctorsTab({ canWrite, linkDashboard = false }) {
+// ═══ «أرباح الشفاء من الأطباء» PDF بكبسة (طلب المستخدم 2026-11-20): كلّ دكتور بنشاطٍ أو مستحقّ في الفترة،
+// الأعلى ربحاً أوّلاً — الورقة في components/reports/ProfitSheet.jsx، والمكتبات تُحمَّل عند الضغط وحده ═══
+function ProfitPdfButton({ data }) {
+  const [busy, setBusy] = useState(false)
+  const [toast, showToast] = useToast()
+  const run = async () => {
+    setBusy(true)
+    try {
+      const [{ sheetPdf }, sheet] = await Promise.all([import('../payroll-pdf.jsx'), import('../components/reports/ProfitSheet.jsx')])
+      const { default: ProfitSheet, profitRow, PROFIT_TITLE } = sheet
+      const rows = data.doctors.filter((d) => (d.due ?? 0) > 0 || hasActivity(d)).map(profitRow)
+        .sort((a, b) => b.profit - a.profit || a.doctor.localeCompare(b.doctor, 'ar'))
+      const now = new Date()
+      const printedAt = `${fmtDay(now)} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+      const period = data.month || (data.from === data.to ? data.from : `${data.from}_${data.to}`)
+      await sheetPdf(<ProfitSheet data={data} rows={rows} printedAt={printedAt} />, `${PROFIT_TITLE.replace(/ /g, '-')}-${period}.pdf`)
+    } catch (ex) { showToast(`تعذّر إنشاء الـ PDF: ${ex.message}`) } finally { setBusy(false) }
+  }
+  return (
+    <>
+      <button type="button" className="secondary dr-pdf" onClick={run} disabled={busy}>
+        {busy ? 'جارٍ إنشاء الـ PDF…' : 'أرباح الشفاء (PDF)'}</button>
+      {toast}
+    </>
+  )
+}
+
+export function DoctorsTab({ canWrite, linkDashboard = false, profitPdf = false }) {
   const [params, setParams] = useSearchParams()
   const month = /^\d{4}-\d{2}$/.test(params.get('month') || '') ? params.get('month') : null
   const day = isDay(params.get('day')) ? params.get('day') : null
@@ -411,6 +465,7 @@ export function DoctorsTab({ canWrite, linkDashboard = false }) {
               <span className="dr-count" aria-live="polite">
                 {searching ? `${fmtNum(shown.length)} من ${fmtNum(active.length)}` : `${fmtNum(active.length)} دكتور بنشاط`}
               </span>
+              {profitPdf && <ProfitPdfButton data={data} />}
             </div>
 
             {shown.length === 0 ? (
@@ -440,8 +495,8 @@ export function DoctorsTab({ canWrite, linkDashboard = false }) {
 
             {data.iron?.count > 0 && (
               <p className="dr-note iron-revenue">
-                جلسات الحديد ({fmtNum(data.iron.count)}) أدخلت للشفاء <strong>{fmtNum(data.iron.shifa)} ل.س</strong> خارج حساب الدكاترة —
-                فدخل الشفاء كلّه مع الحديد <strong>{fmtNum(data.revenue)} ل.س</strong>.
+                خدمات العيادة ({fmtNum(data.iron.count)} جلسة) أدخلت للشفاء <strong>{fmtNum(data.iron.shifa)} ل.س</strong> خارج حساب الدكاترة —
+                فدخل الشفاء كلّه مع الخدمات <strong>{fmtNum(data.revenue)} ل.س</strong>.
               </p>
             )}
             {data.noPay > 0 && (
@@ -474,7 +529,7 @@ export function DoctorsTab({ canWrite, linkDashboard = false }) {
                 <dt>الراتب</dt>
                 <dd>بإعداد الدكتور الحالي: مجموع ما اختير له من المرضى × سعر المريض، والأيام × اليومية، والساعات × سعر الساعة.</dd>
                 <dt>المستحقّ للدكتور</dt>
-                <dd>ما يُدفع له عن الفترة: راتبه بمكوّناته، ومعه حصّته من كلّ إجراءٍ قُبض في الفترة، وحصّته من جلسات الحديد.
+                <dd>ما يُدفع له عن الفترة: راتبه بمكوّناته، ومعه حصّته من كلّ إجراءٍ قُبض في الفترة، وحصّته من خدمات العيادة.
                   في وضع «يوم» هو حساب ذلك اليوم وحده، وتفصيله يوماً بيوم في لوحة الدكتور.</dd>
               </dl>
             </details>

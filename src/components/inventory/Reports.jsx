@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, fmtMoney, todayLocal } from '../../api.js'
-import { EmptyState, fmtDay, fmtQty, fmtSignedMoney, materialsCount } from './shared.jsx'
+import { EmptyState, costText, fmtDay, fmtQty, fmtSignedMoney, materialsCount } from './shared.jsx'
 
 const monthStart = () => `${todayLocal().slice(0, 8)}01`
 const GROUPS = [['material', 'المادة'], ['doctor', 'الدكتور'], ['procedure', 'الإجراء']]
@@ -88,13 +88,13 @@ function Consumption({ showToast, withCost }) {
                         {!r.is_active && <span className="badge sm" style={{ marginInlineStart: 6 }}>معطَّلة</span>}
                       </td>
                       <td className="num" data-label="الكمّية المستهلكة"><strong>{fmtQty(r.qty)}</strong> {r.unit}</td>
-                      <td className="num" data-label="في إجراءات">{r.lines.toLocaleString('ar-SY')}</td>
+                      <td className="num" data-label="في إجراءات">{r.lines.toLocaleString('ar-SY-u-nu-latn')}</td>
                       <td className="num" data-label="قيمة البيع">{fmtMoney(r.sale_value)}</td>
                       {withCost && (
                         <>
                           <td className="num" data-label="كلفة الشراء">
                             {r.cost_value === null ? <span className="inv-muted">بلا سعر شراء</span> : fmtMoney(r.cost_value)}
-                            {r.unit_cost !== null && <span className="inv-sub">{fmtMoney(r.unit_cost)} للوحدة</span>}
+                            {r.unit_cost !== null && <span className="inv-sub">{costText(r.unit_cost)} للوحدة</span>}
                           </td>
                           <td className={`num inv-margin${r.margin !== null && r.margin < 0 ? ' neg' : ''}`} data-label="الهامش">
                             {r.margin === null ? '—' : <bdi dir="rtl">{fmtSignedMoney(r.margin)}</bdi>}
@@ -166,7 +166,7 @@ function Purchases({ showToast }) {
                 </tr>
               ))}
               <tr className="rev-total-row">
-                <td colSpan={5} className="rt-title">الإجمالي{data.missing_cost ? <span className="inv-muted"> — {data.missing_cost.toLocaleString('ar-SY')} بلا سعر لا تدخل فيه</span> : ''}</td>
+                <td colSpan={5} className="rt-title">الإجمالي{data.missing_cost ? <span className="inv-muted"> — {data.missing_cost.toLocaleString('ar-SY-u-nu-latn')} بلا سعر لا تدخل فيه</span> : ''}</td>
                 <td className="num">{fmtMoney(data.total)}</td>
               </tr>
             </tbody>

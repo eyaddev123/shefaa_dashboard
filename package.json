@@ -28,9 +28,17 @@
     "test:procedure-only": "node test/procedure-only-check.mjs",
     "test:call-flow": "node test/call-flow-display-check.mjs",
     "test:share-pause": "node test/share-pause-check.mjs",
-    "test:patient-scope": "node test/patient-scope-check.mjs"
+    "test:patient-scope": "node test/patient-scope-check.mjs",
+    "test:payroll-open": "node test/payroll-open-day-check.mjs",
+    "test:iphone": "node test/iphone-doctor-sheet-check.mjs",
+    "test:doctor-remove": "node test/doctor-remove-check.mjs",
+    "test:usual": "node test/usual-materials-check.mjs",
+    "test:prices": "node test/my-prices-check.mjs",
+    "test:pre-arrival": "node test/pre-arrival-check.mjs"
   },
   "dependencies": {
+    "html2canvas": "1.4.1",
+    "jspdf": "2.5.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0"

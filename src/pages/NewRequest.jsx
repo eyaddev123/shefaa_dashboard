@@ -144,10 +144,10 @@ export default function NewRequest() {
       )}
 
       <form onSubmit={submit}>
-        {/* ١ — بيانات الطلب */}
+        {/* 1 — بيانات الطلب */}
         <div className="card">
           <h3 style={{ justifyContent: 'space-between' }}>
-            ١ · بيانات الطلب
+            1 · بيانات الطلب
             {savedAt && !restored && <span className="draft-saved">يُحفظ تلقائياً ✓ {fmtDraftTime(savedAt)}</span>}
           </h3>
           <div className="inline" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
@@ -170,9 +170,9 @@ export default function NewRequest() {
           </div>
         </div>
 
-        {/* ٢ — المستفيدون */}
+        {/* 2 — المستفيدون */}
         <div className="card">
-          <h3>٢ · المستفيدون — فرد أو أكثر</h3>
+          <h3>2 · المستفيدون — فرد أو أكثر</h3>
           {!familyId && <p className="empty">اختر العائلة أولاً لعرض أفرادها</p>}
           {familyId && members.length === 0 && <p className="empty">لا أفراد مسجّلين على هذا الملف</p>}
           {members.length > 0 && (
@@ -182,7 +182,7 @@ export default function NewRequest() {
                        style={{
                          display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 600,
                          padding: '8px 14px', borderRadius: 10, cursor: 'pointer',
-                         border: `1.5px solid ${selected.includes(m.id) ? 'var(--teal-500)' : 'var(--grid)'}`,
+                         border: `1.5px solid ${selected.includes(m.id) ? 'var(--brand-500)' : 'var(--grid)'}`,
                          background: selected.includes(m.id) ? 'var(--primary-soft)' : 'transparent',
                        }}>
                   <input type="checkbox" style={{ minWidth: 'auto' }}
@@ -195,9 +195,9 @@ export default function NewRequest() {
           )}
         </div>
 
-        {/* ٣ — الجهة والكلفة المتوقعة */}
+        {/* 3 — الجهة والكلفة المتوقعة */}
         <div className="card">
-          <h3>٣ · الجهة والكلفة المتوقعة <span style={{ fontWeight: 500, fontSize: 12, color: 'var(--muted)' }}>(الكلفة أساس قرار المجلس وحسابات الخزينة)</span></h3>
+          <h3>3 · الجهة والكلفة المتوقعة <span style={{ fontWeight: 500, fontSize: 12, color: 'var(--muted)' }}>(الكلفة أساس قرار المجلس وحسابات الخزينة)</span></h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end', marginBottom: 12 }}>
             <div className="field" style={{ minWidth: 280 }}>
               <label htmlFor="np-party">الجهة التي سيُحوَّل إليها (إن كانت معروفة)</label>
@@ -245,9 +245,9 @@ export default function NewRequest() {
           </div>
         </div>
 
-        {/* ٤ — المرفقات */}
+        {/* 4 — المرفقات */}
         <div className="card">
-          <h3>٤ · المرفقات — تقارير طبية، وصفات، فواتير</h3>
+          <h3>4 · المرفقات — تقارير طبية، وصفات، فواتير</h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <button type="button" className="ghost" style={{ padding: '8px 16px', fontSize: 13 }}
                     onClick={() => fileInput.current?.click()}>

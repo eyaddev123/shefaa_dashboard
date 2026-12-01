@@ -3,13 +3,14 @@ import { api } from '../api.js'
 import { withTitle } from '../announce.js'
 import { callAudio, loadSettings } from '../call-audio.js'
 import { roomClip, CLIP_TEXT } from '../audio-clips.js'
+import { FULLSCREEN_EVENTS, toggleFullscreen } from '../fullscreen.js'
 // التخطيط مشتركٌ مع شاشة الدور (/order) — مصدرٌ واحد فلا تنحرف الشاشتان
 import { pickGrid, lastRowOffset, cardFonts, planChips, tierOf, chipMinPx, TIERS, SPECIALTY_FIT_MIN } from '../display-layout.js'
 
 // شبكة أمان فقط: البثّ المباشر (SSE) هو مصدر التحديث الفعلي، وهذه السحبة تُصلح
 // أي فرق لو انقطع الاتصال دون أن يلاحظ المتصفح
 const FALLBACK_REFRESH_MS = 60000
-const BANNER_MS = 12000          // مدة بقاء بطاقة النداء الكبيرة على الشاشة
+const BANNER_MS = 12000          // مدة بقاء شريط النداء على الشاشة
 const FLASH_MS = 3000            // وميض البطاقة عند تغيّر رقمها
 const QUIET_MS = 15000           // نافذة «التحديث الصامت»: تكفي سحبة اللوحة التي يُطلقها الحدث
 const OFFLINE_ALERT_MS = 120000  // بعد دقيقتين انقطاع: لافتة صريحة لا مؤشّر صغير
@@ -18,6 +19,17 @@ const DAILY_RELOAD_HOUR = 3      // إعادة تحميل مسكّرة: تتخل
 // تباعد متزايد لإعادة الاتصال: EventSource يعيد المحاولة بثبات، ونحن نتحكّم بها
 // بأنفسنا لأنّ رمز الجهاز قد يُرفض (401) فلا معنى لمحاولةٍ كل ثانية.
 const RETRY_MS = [1000, 2000, 5000, 10000, 30000]
+
+// ═══ بطاقة النداء: تغطّي الشاشة لحظة النداء (BANNER_MS) ثمّ تنسحب ═══
+// جُرّب شريطٌ مكان الترويسة (2026-11-29) فقال المستخدم «مو واضح أبداً» — النداء يُقرأ من آخر
+// الصالة، فعاد بملء الشاشة بتصميم «ليل الهلال» (حلقاتٌ تتّسع من الرقم). الشبكة تحتها لا تتغيّر.
+const BAND_OUT_MS = 520          // انسحاب بطاقة النداء قبل أن تُرفع
+const ROLL_MS = 900              // دوران الرقم: القديم يصعد والجديد يحلّ مكانه
+const BRAND_LINE = 'جمعية الشفاء الخيرية · داووا مرضاكم بالصدقة'
+
+// من يعاني حساسية الحركة (أو فحصٌ آليّ يطلبها): بلا انسحابٍ متدرّج — البطاقة تختفي فوراً
+const reducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ═══ المنتظرون المعروضون ═══
 // الحاضرون وحدهم (arrived): من حجز ولم يحضر ليس في الطابور بعد، وإظهاره يُربك
@@ -30,9 +42,16 @@ export const waitingOf = (b) => (b.queue || []).filter((q) => q.arrived)
 // حبّاتٌ زرقاء هادئة بأرقامهم فقط — بلا وميض. والحقل يغيب عن خادمٍ أقدم، فالغياب = لا أحد.
 export const returningOf = (b) => b.returning || []
 
-// ═══ بطاقةٌ باهتة بجملة: «انتهى الدوام» أو «الدكتور لم يصل بعد» ═══
-// العلمان محسوبان في الخادم (closed · awaiting_doctor) — لا منطق جديد يصل التلفاز القديم.
+// ═══ العيادة التي انتهى دوامها تغيب عن الصالة ═══
+// كانت تبقى باهتةً بـ«انتهى الدوام» إلى آخر اليوم؛ وقرار صاحب النظام (2026-11-29): «العيادة يلي
+// بتخلص ما تضل طالعة ع الشاشة». العلم closed محسوبٌ في الخادم، والتصفية هنا عند استلام اللوحة
+// (اللقطة والسحبة) فكلّ ما بعدها — التوزيع والمقاسات والوميض — يرى العيادات العاملة وحدها.
+export const withoutClosed = (d) => (d && d.board ? { ...d, board: d.board.filter((b) => !b.closed) } : d)
+
+// ═══ بطاقةٌ باهتة بجملة: «الدكتور لم يصل بعد» ═══
+// العلم محسوب في الخادم (awaiting_doctor) — لا منطق جديد يصل التلفاز القديم.
 // «لم يصل» = لا نداء في الجلسة بعد؛ أوّل نداءٍ يُعيد البطاقة طبيعيةً. والغياب (خادمٌ أقدم) = وصل.
+// (closed باقٍ في الشرط احتياطاً: التصفية أعلاه تُسقطه قبل أن يصل هنا.)
 export const dimmedOf = (b) => !!(b.closed || b.awaiting_doctor)
 
 // ═══ القياس بعد الرسم والتصغير المتدرّج ═══
@@ -59,6 +78,63 @@ const ReturnIcon = () => (
   </svg>
 )
 
+// ═══ الرقم الدوّار ═══
+// القديم يصعد ويخرج والجديد يصعد من تحته، ثمّ لا يبقى في الصفحة إلّا الجديد (فنصّ العنصر
+// سليمٌ لمن يقرؤه). أوّل رسمٍ بلا دوران. والقديم مطلق الموضع فلا يغيّر عرض الرقم ولا ارتفاعه
+// — مقاس الرقم داخلٌ في ميزانية cardFonts. useLayoutEffect لا useEffect: الصنف يُضاف قبل
+// أوّل رسمٍ للرقم الجديد، فلا يُرى لحظةً في مكانه ثمّ يقفز إلى بداية الحركة.
+function RollNumber({ value }) {
+  const last = useRef(value)
+  const [prev, setPrev] = useState(null)
+  useLayoutEffect(() => {
+    if (last.current === value) return undefined
+    const old = last.current
+    last.current = value
+    if (reducedMotion()) return undefined
+    setPrev({ v: old, k: Date.now() })
+    const t = setTimeout(() => setPrev(null), ROLL_MS)
+    return () => clearTimeout(t)
+  }, [value])
+  return (
+    <>
+      {prev && <span key={`o${prev.k}`} className="pd-roll pd-roll-out" aria-hidden="true">{prev.v}</span>}
+      <span key={`v${value}`} className={`pd-roll${prev ? ' pd-roll-in' : ''}`}>{value}</span>
+    </>
+  )
+}
+
+// ═══ الحبّات تنزلق إلى مقعدها الجديد ═══
+// بعد كلّ رسم: الحبّة التي تغيّر مكانها (نوديَ مَن قبلها، أو خرج مؤقتاً فانتقل صفّه) تُعاد
+// لحظةً إلى مكانها القديم ثمّ تنزلق إلى الجديد بـ transition الـ CSS — transform وحده، رخيصٌ
+// على معالج التلفاز. والجديدة تدخل بحركتها هي (pd-chip-in). offsetLeft/Top لا
+// getBoundingClientRect: لا يتأثّران بانزلاقٍ جارٍ فلا تتراكم الإزاحات.
+function useChipGlide(ref) {
+  const pos = useRef({})
+  useLayoutEffect(() => {
+    const box = ref.current
+    const seen = {}
+    const calm = reducedMotion()
+    if (box) {
+      const els = box.querySelectorAll('[data-k]')
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i]
+        const k = el.getAttribute('data-k')
+        const x = el.offsetLeft
+        const y = el.offsetTop
+        seen[k] = [x, y]
+        const was = pos.current[k]
+        if (!was || calm || (was[0] === x && was[1] === y)) continue
+        el.style.transition = 'none'
+        el.style.transform = `translate(${was[0] - x}px, ${was[1] - y}px)`
+        el.getBoundingClientRect() // يثبّت النقطة الأولى قبل الانزلاق
+        el.style.transition = ''
+        el.style.transform = ''
+      }
+    }
+    pos.current = seen
+  })
+}
+
 // ═══ حبّات «التالي» و«بانتظار العودة» ═══
 // العدد محسوب من العرض (planChips) والمقاس من cardFonts — لا قياس بعد الرسم.
 // RTL: أوّل حبّة (التالي مباشرةً) في أقصى اليمين، وهي نفسها التي تُنادى بعدُ.
@@ -69,12 +145,14 @@ function UpcomingChips({ next, ret, fonts }) {
   const tier = TIERS[fonts.tier]
   const showNext = plan.next.length > 0
   const showRet = plan.ret.length > 0 || plan.retMore > 0
+  const boxRef = useRef(null)
+  useChipGlide(boxRef)
   // لا منتظرين ولا عائدين: لا صفّ إطلاقاً (ولا مكان محجوز داخل البطاقة)
   if (!showNext && !showRet) return null
   const nextChips = showNext && (
     <>
       {plan.next.map((n, i) => (
-        <span key={n} className={`pd-chip${i === 0 ? ' pd-chip-first' : ''}`}>{n}</span>
+        <span key={n} data-k={n} className={`pd-chip${i === 0 ? ' pd-chip-first' : ''}`}>{n}</span>
       ))}
       {/* dir=ltr: في سياق RTL تُرسم «+2» مقلوبةً «2+» */}
       {plan.nextMore > 0 && <span className="pd-chip pd-chip-more" dir="ltr">+{plan.nextMore}</span>}
@@ -82,14 +160,14 @@ function UpcomingChips({ next, ret, fonts }) {
   )
   const retChips = showRet && (
     <>
-      {plan.ret.map((n) => <span key={n} className="pd-chip pd-chip-return">{n}</span>)}
+      {plan.ret.map((n) => <span key={n} data-k={n} className="pd-chip pd-chip-return">{n}</span>)}
       {plan.retMore > 0 && <span className="pd-chip pd-chip-return pd-chip-more" dir="ltr">+{plan.retMore}</span>}
     </>
   )
   if (tier.merged) {
     // المكبوس: صفٌّ واحد بلا أيّ عنوان — اللون يفرّق العائدين عن التالين
     return (
-      <div className="pd-chips">
+      <div className="pd-chips" ref={boxRef}>
         <div className="pd-chip-row">
           {nextChips}
           {showNext && showRet && <span className="pd-chip-sep" />}
@@ -99,7 +177,7 @@ function UpcomingChips({ next, ret, fonts }) {
     )
   }
   return (
-    <div className="pd-chips">
+    <div className="pd-chips" ref={boxRef}>
       {showNext && tier.nextTitle && <div className="pd-chip-title">التالي</div>}
       {showNext && <div className="pd-chip-row">{nextChips}</div>}
       {showRet && (
@@ -117,8 +195,6 @@ function UpcomingChips({ next, ret, fonts }) {
 
 const two = (n) => String(n).padStart(2, '0')
 const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
-const AR_MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
-  'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول']
 
 export default function PublicDisplay() {
   const [data, setData] = useState(null)
@@ -127,6 +203,11 @@ export default function PublicDisplay() {
   const [offlineSince, setOfflineSince] = useState(null)
   const [audioReady, setAudioReady] = useState(false)
   const [banner, setBanner] = useState(null)
+  // ما يُعرض فعلاً من النداء: { card, out } — يتبع banner لكن بإيقاعٍ مرئيّ (دخول، تبديل، انسحاب)
+  const [band, setBand] = useState(null)
+  // خطّ الثواني تحت الساعة يمتلئ كلّ دقيقة بحركة CSS: يُضبط على الثانية الحاليّة مرّةً
+  // عند التحميل ثمّ يدور وحده — تغييره كلّ ثانية يُعيد تشغيل الحركة
+  const [secDelay] = useState(() => `-${new Date().getSeconds()}s`)
   const [settings, setSettings] = useState(() => loadSettings())
   const [showSettings, setShowSettings] = useState(false)
   const [now, setNow] = useState(() => new Date())
@@ -167,7 +248,7 @@ export default function PublicDisplay() {
   const deviceKey = new URLSearchParams(window.location.search).get('key') || ''
 
   const load = useCallback(
-    () => api.clinic.publicBoard().then((d) => { setData(d); setErr(null) }).catch((e) => setErr(e.message)),
+    () => api.clinic.publicBoard().then((d) => { setData(withoutClosed(d)); setErr(null) }).catch((e) => setErr(e.message)),
     [])
 
   // ── الساعة ──
@@ -192,13 +273,14 @@ export default function PublicDisplay() {
     // resize عند الدوران.
     const vv = typeof window !== 'undefined' ? window.visualViewport : null
     if (vv && vv.addEventListener) vv.addEventListener('resize', onResize)
-    document.addEventListener('fullscreenchange', onResize)
+    // ملء الشاشة: الحدث الحديث والقديم (webkit — تلفاز Chrome 66)
+    FULLSCREEN_EVENTS.forEach((ev) => document.addEventListener(ev, onResize))
     window.addEventListener('orientationchange', onResize)
     onResize()
     return () => {
       window.removeEventListener('resize', onResize)
       if (vv && vv.removeEventListener) vv.removeEventListener('resize', onResize)
-      document.removeEventListener('fullscreenchange', onResize)
+      FULLSCREEN_EVENTS.forEach((ev) => document.removeEventListener(ev, onResize))
       window.removeEventListener('orientationchange', onResize)
     }
   }, [])
@@ -338,7 +420,7 @@ export default function PublicDisplay() {
       es.addEventListener('snapshot', (ev) => {
         try {
           const snap = JSON.parse(ev.data)
-          setData(snap)
+          setData(withoutClosed(snap))
           setErr(null)
           // نعتمد عدّاد الخادم مرجعاً: أي حدث رقمه ≤ هذا خُدم قبل وصولنا فلا يُنطق
           if (Number.isInteger(snap.seq)) lastSeq.current = snap.seq
@@ -399,6 +481,24 @@ export default function PublicDisplay() {
     }
   }, [load, deviceKey, flashDoctor])
 
+  // ═══ إيقاع بطاقة النداء ═══
+  // banner يبقى كما هو (يُضبط بالنداء ويُرفع بالمؤقّت أو بـ refresh)، والبطاقة تتبعه:
+  //  • نداء: تظهر — ونداءٌ وهي ظاهرة يُبدّل محتواها في مكانها (بحركته)
+  //  • رُفع النداء: تنسحب (BAND_OUT_MS) ثمّ تُرفع. وحركة مخفّفة مطلوبة: تختفي فوراً.
+  const bandRef = useRef(band)
+  bandRef.current = band
+  const bandTimer = useRef(null)
+  useEffect(() => {
+    clearTimeout(bandTimer.current)
+    const cur = bandRef.current
+    if (banner) { setBand({ card: banner, out: false }); return }
+    if (!cur) return
+    if (reducedMotion()) { setBand(null); return }
+    setBand({ card: cur.card, out: true })
+    bandTimer.current = setTimeout(() => setBand(null), BAND_OUT_MS)
+  }, [banner])
+  useEffect(() => () => clearTimeout(bandTimer.current), [])
+
   // ── قفل السكون: الشاشة تُطفأ من نفسها بعد دقائق بلا لمس ──
   useEffect(() => {
     let lock
@@ -422,10 +522,8 @@ export default function PublicDisplay() {
 
   const patchSettings = (patch) => { callAudio.setSettings(patch); setSettings({ ...callAudio.settings }) }
 
-  const goFullscreen = () => {
-    if (document.fullscreenElement) document.exitFullscreen?.()
-    else document.documentElement.requestFullscreen?.().catch(() => {})
-  }
+  // ⛶: بالاسم الحديث أو القديم (webkit) — Chrome 66 لا يعرف إلا القديم. انظر fullscreen.js
+  const goFullscreen = () => { toggleFullscreen() }
 
   // ═══ الشبكة والمقاسات: تُحسب من مقاس الشبكة المقيس لا من النافذة ═══
   const docCount = data?.board?.length || 0
@@ -469,7 +567,7 @@ export default function PublicDisplay() {
   // والمفتاح محفوظٌ مع الدرجات (لا تصفيرٌ في أثرٍ منفصل) فلا يقيس أثرٌ درجاتٍ بائتة.
   const fitKey = `${gridBox.w}x${gridBox.h}|${viewW}|${fonts ? `${fonts.specialty}/${fonts.doctor}` : 0}|${
     (data?.board || []).map((b) => `${b.specialty}/${b.doctor_name}`).join(',')}|${
-    banner ? `${banner.seq}/${banner.patient_name}` : ''}|${fontTick}`
+    band ? `${band.card.seq}/${band.card.patient_name}` : ''}|${fontTick}`
   const fitSteps = fit.key === fitKey ? fit.steps : {}
   useLayoutEffect(() => {
     if (fit.key !== fitKey) { setFit({ key: fitKey, steps: {} }); return }
@@ -492,7 +590,7 @@ export default function PublicDisplay() {
 
   const offlineLong = offlineSince && Date.now() - offlineSince > OFFLINE_ALERT_MS
   const clock = `${two(now.getHours())}:${two(now.getMinutes())}`
-  const dateText = `${AR_DAYS[now.getDay()]} ${now.getDate()} ${AR_MONTHS[now.getMonth()]} ${now.getFullYear()}`
+  const dateText = `${AR_DAYS[now.getDay()]} ${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear()}`
 
   return (
     <div className="pd-root" dir="rtl" ref={rootRef} style={viewH ? { height: `${viewH}px` } : undefined}>
@@ -511,11 +609,16 @@ export default function PublicDisplay() {
 
       <header className="pd-head">
         <div className="pd-brand">
-          <span className="pd-logo">🏥</span>
-          <span className="pd-title">مجمع عيادات الشفاء الطبي</span>
+          <img className="pd-logo-img" src="/brand/logo-white.png" alt="" />
+          <span className="pd-titles">
+            <span className="pd-title">مجمع عيادات الشفاء الطبي</span>
+            <span className="pd-sub">{BRAND_LINE}</span>
+          </span>
         </div>
         <div className="pd-clock">
-          <div className="pd-time">{clock}</div>
+          <div className="pd-time" dir="ltr"><RollNumber value={clock} /></div>
+          {/* خطّ الثواني: يمتلئ كلّ دقيقة — علامة حياةٍ هادئة للشاشة */}
+          <div className="pd-sec"><i style={{ animationDelay: secDelay }} /></div>
           <div className="pd-date">{dateText}</div>
         </div>
         <div className="pd-tools">
@@ -574,11 +677,13 @@ export default function PublicDisplay() {
               key={b.doctor_name}
               data-tier={fonts ? fonts.tier : tier}
               className={`pd-card ${flashing[b.doctor_name] ? 'pd-flash' : ''} ${
-                banner && banner.doctor_name === b.doctor_name ? 'pd-card-active' : ''} ${
+                band && !band.out && band.card.doctor_name === b.doctor_name ? 'pd-card-active' : ''} ${
                 dimmedOf(b) ? 'pd-card-closed' : ''} ${!b.closed && b.awaiting_doctor ? 'pd-card-awaiting' : ''}`}
               /* أولى بطاقات الصفّ الأخير تُزاح لتوسيطه — الصفوف الكاملة بلا إزاحة */
-              style={offset && i === docCount - (docCount - (grid.rows - 1) * grid.cols)
-                ? { gridColumnStart: offset + 1 } : undefined}
+              /* --i: ترتيب دخول البطاقات عند فتح الشاشة (موجةٌ من اليمين) — بحدٍّ فلا يطول انتظار الأخيرة */
+              style={{ '--i': Math.min(i, 9),
+                ...(offset && i === docCount - (docCount - (grid.rows - 1) * grid.cols)
+                  ? { gridColumnStart: offset + 1 } : null) }}
             >
               <div className="pd-card-head">
                 {/* الاختصاص عنوانٌ بارز، واسم الدكتور تحته أصغر — يظهر ولا يُنطق أبداً.
@@ -594,21 +699,16 @@ export default function PublicDisplay() {
               {/* عند ضيق الارتفاع تُقلَّل الأسطر لا تُصغَّر الخطوط: يسقط «يُخدَم الآن»
                   أولاً، ثم تنتقل الغرفة بجانب الرقم مختصرةً إلى رقمها. فالغرفة —
                   ثانية الأهمية — تبقى مقروءةً بدل أن يقصّها الضيق فتختفي بلا أثر. */}
-              {/* ═══ «انتهى الدوام» ═══
-                  العلم يأتي محسوباً من الخادم (closed) — لا منطق جديد يصل
-                  متصفّح التلفاز القديم. والبطاقة تبقى إلى آخر اليوم باهتة:
-                  اختفاؤها يُقلق من ينتظر ويظنّ دكتوره أُلغي. */}
+              {/* «انتهى الدوام» لا يصل هنا: العيادة المنتهية تغيب عن الصالة (withoutClosed) */}
               <div className={`pd-current-wrap${fonts?.roomCompact ? ' pd-current-row' : ''}`}>
-                {b.closed ? (
-                  <div className="pd-closed">انتهى الدوام</div>
-                ) : b.awaiting_doctor ? (
-                  // كـ«انتهى الدوام» تماماً: بطاقةٌ باهتة وجملة — وأوّل نداءٍ يُعيدها طبيعية
+                {b.awaiting_doctor ? (
+                  // بطاقةٌ باهتة وجملة — وأوّل نداءٍ يُعيدها طبيعية
                   <div className="pd-closed pd-awaiting">الدكتور لم يصل بعد</div>
                 ) : (
                   <>
                     {fonts?.showLabel !== false && <div className="pd-label">يُخدَم الآن</div>}
                     <div className={`pd-number ${b.current ? '' : 'pd-dim'}`}>
-                      {b.current ? b.current.queue_number : '—'}
+                      <RollNumber value={b.current ? b.current.queue_number : '—'} />
                     </div>
                   </>
                 )}
@@ -634,22 +734,25 @@ export default function PublicDisplay() {
         </div>
       )}
 
-      {/* بطاقة النداء: تغطي الشاشة لحظة النداء ثم تنسحب تلقائياً */}
-      {banner && (
-        <div className="pd-banner" role="alert" aria-live="assertive">
-          <div className="pd-banner-inner">
+      {/* ═══ بطاقة النداء: تغطّي الشاشة لحظة النداء ثمّ تنسحب ═══
+          «ليل الهلال»: حلقاتٌ تتّسع من الرقم، والرقم كبيراً، واسم المريض تحته، ثمّ العيادة. */}
+      {band && (
+        <div className={`pd-banner${band.out ? ' pd-banner-out' : ''}`} role="alert" aria-live="assertive">
+          <div className="pd-rings" aria-hidden="true"><i /><i /><i /></div>
+          {/* المفتاح بالنداء: نداءٌ جديدٌ والبطاقة ظاهرة يُعيد حركة المحتوى */}
+          <div className="pd-banner-inner" key={band.card.seq != null ? band.card.seq : band.card.id}>
             <div className="pd-banner-label">نداء</div>
-            <div className="pd-banner-number">{banner.queue_number}</div>
+            <div className="pd-banner-number" dir="ltr">{band.card.queue_number}</div>
             {/* اسم المريض كتابةً لحظة النداء ولا يُنطق (الصوت كما هو) — قرار صاحبة النظام.
                 يغيب عن خادمٍ أقدم فلا سطر فارغ. والبطاقة تنسحب فلا يبقى على الشاشة. */}
-            {banner.patient_name && (
+            {band.card.patient_name && (
               <div className="pd-banner-name" data-fit="banner" data-fit-min="20" data-fit-lines="2"
-                style={fitStyle(fitSteps, 'banner')}>{banner.patient_name}</div>
+                style={fitStyle(fitSteps, 'banner')}>{band.card.patient_name}</div>
             )}
             <div className="pd-banner-dest">
-              {banner.room
-                ? <>يرجى التوجه إلى <b>العيادة {banner.room}</b></>
-                : <>يرجى التوجه إلى {withTitle(banner.doctor_name)}</>}
+              {band.card.room
+                ? <>يرجى التوجه إلى <b>العيادة {band.card.room}</b></>
+                : <>يرجى التوجه إلى {withTitle(band.card.doctor_name)}</>}
             </div>
           </div>
         </div>

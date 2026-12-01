@@ -163,7 +163,7 @@ function DecisionForm({ request, onSaved }) {
 
 // «مرّة واحدة»، «مرّتين»، «٣ مرّات»… «١١ مرّة»
 const timesAr = (n) => (n === 1 ? 'مرّة واحدة' : n === 2 ? 'مرّتين'
-  : `${n.toLocaleString('ar-SY')} ${n >= 3 && n <= 10 ? 'مرّات' : 'مرّة'}`)
+  : `${n.toLocaleString('ar-SY-u-nu-latn')} ${n >= 3 && n <= 10 ? 'مرّات' : 'مرّة'}`)
 
 // ═══ التوجيه إلى الجهة الخارجية — بعد القرار ═══
 // القرار رجع لموظف الإدخال: يثبّت الجهة (المقترحة مع الطلب غالباً)، ويطبع كتاب التحويل، ويُبلغ المستفيد.
@@ -298,7 +298,7 @@ export default function RequestDetail() {
         : r.decision_type === 'postponed'
           ? head + `أُجِّل النظر في ${ref}، وسنتواصل معكم.`
           : head + `تمت الموافقة على ${ref} — ${DECISION_TYPES[r.decision_type]}` +
-            (r.decision_value ? ` (${r.decision_type === 'percentage' ? Number(r.decision_value) + '٪' : fmtMoney(r.decision_value)})` : '') +
+            (r.decision_value ? ` (${r.decision_type === 'percentage' ? Number(r.decision_value) + '%' : fmtMoney(r.decision_value)})` : '') +
             (r.referred_at
               ? `.\nالرجاء الحضور إلى مقرّ الجمعية لاستلام كتاب التحويل إلى ${r.party_name}.`
               : `.\nالرجاء الحضور إلى مقرّ الجمعية.`)
@@ -485,7 +485,7 @@ export default function RequestDetail() {
               <div className={`decision-box ${r.decision_type === 'rejected' ? 'rejected' : ''}`}>
                 <strong>{DECISION_TYPES[r.decision_type]}</strong>
                 {r.decision_value != null && (
-                  <> — {r.decision_type === 'percentage' ? `${Number(r.decision_value)}٪` : fmtMoney(r.decision_value)}</>
+                  <> — {r.decision_type === 'percentage' ? `${Number(r.decision_value)}%` : fmtMoney(r.decision_value)}</>
                 )}
                 <p style={{ fontSize: 13, marginTop: 6 }}>{r.decision_text}</p>
                 <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>

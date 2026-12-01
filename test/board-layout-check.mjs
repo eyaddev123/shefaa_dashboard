@@ -77,6 +77,11 @@ const run = async () => {
   if (!up) { console.error('✖ لم يُقلع خادم Vite'); stop(); process.exit(1) }
 
   const browser = await chromium.launch()
+  // ★ فحوص التخطيط تقرأ الحالة الأخيرة لا منتصف الحركة: دخول البطاقات بشفافيّة ودوران الأرقام
+  // يجعلان القراءة رهينة التوقيت. فكلّ سياقٍ هنا بحركةٍ مخفّفة (prefers-reduced-motion) —
+  // والشاشة تحترمها بالحالة نفسها بلا حركة. وقسم «الحركة» أدناه يفحص المسار المتحرّك وحده.
+  const newCtx = browser.newContext.bind(browser)
+  browser.newContext = (o = {}) => newCtx({ reducedMotion: 'reduce', ...o })
   console.log('\n═══ فحص لوحة الصالة (متصفّح حقيقي، محاكاة Chrome 66) ═══\n')
 
   // BOARD_ONLY=call: أقسام النداء و«لم يصل» وحدها (للتكرار السريع) — الجولة الكاملة بلا متغيّر
@@ -423,7 +428,7 @@ const run = async () => {
         const waitingDocs = n === 1 ? [0] : [0, 2]
         const before = mkBoard(n, 3, 0, (i) => ({
           awaiting_doctor: waitingDocs.includes(i),
-          closed: n > 1 && i === 3,
+          closed: n > 1 && i === 3,   // تغيب عن الشاشة
           current: waitingDocs.includes(i) || (n > 1 && i === 3) ? null : { queue_number: 100 + i },
         }))
         const after = JSON.parse(JSON.stringify(before))
@@ -452,28 +457,24 @@ const run = async () => {
             closedFs: parseFloat(getComputedStyle(c).getPropertyValue('--pd-room')) || 0,
             msgIn: !msg || (mr.left >= cr.left - 1 && mr.right <= cr.right + 1 && mr.bottom <= cr.bottom + 1 && mr.height > 4
               && msg.scrollWidth <= msg.clientWidth + 1),
-            // «انتهى الدوام» كاملةً أيضاً: بجانب شارة العيادة في الصفّ المضغوط كانت تُقصّ
-            endedIn: (() => { const e = c.querySelector('.pd-closed:not(.pd-awaiting)'); if (!e) return true
-              const r = e.getBoundingClientRect(), w = c.querySelector('.pd-current-wrap').getBoundingClientRect()
-              return r.left >= w.left - 1 && r.right <= w.right + 1 && e.scrollWidth <= e.clientWidth + 1 })(),
             chips: c.querySelectorAll('.pd-chip').length, number: !!c.querySelector('.pd-number'),
             head: c.querySelector('.pd-specialty') ? c.querySelector('.pd-specialty').textContent : '',
           }
         }))
         const tag = `لم يصل ${w}×${h} ${n}د`
         const b0 = await read()
+        // ★ العيادة المنتهية (الرابعة) تغيب عن الصالة كلّياً — قرار صاحب النظام 2026-11-29
+        const heads = b0.map((c) => c.head)
+        ok(b0.length === (n > 1 ? n - 1 : n) && !b0.some((c) => c.ended) && !heads.includes(SPECIALTIES[3]),
+          `${tag}: ★ عيادةٌ انتهى دوامها ما زالت على الشاشة (${b0.length} بطاقة: ${heads.join('، ')})`)
         b0.forEach((c, i) => {
           if (waitingDocs.includes(i)) {
             ok(c.dim && c.awaiting && c.msgText === 'الدكتور لم يصل بعد', `${tag}: بطاقة ${i}: ليست باهتة بالجملة ${JSON.stringify(c)}`)
-            ok(c.opacity === b0.find((x) => x.ended)?.opacity || n === 1 && c.opacity === '0.45',
-              `${tag}: بطاقة ${i}: ★ التبهيت (${c.opacity}) غير «انتهى الدوام»`)
+            ok(c.opacity === '0.45', `${tag}: بطاقة ${i}: ★ التبهيت ${c.opacity} لا 0.45`)
             ok(c.chips === 0 && !c.number, `${tag}: بطاقة ${i}: حبّاتٌ أو رقمٌ في بطاقة «لم يصل»`)
             ok(c.msgIn, `${tag}: بطاقة ${i}: ★ الجملة مقصوصة أو خارج البطاقة`)
             ok(Math.abs(c.msgFs - c.closedFs) < 0.6, `${tag}: بطاقة ${i}: خطّ الجملة ${c.msgFs} ≠ «انتهى الدوام» ${c.closedFs}`)
             ok(!!c.head, `${tag}: بطاقة ${i}: الترويسة غابت`)
-          } else if (n > 1 && i === 3) {
-            ok(c.dim && c.ended && !c.awaiting, `${tag}: بطاقة ${i}: «انتهى الدوام» تغيّرت ${JSON.stringify(c)}`)
-            ok(c.endedIn, `${tag}: بطاقة ${i}: ★ «انتهى الدوام» مقصوصة`)
           } else {
             ok(!c.dim && !c.awaiting && c.number && c.chips > 0, `${tag}: بطاقة ${i}: العادية باهتة ${JSON.stringify(c)}`)
           }
@@ -494,7 +495,7 @@ const run = async () => {
           await page.waitForTimeout(800)
           const b2 = await read()
           ok(!b2[2].dim && !b2[2].awaiting && b2[2].chips > 0, `${tag}: ★ بعد «وصل الطبيب» بلا نداء بقيت باهتة ${JSON.stringify(b2[2])}`)
-          ok(!b2[0].awaiting && b2[3].ended, `${tag}: «وصل الطبيب» غيّر بطاقةً أخرى`)
+          ok(!b2[0].awaiting && b2.length === n - 1, `${tag}: «وصل الطبيب» غيّر بطاقةً أخرى أو أعاد المنتهية`)
         }
         ok(errors.length === 0, `${tag}: أخطاء صفحة: ${errors.join(' | ')}`)
         line.push(`${w}/${n}:${b0.filter((c) => c.awaiting).length}→${b1.filter((c) => c.awaiting).length}`)
@@ -572,6 +573,88 @@ const run = async () => {
       }
     }
     console.log(`  النداء بالاسم │ ${line.join('  ')}`)
+  }
+
+  // ═══ الحركة: المسار المتحرّك نفسه (بلا حركةٍ مخفّفة) ═══
+  // بقيّة الأقسام تقرأ الحالة الأخيرة بحركةٍ مخفّفة؛ هنا المسار الذي يراه التلفاز فعلاً:
+  //  ★ بطاقة النداء تغطّي الشاشة، والبطاقات تحتها لا تتحرّك ولا تصغر طوال الحركة
+  //  ★ الرقم الدوّار ينتهي برقمٍ واحد (لا يبقى القديم معلّقاً)، والحبّات تنزلق بلا خطأ
+  //  ★ رفع النداء (دخل المريض: refresh بمعرّفه) يسحب البطاقة
+  {
+    const ctx = await newCtx({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'no-preference' })
+    await ctx.addInitScript(fakeES, mkBoard(4, 4))
+    const page = await ctx.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    // بعد النداء: العيادة الأولى رقمها 17 وتقدّم دورها — كما يُرجعه الخادم
+    const next = mkBoard(4, 4)
+    next.board[0].current = { queue_number: 17 }
+    next.board[0].queue = next.board[0].queue.slice(1)
+    await page.route('**/api/public/clinic/board', (r) => r.fulfill({ json: next }))
+    await page.goto(`${BASE}/display?key=test`, { waitUntil: 'load' })
+    await page.evaluate(() => (document.fonts ? document.fonts.ready.then(() => 0) : 0))
+    await page.waitForTimeout(1800)   // دخول البطاقات (≤ ٩ × ٦٠ms + ٧٠٠ms)
+    const rects = () => page.evaluate(() => [...document.querySelectorAll('.pd-card')]
+      .map((c) => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(',') }).join('|'))
+    const before = await rects()
+    await page.evaluate(() => window.__sse.emit('call', { id: 555, queue_number: 17, room: '1',
+      doctor_name: 'د. ضياء الدين المنقل 1', specialty: 'عينية', patient_name: 'سمير خالد الحسن', seq: 99, repeat: false }))
+    const mid = []
+    for (const gap of [150, 300, 450]) { await page.waitForTimeout(gap); mid.push(await rects()) }   // عند ١٥٠ و٤٥٠ و٩٠٠ms
+    await page.waitForTimeout(1200)
+    const during = await page.evaluate(() => ({
+      band: (() => { const b = document.querySelector('.pd-banner:not(.pd-banner-out)'); if (!b) return false
+        const r = b.getBoundingClientRect(); return r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight })(),
+      rings: document.querySelectorAll('.pd-rings i').length,
+      num: document.querySelector('.pd-card .pd-number').textContent,
+      rolls: document.querySelectorAll('.pd-card .pd-roll-out').length,
+    }))
+    ok(during.band, 'الحركة: بطاقة النداء لم تغطِّ الشاشة')
+    ok(during.rings === 3, `الحركة: حلقات النداء ${during.rings} لا 3`)
+    ok(mid.every((m) => m === before), 'الحركة: ★ تحرّكت البطاقات تحت بطاقة النداء')
+    ok(during.num === '17' && during.rolls === 0, `الحركة: الرقم الدوّار لم ينتهِ برقمٍ واحد («${during.num}»، ${during.rolls} معلّق)`)
+    await page.evaluate(() => window.__sse.emit('refresh', { appointment_id: 555 }))
+    await page.waitForTimeout(1100)   // BAND_OUT_MS
+    const after = await page.evaluate(() => ({
+      band: !!document.querySelector('.pd-banner'),
+    }))
+    ok(!after.band, 'الحركة: بطاقة النداء بقيت بعد دخول المريض')
+    ok((await rects()) === before, 'الحركة: ★ البطاقات لم تعد كما كانت بعد النداء')
+    ok(errors.length === 0, `الحركة: أخطاء صفحة: ${errors.join(' | ')}`)
+    console.log(`  الحركة │ نداء بملء الشاشة ${during.band ? '✓' : '✖'} · حلقات ${during.rings} · انسحب ${after.band ? '✖' : '✓'} · رقم ${during.num} · بطاقات ثابتة ${mid.every((m) => m === before) ? '✓' : '✖'}`)
+    await ctx.close()
+  }
+
+  // ═══ ⛶ ملء الشاشة على Chrome 66: الاسم القديم (webkit) وحده ═══
+  // requestFullscreen/fullscreenElement بلا بادئة جاءت في Chrome 71؛ التلفاز على 66 فكان الزرّ
+  // لا يفعل شيئاً بصمت (بلاغ 2026-11-29). نحذف الحديث ونُبقي webkit، ونتأكّد أنّ الزرّ يناديه
+  // وأنّ الخروج بالاسم القديم أيضاً.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+    await ctx.addInitScript(fakeES, mkBoard(4, 3))
+    await ctx.addInitScript(() => {
+      window.__fs = []
+      delete Element.prototype.requestFullscreen
+      delete Document.prototype.exitFullscreen
+      Object.defineProperty(Document.prototype, 'fullscreenElement', { get: () => undefined, configurable: true })
+      let on = null
+      Object.defineProperty(Document.prototype, 'webkitFullscreenElement', { get: () => on, configurable: true })
+      Element.prototype.webkitRequestFullscreen = function () { window.__fs.push('in'); on = this; document.dispatchEvent(new Event('webkitfullscreenchange')) }
+      Document.prototype.webkitExitFullscreen = function () { window.__fs.push('out'); on = null; document.dispatchEvent(new Event('webkitfullscreenchange')) }
+    })
+    const page = await ctx.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto(`${BASE}/display?key=test`, { waitUntil: 'load' })
+    await page.waitForTimeout(700)
+    const btn = page.locator('.pd-icon-btn[title="ملء الشاشة"]')
+    await btn.click(); await page.waitForTimeout(150)
+    await btn.click(); await page.waitForTimeout(150)
+    const fs = await page.evaluate(() => window.__fs.join(','))
+    ok(fs === 'in,out', `⛶ Chrome 66: ★ الزرّ لم ينادِ webkitRequestFullscreen ثمّ webkitExitFullscreen (${fs || 'لا شيء'})`)
+    ok(errors.length === 0, `⛶ Chrome 66: أخطاء صفحة: ${errors.join(' | ')}`)
+    console.log(`  ملء الشاشة │ Chrome 66 (webkit): ${fs || '—'}`)
+    await ctx.close()
   }
 
   // ═══ الترويسة: «مجمع عيادات الشفاء الطبي» سطرٌ واحد، لا يُقصّ ولا يلامس الساعة ═══
@@ -661,7 +744,7 @@ const run = async () => {
       // وأصنافٌ شرطيّة داخل ${…} (' pd-current-row') — فاتت الفحص فبقي margin-inline-start فيها منذ 10-17
       for (const m of src.matchAll(/['"`\s]((?:pd|od)-[-a-z0-9]*[a-z0-9])(?![-a-z0-9])/g)) cls.add(m[1])
     }
-    ok(cls.has('pd-banner-number') && cls.has('pd-title') && cls.has('pd-current-row') && cls.has('pd-offline-alert') && cls.size > 40,
+    ok(cls.has('pd-banner-number') && cls.has('pd-banner-out') && cls.has('pd-title') && cls.has('pd-current-row') && cls.has('pd-offline-alert') && cls.size > 40,
       `CSS الشاشة: جمع الأصناف من الشيفرة ناقص (${cls.size})`)
     const CLS = [...cls].map((c) => new RegExp(`\\.${c}(?![-a-z0-9])`))
     const isScreen = (sel) => CLS.some((re) => re.test(sel))

@@ -17,7 +17,7 @@ import { CC } from './cc-icons.jsx'
 // في بطاقةٍ كبيرة، فاللوحة تقوله كلاماً: ما هو صفرٌ يُحذف من السطر أو يصير جملة.
 
 const REFRESH_MS = 60000
-const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY', { maximumFractionDigits: 0 })
+const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 0 })
 function Money({ value }) {
   // سالبٌ بجانب رقمٍ هنديّ: bdi باتجاهٍ صريح كي لا تقفز الإشارة
   return <bdi dir="rtl" className="cc-money">{Number(value) === 0 ? 'صفر' : fmtNum(value)}<span className="cash-unit">ل.س</span></bdi>
@@ -80,7 +80,7 @@ function DayStats({ d }) {
           {d.procedures.unpaid > 0
             ? <span className="is-warn">بانتظار المحاسبة <b>{fmtNum(d.procedures.unpaid)}</b></span>
             : <span className="is-zero">{d.procedures.total ? 'كلّها محاسَبة' : 'لا إجراءات بعد'}</span>}
-          {d.iron?.count > 0 && <span className="is-strong">جلسات الحديد <b>{fmtNum(d.iron.count)}</b></span>}
+          {d.iron?.count > 0 && <span className="is-strong">خدمات العيادة <b>{fmtNum(d.iron.count)}</b></span>}
         </div>
       </Stat>
       {ap && (
@@ -251,7 +251,7 @@ function AlertsCard({ a, role }) {
           {unpaid.n > 0 && (
             <Alert icon={CC.receipt} title={<>{plural(unpaid.n, 'إجراء واحد', 'إجراءان', 'إجراءات', 'إجراءً')} بانتظار المحاسبة</>}>
               <Money value={unpaid.total} />
-              {canSeeEarnings(role) && <Link className="plain" to="/clinic/procedures?tab=earnings">المستحقات</Link>}
+              {canSeeEarnings(role) && <Link className="plain" to="/clinic/payroll">الرواتب والأجور</Link>}
             </Alert>
           )}
           {lowStock?.n > 0 && (

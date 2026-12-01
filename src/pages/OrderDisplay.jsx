@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { pickGrid, lastRowOffset } from '../display-layout.js'
+import { FULLSCREEN_EVENTS } from '../fullscreen.js'
 
 // ═══════════════════════════════════════════════════════════════════
 // شاشة «الدور» — ترتيب الانتظار كاملاً، للتلفاز الثاني
@@ -23,8 +24,6 @@ const RETRY_MS = [1000, 2000, 5000, 10000, 30000]
 
 const two = (n) => String(n).padStart(2, '0')
 const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
-const AR_MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
-  'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول']
 
 // ═══ مقاسات بطاقة الدور ═══
 // تختلف عن بطاقة النداء: هناك رقمٌ ضخم واحد، وهنا قائمةٌ تطول وتقصر. فالمقاس
@@ -69,9 +68,8 @@ export function visibleRows(listPx, itemFont, total) {
   return Math.max(1, capacity - 1)             // سطرٌ محجوزٌ لـ«+N»
 }
 
-// الأرقام العربية للترتيب: ١) ٢) ٣) — أوضح للقارئ العربي من 1) 2)
-const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
-const arNum = (n) => String(n).replace(/\d/g, (d) => AR_DIGITS[Number(d)])
+// الترتيب: 1) 2) 3) — أرقام النظام لاتينية كلّها (2026-11-16)
+const arNum = (n) => String(n)
 
 export default function OrderDisplay() {
   const [data, setData] = useState(null)
@@ -108,13 +106,14 @@ export default function OrderDisplay() {
     // visualViewport غائبة في أندرويد القديم — نفحص قبل الاستعمال
     const vv = typeof window !== 'undefined' ? window.visualViewport : null
     if (vv && vv.addEventListener) vv.addEventListener('resize', onResize)
-    document.addEventListener('fullscreenchange', onResize)
+    // ملء الشاشة: الحدث الحديث والقديم (webkit — تلفاز Chrome 66)
+    FULLSCREEN_EVENTS.forEach((ev) => document.addEventListener(ev, onResize))
     window.addEventListener('orientationchange', onResize)
     onResize()
     return () => {
       window.removeEventListener('resize', onResize)
       if (vv && vv.removeEventListener) vv.removeEventListener('resize', onResize)
-      document.removeEventListener('fullscreenchange', onResize)
+      FULLSCREEN_EVENTS.forEach((ev) => document.removeEventListener(ev, onResize))
       window.removeEventListener('orientationchange', onResize)
     }
   }, [])
@@ -260,7 +259,7 @@ export default function OrderDisplay() {
 
   const offlineLong = offlineSince && Date.now() - offlineSince > OFFLINE_ALERT_MS
   const clock = `${two(now.getHours())}:${two(now.getMinutes())}`
-  const dateText = `${AR_DAYS[now.getDay()]} ${now.getDate()} ${AR_MONTHS[now.getMonth()]} ${now.getFullYear()}`
+  const dateText = `${AR_DAYS[now.getDay()]} ${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear()}`
 
   return (
     <div className="pd-root" dir="rtl" style={viewH ? { height: `${viewH}px` } : undefined}>
@@ -272,7 +271,7 @@ export default function OrderDisplay() {
 
       <header className="pd-head">
         <div className="pd-brand">
-          <span className="pd-logo">🏥</span>
+          <img className="pd-logo-img" src="/brand/logo-white.png" alt="" />
           <span className="pd-title">الدور — مجمع عيادات الشفاء الطبي</span>
         </div>
         <div className="pd-clock">

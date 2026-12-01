@@ -1,10 +1,13 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
+import { Modal } from '../components/inventory/shared.jsx'
 import { loadPrinter, ticketFrom } from '../ticket-print.js'
 import { printViaHelper } from '../print-helper.js'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, APPOINTMENT_STATUSES, BOOKING_TYPES, VISIT_TYPES, REGULAR_VISIT_TYPES, PROCEDURE_ONLY, PRIORITIES, DELAY_CAUSES, WEEKDAYS, addDays, todayLocal, fmtMoney, fmtTime, toLatinDigits, cleanMobile, mobileError } from '../api.js'
+import { api, APPOINTMENT_STATUSES, STAFF_BOOKING_TYPES, VISIT_TYPES, REGULAR_VISIT_TYPES, PROCEDURE_ONLY, PRIORITIES, DELAY_CAUSES, WEEKDAYS, addDays, todayLocal, fmtMoney, fmtTime, fmtDay, toLatinDigits, cleanMobile, mobileError } from '../api.js'
 import MobileInput from '../components/MobileInput.jsx'
+import { openNoShowWhatsApp, NoShowHistoryBadge } from '../components/NoShowWhatsApp.jsx'
+import TimeChangeNotice from '../components/TimeChangeNotice.jsx'
 import { usePatientSearch, PatientDropdown, SameNameConfirm, MobileUpdateAsk, blockedName, nameCharsError } from '../components/PatientPicker.jsx'
 import { AttendanceBadge, urgentRowClass, isAttendanceSession, usePolling, fmtClock, FlowModeTag, FLOW_MODE_LABELS,
   AttendanceNumber, turnLabel, fmtTimeOfDay } from '../attendance-ui.jsx'
@@ -343,6 +346,13 @@ function BookingForm({ sessionId, slotTime, fees, onBooked, onCancel, urgent = f
             <span className="candidate-meta">
               {picked.mobile ? <span dir="ltr">{picked.mobile}</span> : 'بلا موبايل'}
             </span>
+            {/* «غاب سابقاً» لحظة الاختيار: الموظفة تعرف قبل أن تحجز (للعلم — لا يمنع) */}
+            {picked.no_shows?.count > 0 && (
+              <div className="nsw-picked-warn" role="note">
+                <NoShowHistoryBadge count={picked.no_shows.count} />{' '}
+                — آخر مرّة يوم {fmtDay(`${picked.no_shows.last_day}T12:00:00Z`, { weekday: true, year: false, utc: true })} عند د. {picked.no_shows.last_doctor}
+              </div>
+            )}
           </div>
           <button type="button" className="ghost" onClick={undoPick}>تراجع — ليس هو</button>
         </div>
@@ -373,7 +383,7 @@ function BookingForm({ sessionId, slotTime, fees, onBooked, onCancel, urgent = f
           <div className="field">
             <label>طريقة الحجز</label>
             <select value={form.booking_type} onChange={set('booking_type')}>
-              {Object.entries(BOOKING_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {Object.entries(STAFF_BOOKING_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
         )}
@@ -919,13 +929,26 @@ function FlowModeMismatch({ data, onChanged, onError }) {
 // بعرض الصفحة **تحت** الصفّ (AttendanceBookingForm) — نفس النموذج بلا تغيير.
 
 // بطاقة الحجز: الزرّان فقط
-function AttendanceBookingCard({ acceptsUrgent, open, onOpen }) {
+function AttendanceBookingCard({ acceptsUrgent, open, onOpen, data }) {
+  // ═══ السعة (فرع online-booking): عند بلوغها يختفي «حجز جديد» ويبقى «حجز فوري» — الخادم هو الحارس (SESSION_FULL) ═══
+  const cap = data.capacity == null ? null : Number(data.capacity)
+  const used = Number(data.capacity_used) || 0
+  const full = cap != null && used >= cap
+  const onlineCap = Number(data.online_capacity) || 0
   return (
     <div className="card attn-compact">
       <h3>حجز دور</h3>
       <p className="attn-compact-hint">حجزُ مكانٍ لا وقت — الدور بترتيب الحضور</p>
+      {(cap != null || onlineCap > 0) && (
+        <p className={`ob-cap-line${full ? ' is-full' : ''}`}>
+          {cap != null ? <>المحجوز <b>{used}</b> من <b>{cap}</b></> : <>المحجوز <b>{used}</b></>}
+          {onlineCap > 0 && <> · الموقع <b>{Number(data.online_used) || 0}</b> من <b>{onlineCap}</b></>}
+        </p>
+      )}
       <div className="attn-compact-actions">
-        <button disabled={!!open} onClick={() => onOpen('normal')}>+ حجز جديد</button>
+        {full
+          ? <span className="ob-cap-full">اكتمل العدد — الحجز الفوري وحده</span>
+          : <button disabled={!!open} onClick={() => onOpen('normal')}>+ حجز جديد</button>}
         {/* الخادم هو الحارس (DOCTOR_NO_URGENT) — الإخفاء تجميل */}
         {acceptsUrgent && <button className="urgent-btn" disabled={!!open} onClick={() => onOpen('urgent')}>حجز فوري</button>}
       </div>
@@ -970,7 +993,7 @@ function AttendanceCurrentCard({ current, returning = [], recalled, onRecalled, 
             <RecallButton apptId={current.id} onError={onError} onDone={onRecalled} />
             {recalled && (
               <div className="attn-compact-hint">
-                أُعيد النداء {new Date(recalled).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
+                أُعيد النداء {new Date(recalled).toLocaleTimeString('ar-SY-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}
               </div>
             )}
           </div>}
@@ -990,9 +1013,54 @@ function AttendanceCurrentCard({ current, returning = [], recalled, onRecalled, 
   )
 }
 
+// ═══ تصحيح الانصراف (طلب المستخدم 2026-11-22: «بالغلط كبسوا الانصراف… وما عاد يقدروا يصحّحوا») ═══
+// خياران: وقتٌ آخر، أو إلغاؤه (الطبيب ما زال في العيادة ⇒ يعود زرّ «تسجيل انصراف»). السبب اختياريّ،
+// وكلاهما سطرٌ في الأثر بمن صحّح ومتى. الاستقبال لجلسة اليوم، والمشرفة لأيّ يوم (الخادم يحرس).
+function DepartureFixDialog({ data, onClose, onDone, onError }) {
+  const [time, setTime] = useState(fmtClock(data.doctor_departed_at))
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const act = async (fn, okMsg) => {
+    setBusy(true); setErr(null)
+    try { await fn(); onDone(okMsg) } catch (ex) { setErr(ex.message); setBusy(false) }
+  }
+  return (
+    <Modal title="تصحيح انصراف الطبيب" subtitle={`مسجَّل الآن: ${fmtClock(data.doctor_departed_at)}`} onClose={onClose} busy={busy} sheet>
+      <div className="dep-fix">
+        <div className="dep-fix-opt">
+          <strong>الطبيب ما زال في العيادة؟</strong>
+          <p className="attn-compact-hint">الانصراف انضغط بالغلط — يُلغى ويرجع زرّ «تسجيل انصراف» لوقت خروجه.</p>
+          <button type="button" className="danger" disabled={busy}
+            onClick={() => act(() => api.clinic.undoDoctorDeparture(data.id, reason.trim() || undefined), 'أُلغي الانصراف — سجّليه حين يخرج الطبيب')}>
+            إلغاء الانصراف</button>
+        </div>
+        <div className="dep-fix-opt">
+          <strong>أو الوقت غلط؟</strong>
+          <div className="field">
+            <label htmlFor="dep-fix-time">وقت الانصراف الصحيح</label>
+            <input id="dep-fix-time" type="time" dir="ltr" value={time} disabled={busy} onChange={(e) => setTime(e.target.value)} />
+          </div>
+          <button type="button" disabled={busy || !time || time === fmtClock(data.doctor_departed_at)}
+            onClick={() => act(() => api.clinic.fixDoctorDeparture(data.id, toLatinDigits(time).trim(), reason.trim() || undefined), `صُحّح الانصراف إلى ${time}`)}>
+            احفظ الوقت</button>
+        </div>
+        <div className="field">
+          <label htmlFor="dep-fix-reason">السبب (اختياري)</label>
+          <input id="dep-fix-reason" value={reason} maxLength={300} disabled={busy} placeholder="مثال: انضغط بالغلط بدل الحضور"
+            onChange={(e) => setReason(e.target.value)} />
+        </div>
+        <p className="attn-compact-hint">يُحفظ الوقت السابق واسمك في الأثر.</p>
+        {err && <p className="error">{err}</p>}
+      </div>
+    </Modal>
+  )
+}
+
 // حضور الطبيب: «وصل الطبيب» مرّة واحدة ثم الوقت مع «تصحيح» يترك أثراً، وبعده «تسجيل انصراف»
-// مرّة واحدة بوقت الضغطة (أساس ساعات الراتب). تصحيح الانصراف عند المشرفة من لوحة الدكتور.
+// مرّة واحدة بوقت الضغطة (أساس ساعات الراتب). وبجانب الانصراف «تصحيح» (وقتٌ آخر أو إلغاؤه — 2026-11-22).
 function DoctorArrivalCard({ data, onChanged, onError, canAct }) {
+  const [fixingDep, setFixingDep] = useState(false)
   const dlg = useDialogs()
   const [busy, setBusy] = useState(false)
   const run = async (fn) => {
@@ -1014,7 +1082,7 @@ function DoctorArrivalCard({ data, onChanged, onError, canAct }) {
     const left = (data.appointments || []).filter((a) => ['arrived', 'in_service', 'waiting_return'].includes(a.status)).length
     const ok = await dlg.confirm({
       title: 'تسجيل انصراف الطبيب',
-      body: `يُسجَّل الانصراف الآن (${fmtClock(new Date())}) مرّةً واحدة — وتصحيحه بعدها عند المشرفة.${
+      body: `يُسجَّل الانصراف الآن (${fmtClock(new Date())}) — وإن ضُغط بالغلط تصحّحينه من «تصحيح» بجانبه.${
         left ? `\nما زال ${left === 1 ? 'مريضٌ واحد' : `${left} مرضى`} بالانتظار أو عند الطبيب.` : ''}`,
       confirmLabel: 'سجّل الانصراف',
     })
@@ -1024,7 +1092,7 @@ function DoctorArrivalCard({ data, onChanged, onError, canAct }) {
   const depHistory = data.doctor_departure_history || []
   // الأثر لا يضيع حين تنطوي البطاقة: كل تصحيح بقيمته السابقة ومن صحّحه ومتى — في تلميح السطر
   const trailOf = (list) => list.map((h) =>
-    `صُحّح من ${fmtClock(h.previous_value)} إلى ${fmtClock(h.new_value)} — ${h.changed_by_name || '—'} عند ${fmtClock(h.changed_at)}${
+    `${h.new_value ? `صُحّح من ${fmtClock(h.previous_value)} إلى ${fmtClock(h.new_value)}` : `أُلغي انصراف ${fmtClock(h.previous_value)}`} — ${h.changed_by_name || '—'} عند ${fmtClock(h.changed_at)}${
       h.reason ? ` (${h.reason})` : ''}`).join('\n')
   const minutes = data.doctor_departed_at
     ? Math.floor((new Date(data.doctor_departed_at) - new Date(data.doctor_arrived_at)) / 60000) : null
@@ -1055,6 +1123,7 @@ function DoctorArrivalCard({ data, onChanged, onError, canAct }) {
               <span className="attn-arrival-time" dir="ltr">{fmtClock(data.doctor_departed_at)}</span>
               <span className="badge sm">دوام {fmtDuration(minutes)}</span>
               {depHistory.length > 0 && <span className="attn-compact-hint">صُحّح</span>}
+              {canAct && <button className="link-btn" disabled={busy} onClick={() => setFixingDep(true)}>تصحيح</button>}
             </div>
           ) : canAct ? (
             <div className="attn-compact-actions">
@@ -1070,6 +1139,8 @@ function DoctorArrivalCard({ data, onChanged, onError, canAct }) {
           </div>}
         </>
       )}
+      {fixingDep && <DepartureFixDialog data={data} onClose={() => setFixingDep(false)} onError={onError}
+        onDone={() => { setFixingDep(false); onChanged() }} />}
     </div>
   )
 }
@@ -1107,7 +1178,9 @@ function FeeCell({ appt }) {
   const live = (appt.procedures || []).filter((l) => !l.removed_at)
   const names = live.map((l) => l.name).join('، ')
   // إجراءات الطبيب التي لم تُقبض بعد — «تمت المحاسبة» من صفحة الزيارة أو الزرّ العائم
-  const unpaid = live.filter((l) => !l.paid_at).length
+  // قبل الحضور: الإجراء يُقبض مع الكشفية عند «حضر» (2026-11-28) — لا «بانتظار المحاسبة»
+  const waiting = appt.status === 'waiting'
+  const unpaid = waiting ? 0 : live.filter((l) => !l.paid_at).length
   return (
     <span className="fee-breakdown">
       {isProcedureOnly(appt) ? <span>بلا كشفية</span>
@@ -1124,10 +1197,12 @@ function FeeCell({ appt }) {
       {names && (
         <span className="fee-action">
           {/* بعد خصم الإحالة على الإجراءات (إن شملها النطاق) — ما يُستوفى فعلاً */}
-          إجراء: {names} — خذي {fmtMoney(r ? appt.patient_total - appt.patient_fee : appt.procedures_total)}{isProcedureOnly(appt) ? '' : ' زيادة'}
+          {waiting
+            ? <>إجراء: {names} — يُطبع ويُقبض مع {isProcedureOnly(appt) ? 'الحضور' : 'الكشفية'} عند «حضر»</>
+            : <>إجراء: {names} — خذي {fmtMoney(r ? appt.patient_total - appt.patient_fee : appt.procedures_total)}{isProcedureOnly(appt) ? '' : ' زيادة'}</>}
         </span>
       )}
-      {unpaid > 0 && <span className="pay-badge is-unpaid">⏳ بانتظار المحاسبة {unpaid.toLocaleString('ar-SY')}</span>}
+      {unpaid > 0 && <span className="pay-badge is-unpaid">⏳ بانتظار المحاسبة {unpaid.toLocaleString('ar-SY-u-nu-latn')}</span>}
     </span>
   )
 }
@@ -1146,6 +1221,19 @@ export const missingOf = (appt) => MISSING_FIELDS.filter((f) => !appt[f.key])
 
 // شارة «بيانات ناقصة» على صفّ الطابور — تُفصح عن الناقص في tooltip فلا يحتاج
 // الموظف فتح التفاصيل ليعرف ما ينقص.
+// ═══ «أونلاين» (فرع online-booking): حُجز من موقع المريض. والاسم الذي كتبه المريض بنفسه
+// (شخص جديد، أو اسمٌ طابق ملفّاً مسجَّلاً) يحتاج تحقّقاً من الهوية عند الوصول ═══
+export function OnlineBadge({ appt }) {
+  if (appt.booking_type !== 'online') return null
+  const verify = ['new', 'matched'].includes(appt.online_identity) && appt.status === 'waiting'
+  return (
+    <span className={`badge sm ob-badge${verify ? ' verify' : ''}`}
+      title={verify ? `كتب المريض الاسم بنفسه من الرقم ${appt.online_mobile || ''} — تحقّقي من الهوية عند الوصول` : `حُجز من الموقع بالرقم ${appt.online_mobile || ''}`}>
+      أونلاين{verify ? ' · تحقّق من الهوية' : ''}
+    </span>
+  )
+}
+
 export function MissingBadge({ appt }) {
   const m = missingOf(appt)
   if (m.length === 0) return null
@@ -1160,40 +1248,52 @@ function QueueNote({ appt }) {
 
 // طابور نمط الحضور: بترتيب الخادم (قيد الكشف، ثم الحاضرون — الإسعافي أولاً ثم الأقدم
 // حضوراً — ثم من لم يحضر). لا عمود موعد ولا انتظار متوقَّع: لا خانات ولا تقدير هنا.
+// ★ مضغوط (طلب المستخدم 2026-11-18): الموبايل ونوع الزيارة تحت الاسم، و«السعر» في صفحة الزيارة لا هنا،
+//   والسطر كلّه يفتح الزيارة (لا زرّ «تفاصيل») — الأزرار وحدها لا تفتحها.
 function AttendanceQueueTable({ data, rows, tab, actions }) {
   const { reload, toast } = actions
   const offset = serverOffsetOf(data)
+  const open = useOpenVisit()
   return (
-      <table className="rtable">
+      <table className="rtable qx-table">
         <thead>
           <tr>
-            <th>الدور</th><th>الاسم</th><th>الموبايل</th><th>نوع الزيارة</th><th>السعر</th>
-            <th>وقت الحضور</th><th>الحالة</th><th>قبله</th><th></th>
+            <th>الدور</th><th>الاسم</th><th>الحالة</th><th>وقت الحضور</th><th>قبله</th><th></th>
           </tr>
         </thead>
         <tbody>
           {rows.map((a) => (
             <Fragment key={a.id}>
-            <tr className={urgentRowClass(a)}>
+            <tr className={`clickable ${urgentRowClass(a)}`} onClick={(e) => { if (!e.target.closest('a,button,input')) open(a) }}>
               <td className="num" data-label="الدور"><AttendanceNumber appt={a} /><AttendanceBadge priority={a.priority} /></td>
-              <td className="rt-title"><VisitLink appt={a} /> <MissingBadge appt={a} /><QueueNote appt={a} /></td>
-              <td data-label="الموبايل"><bdi dir="ltr">{a.mobile || '—'}</bdi></td>
-              <td data-label="نوع الزيارة">
-                {isProcedureOnly(a) ? <ProcedureOnlyBadge appt={a} /> : (VISIT_TYPES[a.visit_type] || a.visit_type)}
-                {a.followup_override_by && (
-                  <span className="badge warn" style={{ marginInlineStart: 6 }}
-                    title={a.followup_override_reason || ''}>تجاوز</span>
-                )}
+              <td className="rt-title">
+                <div className="qx-who">
+                  <span className="qx-name"><VisitLink appt={a} /> <MissingBadge appt={a} /> <NoShowHistoryBadge count={a.prior_no_shows} /> <OnlineBadge appt={a} /></span>
+                  <span className="qx-sub">
+                    <bdi dir="ltr">{a.mobile || '—'}</bdi>
+                    <span className="qx-kind">
+                      {isProcedureOnly(a) ? <ProcedureOnlyBadge appt={a} /> : (VISIT_TYPES[a.visit_type] || a.visit_type)}
+                      {a.followup_override_by && (
+                        <span className="badge warn sm" style={{ marginInlineStart: 6 }}
+                          title={a.followup_override_reason || ''}>تجاوز</span>
+                      )}
+                    </span>
+                  </span>
+                  {/* «السعر» خرج عموداً، لكنّ سطر العمل يبقى تحت الاسم حين يوجد ما يُقبض أو يُنبَّه إليه:
+                      إجراءٌ («خذي … زيادة»، «بانتظار المحاسبة») أو إحالة أو «إجراء فقط» — والمعاينة العادية بلا شيء */}
+                  {(a.procedures_total > 0 || (a.referrals || []).length > 0 || isProcedureOnly(a)) && (
+                    <div className="qx-fee"><FeeCell appt={a} /></div>
+                  )}
+                  <QueueNote appt={a} />
+                </div>
               </td>
-              <td className="num" data-label="السعر" style={{ whiteSpace: 'nowrap' }}><FeeCell appt={a} /></td>
-              <td data-label="وقت الحضور"><bdi dir="ltr">{a.arrived_at ? fmtClock(a.arrived_at) : '—'}</bdi></td>
               <td className="rt-badge"><StatusCell appt={a} offset={offset} /></td>
-              <td className="num" data-label="قبله">{a.ahead_count ?? '—'}</td>
-              <td className="queue-row-actions rt-actions">
+              <td data-label="وقت الحضور"><bdi dir="ltr">{a.arrived_at ? fmtClock(a.arrived_at) : '—'}</bdi></td>
+              <td className="num qx-ahead" data-label="قبله">{a.ahead_count ?? '—'}</td>
+              <td className="queue-row-actions rt-actions qx-actions">
                 <VisitActions appt={a} data={data} actions={actions}
                   onDone={(msg) => { toast(msg, 'success'); reload() }} onError={(msg) => { toast(msg); reload() }} />{' '}
                 {a.status === 'waiting' && <><NoShowButton appt={a} onChanged={reload} onError={toast} />{' '}</>}
-                <OpenVisit appt={a} />
               </td>
             </tr>
             </Fragment>
@@ -1216,7 +1316,7 @@ function NoShowButton({ appt: a, onChanged, onError }) {
       confirmLabel: 'ما حضر', cancelLabel: 'تراجع', danger: true,
     })
     if (!ok) return
-    try { await api.clinic.noShow(a.id); onChanged() } catch (ex) { onError(ex.message) }
+    try { await api.clinic.noShow(a.id); onChanged(); openNoShowWhatsApp(a.id) } catch (ex) { onError(ex.message) }
   }
   return <button className="ghost" style={{ padding: '3px 10px', fontSize: 11.5 }} onClick={noShow}>ما حضر</button>
 }
@@ -1235,7 +1335,7 @@ function SlotsQueueTable({ data, rows, actions, onDone, onError }) {
         {rows.map((a) => (
           <tr key={a.id}>
             <td className="num" data-label="الدور">{a.queue_number}{priorityBadge(a.priority)}</td>
-            <td className="rt-title"><VisitLink appt={a} /><QueueNote appt={a} /></td>
+            <td className="rt-title"><VisitLink appt={a} /> <NoShowHistoryBadge count={a.prior_no_shows} /><QueueNote appt={a} /></td>
             <td data-label="الموبايل"><bdi dir="ltr">{a.mobile}</bdi></td>
             <td data-label="نوع الزيارة">
               {isProcedureOnly(a) ? <ProcedureOnlyBadge appt={a} /> : (VISIT_TYPES[a.visit_type] || a.visit_type)}
@@ -1331,7 +1431,7 @@ function ReferralsTable({ rows, all, attendance }) {
 // كما كانا (والموضع من useRestoreScroll)، ورابطٌ منسوخ يفتح على التبويب نفسه.
 const TAB_HINTS = {
   attendance: {
-    present: <>رقم الدور يُعطى عند <strong>الحضور</strong> (١، ٢، ٣…) ولا يتغيّر، والنداء بترتيبه —
+    present: <>رقم الدور يُعطى عند <strong>الحضور</strong> (1، 2، 3…) ولا يتغيّر، والنداء بترتيبه —
       الإسعافي الحاضر أولاً. تحته صغيراً: رقم الحجز والوقت التقريبي.</>,
     pending: <>محجوزون لم يحضروا بعد، بترتيب وقت الحجز. لا يظهرون للطبيب ولا يوقفون أحداً —
       وعند الإقفال يقرّر الاستقبال لكلٍّ منهم.</>,
@@ -1692,19 +1792,21 @@ export default function SessionQueue() {
   return (
     <>
       <h2 className="queue-head">دور {data.doctor_name}<RoomBadge room={data.room} size="lg" /><FlowModeTag mode={data.flow_mode} /></h2>
-      <p className="subtitle">
-        {data.specialty || '—'} · {fmtTime(data.start_time)} – {fmtTime(data.end_time)} ·
-        مدة الكشف المتوقعة {data.expected_visit_minutes} دقيقة ·
-        معاينة {fmtMoney(data.consultation_fee)} · مراجعة {fmtMoney(data.followup_fee)}
-        {' '}(خلال {data.followup_window_days} أيام) ·
-        الإيراد المتوقع {fmtMoney(data.expected_revenue)}
-        {/* يشمل الإجراءات — للعرض وحده، لا يُكتب في الخزينة */}
-      </p>
+      {/* شاراتٌ مرتّبة بدل سطرٍ طويل بالنقاط (2026-11-18) — الإيراد المتوقّع للعرض وحده، لا يُكتب في الخزينة */}
+      <div className="qx-facts">
+        {data.specialty && <span className="qx-fact">{data.specialty}</span>}
+        <span className="qx-fact"><bdi dir="ltr">{fmtTime(data.start_time)} – {fmtTime(data.end_time)}</bdi></span>
+        <span className="qx-fact">معاينة <b>{fmtMoney(data.consultation_fee)}</b></span>
+        <span className="qx-fact" title={`المراجعة خلال ${data.followup_window_days} أيام من المعاينة`}>مراجعة <b>{fmtMoney(data.followup_fee)}</b></span>
+        <span className="qx-fact">الكشف ≈ {data.expected_visit_minutes} دقيقة</span>
+        <span className="qx-fact">الإيراد المتوقع <b>{fmtMoney(data.expected_revenue)}</b></span>
+      </div>
 
       {toast}
 
       <FlowModeMismatch data={data} onChanged={load} onError={showToast} />
       <UnstartedAlert data={data} />
+      {canAct && <TimeChangeNotice sessionId={id} refreshKey={`${data.start_time}|${data.end_time}`} />}
 
       {attendance ? (
         <>
@@ -1712,7 +1814,7 @@ export default function SessionQueue() {
               يتكدّس عمودياً على الشاشات الضيّقة (CSS) */}
           <div className={`attn-top-row${canAct ? '' : ' is-view'}`}>
             {canAct && <AttendanceBookingCard acceptsUrgent={data.accepts_urgent !== false}
-              open={bookingOpen} onOpen={setBookingOpen} />}
+              open={bookingOpen} onOpen={setBookingOpen} data={data} />}
             <AttendanceCurrentCard current={data.appointments.find((a) => a.status === 'in_service')}
               returning={waitingReturnOf(data.appointments)}
               recalled={recalled} onRecalled={() => setRecalled(Date.now())} onError={showToast} canAct={canAct} />
@@ -1761,7 +1863,7 @@ export default function SessionQueue() {
                   style={{ padding: '12px 20px', fontSize: 15 }} />
                 {recalled && (
                   <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 5 }}>
-                    أُعيد النداء {new Date(recalled).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
+                    أُعيد النداء {new Date(recalled).toLocaleTimeString('ar-SY-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}
                   </div>
                 )}
               </div>}

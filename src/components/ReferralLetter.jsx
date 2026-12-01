@@ -24,8 +24,8 @@ function coverText(r) {
     return cost ? `تتحمّل الجمعية كامل الكلفة البالغة ${cost}.` : 'تتحمّل الجمعية كامل الكلفة.'
   if (r.decision_type === 'percentage')
     return cost
-      ? `تتحمّل الجمعية ${v.toLocaleString('ar-SY')}٪ من الكلفة البالغة ${cost}، أي مبلغ ${fmtMoney(r.committed)}، ويتحمّل المريض الباقي.`
-      : `تتحمّل الجمعية ${v.toLocaleString('ar-SY')}٪ من الكلفة، ويتحمّل المريض الباقي.`
+      ? `تتحمّل الجمعية ${v.toLocaleString('ar-SY-u-nu-latn')}% من الكلفة البالغة ${cost}، أي مبلغ ${fmtMoney(r.committed)}، ويتحمّل المريض الباقي.`
+      : `تتحمّل الجمعية ${v.toLocaleString('ar-SY-u-nu-latn')}% من الكلفة، ويتحمّل المريض الباقي.`
   if (r.decision_type === 'fixed_amount')
     return `تتحمّل الجمعية مبلغاً مقطوعاً قدره ${fmtMoney(v)}، ويتحمّل المريض ما يزيد عليه.`
   return ''

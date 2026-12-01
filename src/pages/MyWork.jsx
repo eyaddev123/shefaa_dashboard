@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, fmtMoney, openStaffStream, todayLocal } from '../api.js'
+import { useSearchParams } from 'react-router-dom'
+import { api, fmtMoney, openStaffStream, todayLocal, fmtDay, fmtMonth } from '../api.js'
 import { useDialogs } from '../dialogs.jsx'
 import { useToast } from '../action-feedback.jsx'
 import { fmtDuration, fmtMinutes, clockTitle } from '../components/Punctuality.jsx'
+import { PeriodBar, weekStartOf, shiftDay } from './DoctorAccounts.jsx'
 import { partLines, partsOf } from '../pay-parts.js'
+import { useFeeMode } from '../fee-mode.js'
 
 // ═══════════════════════════════════════════════════════════════════
 // «أعمالي» — أرقام الطبيب عن نفسه (doctor-pages-redesign، 2026-11-15)
@@ -21,14 +24,40 @@ import { partLines, partsOf } from '../pay-parts.js'
 // الشكل محايد: بطاقات بحدٍّ رفيع، أرقامٌ بلون النصّ، ولا ألوان إلا لتنبيهٍ حقيقيّ.
 // ═══════════════════════════════════════════════════════════════════
 
-const PERIODS = [['today', 'اليوم'], ['week', 'هذا الأسبوع'], ['month', 'هذا الشهر'], ['last_month', 'الشهر الماضي']]
-const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول',
-  'تشرين الأول', 'تشرين الثاني', 'كانون الأول']
-const n = (x) => Number(x || 0).toLocaleString('ar-SY', { maximumFractionDigits: 2 })
-const monthTitle = (m) => (m ? `${MONTHS[Number(m.slice(5, 7)) - 1]} ${Number(m.slice(0, 4)).toLocaleString('ar-SY', { useGrouping: false })}` : '')
+// شريط الفترة كصفحة الأجور (طلب المستخدم 2026-11-18): يوم ثمّ أسبوع (من السبت) ثمّ شهر ثمّ فترة، بأسهم.
+// كلّها مدى من–إلى للخادم (أعمالي والتزامي وراتبي)، والفترة في الرابط. الافتراضيّ اليوم.
+const MODES = [['day', 'يوم'], ['week', 'أسبوع'], ['month', 'شهر'], ['custom', 'فترة']]
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/, MONTH_RE = /^\d{4}-\d{2}$/
+const monthSpan = (m) => {
+  const [y, mo] = m.split('-').map(Number)
+  return { from: `${m}-01`, to: `${m}-${String(new Date(y, mo, 0).getDate()).padStart(2, '0')}` }
+}
+function usePeriod() {
+  const [params, setParams] = useSearchParams()
+  const today = todayLocal()
+  const get = (k, re) => (re.test(params.get(k) || '') ? params.get(k) : null)
+  const from = get('from', DAY_RE), to = get('to', DAY_RE) || from
+  const week = get('week', DAY_RE) && weekStartOf(get('week', DAY_RE))
+  const month = get('month', MONTH_RE), day = get('day', DAY_RE) || today
+  const mode = from ? 'custom' : week ? 'week' : month ? 'month' : 'day'
+  const range = mode === 'custom' ? { from, to } : mode === 'week' ? { from: week, to: shiftDay(week, 6) }
+    : mode === 'month' ? monthSpan(month) : { from: day, to: day }
+  // من PeriodBar: { day } | { week } | { month } | { from, to } | {} (شهر ⇒ الجاري)
+  const set = (p) => {
+    const next = new URLSearchParams()
+    const patch = Object.keys(p).length === 0 ? { month: today.slice(0, 7) } : p
+    for (const [k, v] of Object.entries(patch)) if (v) next.set(k, v)
+    setParams(next, { replace: true })
+  }
+  return { mode, range, today, day, week, month: month || today.slice(0, 7), from, to, set }
+}
+const rangeTitle = (r) => (r.from === r.to ? fmtDay(`${r.from}T12:00:00`, { weekday: true, year: false })
+  : `من ${fmtDay(`${r.from}T12:00:00`, { year: false })} إلى ${fmtDay(`${r.to}T12:00:00`, { year: false })}`)
+const n = (x) => Number(x || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })
+const monthTitle = (m) => (m ? fmtMonth(m) : '')
 const count = (k, [one, two, few, many]) => (k === 1 ? one : k === 2 ? two : `${n(k)} ${k >= 3 && k <= 10 ? few : many}`)
 const DAYS = ['يوم واحد', 'يومان', 'أيام', 'يوماً']
-const dayName = (ymd) => new Date(`${ymd}T12:00:00`).toLocaleDateString('ar-SY', { weekday: 'long', day: 'numeric', month: 'long' })
+const dayName = (ymd) => fmtDay(`${ymd}T12:00:00`, { weekday: true, year: false })
 
 // ═══ ١) كم عملت ═══
 function WorkCard({ work, withProcedures }) {
@@ -50,7 +79,7 @@ function SalaryBlock({ sal }) {
   return (
     <div className="dk-salary dw-sub">
       <div className="dw-row dw-row-head">
-        <span>الراتب — {monthTitle(sal.month)}</span>
+        <span>الراتب — {sal.month ? monthTitle(sal.month) : rangeTitle(sal)}</span>
         <strong>{s ? <>{s.total === 0 ? 'صفر' : n(s.total)} ل.س</> : '—'}</strong>
       </div>
       {!s ? <p className="dk-sal-unset">لم تُحدَّد إعدادات راتبك بعد — تحدّدها مشرفة العيادات.</p> : (
@@ -71,7 +100,7 @@ function SalaryBlock({ sal }) {
               {count(a.noDeparture, DAYS)} «انصراف غير مسجَّل»: {parts?.includes('hours') ? 'ساعاتها لا تُحسب، ' : ''}وتصحّحها المشرفة.
             </p>
           )}
-          <p className="dw-note">{sal.month === sal.today?.slice(0, 7) ? 'حسب الحضور المسجَّل حتى الآن.' : 'حسب الحضور المسجَّل في ذلك الشهر.'}</p>
+          <p className="dw-note">{sal.to >= sal.today ? 'حسب الحضور المسجَّل حتى الآن.' : 'حسب الحضور المسجَّل في تلك الفترة.'}</p>
         </>
       )}
     </div>
@@ -90,7 +119,7 @@ function DuesCard({ work, sal, salErr, withProcedures, pending, onRemove }) {
           </div>
           {work.lines.length > 0 && (
             <details className="dw-details">
-              <summary>تفاصيل {count(work.lines.length, ['إجراء واحد', 'إجراءين', 'إجراءات', 'إجراءً'])}</summary>
+              <summary>تفاصيل {count(work.procedures ?? work.lines.length, ['إجراء واحد', 'إجراءين', 'إجراءات', 'إجراءً'])}</summary>
               <ul className="dw-lines">
                 {work.lines.map((l) => (
                   <li key={l.id}>
@@ -126,26 +155,38 @@ function DuesCard({ work, sal, salErr, withProcedures, pending, onRemove }) {
 
 // ═══ ٣) كيف دوامي ═══
 // جملةٌ ثمّ جدول أيامٍ واحد: من «التزامي» (الحالة والتأخير) ومن «راتبي» (الانصراف والمدّة) بالتاريخ.
+// التأخير بالساعات والدقائق (طلب المستخدم 2026-11-18: «التأخير يكون ساعة و40 دقيقة»): 46 ⇒ «46 دقيقة»،
+// 100 ⇒ «ساعة و40 دقيقة»، 628 ⇒ «10 ساعات و28 دقيقة». المدّة تبقى مختصرة (fmtDuration) بقراره.
+const hoursWord = (h) => (h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : `${n(h)} ${h >= 3 && h <= 10 ? 'ساعات' : 'ساعة'}`)
+const minsWord = (m) => (m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : `${n(m)} ${m >= 3 && m <= 10 ? 'دقائق' : 'دقيقة'}`)
+export const lateText = (min) => {
+  const t = Math.max(0, Math.round(Number(min) || 0)), h = Math.floor(t / 60), m = t % 60
+  return h === 0 ? minsWord(m) : m === 0 ? hoursWord(h) : `${hoursWord(h)} و${minsWord(m)}`
+}
 const STATE = {
   on_time: () => 'بالوقت',
-  late: (d) => `متأخّر ${fmtMinutes(d.late)}`,
+  late: (d) => `متأخّر ${lateText(d.late)}`,
   absent: () => 'لم يحضر',
   estimated: () => 'بلا تسجيل وصول',
   pending: () => 'لم يصل بعد',
   appointments: () => 'بمواعيد خاصة',
 }
-function DutyCard({ punct, sal, period, from, to }) {
+// (جُرِّب تقويم الدوام هنا 2026-11-18 ثمّ أُزيل بطلب المستخدم: «طلع ما حلو… ما عاد بدنا ياه» — يبقى الجدول)
+function DutyCard({ punct, sal, mode, from, to }) {
   const p = punct.punctuality
   const days = punct.days.filter((d) => d.date >= from && d.date <= to)
   const times = new Map((sal?.days || []).map((d) => [d.date, d]))
-  const today = days.find((d) => d.date === punct.today)
   let sentence
-  if (period === 'today') {
-    sentence = !today ? 'لا دوام لك اليوم.'
-      : today.status === 'pending' ? `دوامك اليوم يبدأ ${today.start}، ولم يُسجَّل وصولك بعد.`
-      : today.status === 'on_time' ? `وصلتَ اليوم ${today.arrival} — بالوقت.`
-      : today.status === 'late' ? `وصلتَ اليوم ${today.arrival} — بعد بداية الدوام بـ${fmtMinutes(today.late)}.`
-      : today.arrival ? `وصلتَ اليوم ${today.arrival}.` : 'لم يُسجَّل وصولك اليوم.'
+  if (mode === 'day') {
+    const d = days[0]
+    const isToday = from === punct.today
+    const w = isToday ? 'اليوم' : `يوم ${dayName(from)}`
+    sentence = !d ? `لا دوام لك ${w}.`
+      : d.status === 'pending' ? `دوامك اليوم يبدأ ${d.start}، ولم يُسجَّل وصولك بعد.`
+      : d.status === 'on_time' ? `وصلتَ ${w} ${d.arrival} — بالوقت.`
+      : d.status === 'late' ? `وصلتَ ${w} ${d.arrival} — بعد بداية الدوام بـ${lateText(d.late)}.`
+      : d.status === 'absent' ? `لم يُسجَّل حضورك ${w}.`
+      : d.arrival ? `وصلتَ ${w} ${d.arrival}.` : `لم يُسجَّل وصولك ${w}.`
   } else {
     const att = days.filter((d) => ['on_time', 'late', 'estimated', 'appointments'].includes(d.status)).length
     const sched = days.filter((d) => d.status !== 'pending').length
@@ -158,35 +199,41 @@ function DutyCard({ punct, sal, period, from, to }) {
     const punctual = p.appointmentsBased ? ' — وأنت «بمواعيد خاصة» فلا يُحسب عليك تأخير.'
       : att === 0 ? '.'
       : lateDays.length === 0 ? '، ووصلتَ بالوقت فيها كلّها.'
-      : onTime === 0 ? <>، وتأخّرتَ فيها كلّها بمتوسّط {fmtMinutes(lateAvg)}.</>
-      : <>، وصلتَ بالوقت في {count(onTime, DAYS)} وتأخّرتَ {count(lateDays.length, DAYS)} بمتوسّط {fmtMinutes(lateAvg)}.</>
+      : onTime === 0 ? <>، وتأخّرتَ فيها كلّها بمتوسّط {lateText(lateAvg)}.</>
+      : <>، وصلتَ بالوقت في {count(onTime, DAYS)} وتأخّرتَ {count(lateDays.length, DAYS)} بمتوسّط {lateText(lateAvg)}.</>
     sentence = sched === 0 ? 'لا أيام دوام في هذه الفترة.' : <>{attended}{punctual}</>
   }
   return (
     <section className="card dw-card" aria-label="دوامي">
       <h3 className="dw-h">دوامي</h3>
       <p className="dw-sentence">{sentence}</p>
-      {days.length > 0 && period !== 'today' && (
-        <table className="rtable dw-days">
-          <thead><tr><th>اليوم</th><th>الوصول</th><th>الانصراف</th><th>المدّة</th><th>الحالة</th></tr></thead>
-          <tbody>
-            {days.map((d) => {
-              const t = times.get(d.date)
-              return (
-                <tr key={d.date}>
-                  <td className="rt-title">{dayName(d.date)}</td>
-                  <td className="num" data-label="الوصول" dir="ltr">{d.arrival || '—'}</td>
-                  <td className="num" data-label="الانصراف" dir="ltr">{t?.departed || '—'}</td>
-                  <td className="num" data-label="المدّة">{t?.minutes == null ? '—' : fmtDuration(t.minutes)}</td>
-                  <td data-label="الحالة" className={`dw-state is-${d.status}`}>
-                    {(STATE[d.status] || (() => d.status))(d)}
-                    {t?.state === 'no_departure' && <small>، انصراف غير مسجَّل</small>}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+      {/* كلّ يومٍ سطران (طلب المستخدم 2026-11-18، بدل كرتٍ بأربع خاناتٍ معنونة): اليوم والحالة بلونها،
+          ثمّ الوصول والانصراف والمدّة بخطٍّ صغير */}
+      {days.length > 0 && mode !== 'day' && (
+        <ul className="dw-days">
+          {days.map((d) => {
+            const t = times.get(d.date)
+            const arrival = d.arrival || t?.arrived
+            return (
+              <li key={d.date} className={`dw-day is-${d.status}`}>
+                <div className="dw-day-top">
+                  <strong>{dayName(d.date)}</strong>
+                  <span className={`dw-state is-${d.status}`}>{(STATE[d.status] || (() => d.status))(d)}</span>
+                </div>
+                <div className="dw-day-sub">
+                  {!arrival ? 'لا وصول مسجَّل' : <>
+                    وصول <bdi dir="ltr">{arrival}</bdi>
+                    {t?.departed ? <>، انصراف <bdi dir="ltr">{t.departed}</bdi></>
+                      : t?.state === 'no_departure' && !t.procOnly ? <>، <span className="dw-warn-text">انصراف غير مسجَّل</span></> : null}
+                    {t?.minutes != null && <>، {fmtDuration(t.minutes)}</>}
+                  </>}
+                  {/* يوم «إجراءات فقط» (2026-11-30): علّمته المشرفة — حصّته من الإجراءات وحدها */}
+                  {t?.procOnly && <span className="dd-day-po">{' · '}إجراءات فقط — بلا يومية ولا ساعات</span>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       )}
       <p className="dw-note">{p.appointmentsBased
         ? 'يُسجَّل وصولك بكبسة «وصل الطبيب» عند الاستقبال ليُحسب يوم حضورك.'
@@ -197,7 +244,7 @@ function DutyCard({ punct, sal, period, from, to }) {
 
 // ═══ ٤) كيف تُحسب حصّتي — مطويّ ═══
 const ruleText = (r) => (r.kind !== 'percent' ? `مبلغ ثابت ${fmtMoney(r.value)}`
-  : r.value === 0 ? 'بلا حصّة' : `${n(r.value)}٪ بعد المواد`)
+  : r.value === 0 ? 'بلا حصّة' : `${n(r.value)}% بعد المواد`)
 function ShareRule() {
   const [rule, setRule] = useState(null)
   const [err, setErr] = useState(null)
@@ -224,12 +271,6 @@ function ShareRule() {
   )
 }
 
-// الشهر السابق للشهر الجاري ('YYYY-MM') — لراتب «الشهر الماضي»
-const lastMonth = () => {
-  const [y, m] = todayLocal().split('-').map(Number)
-  const d = new Date(y, m - 2, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
 // كلّ قسمٍ يحمّل وحده ويفشل وحده: تعطّل الالتزام لا يُخفي الراتب (كما كانت الأقسام القديمة)
 function useLoad(fn, deps) {
   const [state, setState] = useState({ data: null, err: null })
@@ -246,7 +287,8 @@ function useLoad(fn, deps) {
 export default function MyWorkPage() {
   const dialogs = useDialogs()
   const [toast, showToast] = useToast()
-  const [period, setPeriod] = useState('today')
+  const { mode, range, today, day, week, month, from, to, set } = usePeriod()
+  const rk = `${range.from}|${range.to}`
   const [profile, setProfile] = useState(null)
   const [mine, setMine] = useState(null)
   const [key, setKey] = useState(0)
@@ -254,11 +296,9 @@ export default function MyWorkPage() {
   useEffect(() => { api.clinic.myProfile().then(setProfile).catch(() => setProfile({})) }, [])
   const loadMine = useCallback(() => api.clinic.myProcedures().then(setMine).catch(() => {}), [])
   useEffect(() => { loadMine() }, [loadMine])
-  const pp = period === 'month' || period === 'last_month' ? period : 'week'
-  const salMonth = period === 'last_month' ? lastMonth() : null
-  const W = useLoad(() => api.clinic.myWork(period), [period, key])
-  const P = useLoad(() => api.clinic.myPunctuality(pp), [pp])
-  const S = useLoad(() => api.clinic.mySalary(salMonth), [salMonth, key])
+  const W = useLoad(() => api.clinic.myWork(range), [rk, key])
+  const P = useLoad(() => api.clinic.myPunctuality(range), [rk])
+  const S = useLoad(() => api.clinic.mySalary(range), [rk, key])
   // حيّة: حدث «procedure» على بثّ الموظفين (بلا أرقام) ⇒ إعادة تحميل من المسارات المحميّة
   useEffect(() => {
     let timer = null
@@ -283,14 +323,14 @@ export default function MyWorkPage() {
   }
 
   const withProcedures = profile?.has_procedures !== false || (mine?.lines || []).length > 0
-  const work = W.data && W.data.period === period ? W.data : null
-  const punct = P.data && P.data.period === pp ? P.data : null
-  // الراتب المعروض يطابق الفترة: «الشهر الماضي» شهرُه، وغيره الشهر الجاري
-  const sal = S.data && (salMonth ? S.data.month === salMonth : S.data.month === S.data.today?.slice(0, 7)) ? S.data : null
+  // «كيف تُحسب حصّتي» تشرح قواعد الطريقة القديمة — بعد «أجرة + مواد» لا تنطبق فتُخفى
+  const { since: feeMode, loading: feeLoading } = useFeeMode()
+  // كلّ ردٍّ يُعرض تحت فترته وحدها (ردّ فترةٍ سابقة لا يظهر تحت الجديدة)
+  const mine_ = (x) => x && x.from === range.from && x.to === range.to
+  const work = mine_(W.data) ? W.data : null
+  const punct = mine_(P.data) ? P.data : null
+  const sal = mine_(S.data) ? S.data : null
   const pending = (mine?.lines || []).filter((l) => !l.paid_at)
-  // مدى «دوامي»: مدى العمل إن وصل، وإلا مدى الالتزام نفسه
-  const range = work ? { from: work.from, to: work.to }
-    : punct ? (period === 'today' ? { from: punct.today, to: punct.today } : { from: punct.from, to: punct.to }) : null
   const failed = (err) => <section className="card dw-card"><p className="error">{err}</p></section>
 
   return (
@@ -300,20 +340,18 @@ export default function MyWorkPage() {
           <h2>أعمالي</h2>
           <p className="subtitle">ما أنجزتَه، وما يحقّ لك، والتزامك بالدوام</p>
         </div>
-        <div className="dp-period" role="group" aria-label="الفترة">
-          {PERIODS.map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={period === k} className={period === k ? 'is-on' : ''}
-              onClick={() => setPeriod(k)}>{label}</button>
-          ))}
-        </div>
+      </div>
+      <div className="dw-period">
+        <PeriodBar mode={mode} cur={month} curDay={mode === 'week' ? week : day} from={from} to={to}
+          data={{ today, from: range.from, to: range.to }} set={set} modes={MODES} />
       </div>
       {toast}
       {W.err ? failed(W.err) : !work ? <p className="empty">جارٍ التحميل…</p> : <WorkCard work={work} withProcedures={withProcedures} />}
       {S.err && !work ? failed(S.err) : (
         <DuesCard work={work} sal={sal} salErr={S.err} withProcedures={withProcedures} pending={pending} onRemove={remove} />
       )}
-      {P.err ? failed(P.err) : punct && range && <DutyCard punct={punct} sal={sal} period={period} from={range.from} to={range.to} />}
-      {withProcedures && <ShareRule />}
+      {P.err ? failed(P.err) : punct && <DutyCard punct={punct} sal={sal} mode={mode} from={range.from} to={range.to} />}
+      {withProcedures && !feeMode && !feeLoading && <ShareRule />}
     </div>
   )
 }

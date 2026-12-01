@@ -16,7 +16,7 @@ const STATE = {
   no_arrival: ['', 'لا حضور مسجَّل'],
 }
 const FIELD = { arrival: 'الحضور', departure: 'الانصراف' }
-const fmtInt = (n) => Number(n || 0).toLocaleString('ar-SY')
+const fmtInt = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn')
 // ولا «·» بجانب رقمٍ هنديّ — يُقرأ صفراً
 const days = (n) => (n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : `${fmtInt(n)} ${n >= 3 && n <= 10 ? 'أيام' : 'يوماً'}`)
 
@@ -34,6 +34,11 @@ function FixDialog({ s, onClose, onSaved }) {
     e.preventDefault()
     setBusy(true); setErr(null)
     try { await api.clinic.fixDoctorTimes(s.id, body); onSaved() } catch (ex) { setErr(ex.message); setBusy(false) }
+  }
+  // إلغاء انصرافٍ ضُغط بالغلط (2026-11-22) — بالسبب المكتوب، ويبقى الحضور
+  const undo = async () => {
+    setBusy(true); setErr(null)
+    try { await api.clinic.undoDoctorDeparture(s.id, reason.trim() || undefined); onSaved() } catch (ex) { setErr(ex.message); setBusy(false) }
   }
   return (
     <Modal title="تصحيح الحضور والانصراف" subtitle={`${s.date} · الدوام ${s.start}–${s.end}`} onClose={onClose} busy={busy} sheet>
@@ -58,6 +63,8 @@ function FixDialog({ s, onClose, onSaved }) {
         <div className="bf-actions" style={{ marginTop: 12 }}>
           <button type="submit" disabled={busy || !changed || !reason.trim()}>{busy ? 'جارٍ الحفظ…' : 'احفظ التصحيح'}</button>
           <button type="button" className="ghost" disabled={busy} onClick={onClose}>إلغاء</button>
+          {s.departed && <button type="button" className="danger" disabled={busy} onClick={undo}
+            title="الانصراف انضغط بالغلط والطبيب ما زال في العيادة">إلغاء الانصراف</button>}
         </div>
       </form>
     </Modal>
@@ -101,9 +108,10 @@ export default function DoctorTimesCard({ doctorId, period, from, to, canFix, on
               <thead><tr><th>اليوم</th><th>الدوام</th><th>الحضور</th><th>الانصراف</th><th>المدّة</th><th>الحالة</th>{canFix && <th />}</tr></thead>
               <tbody>
                 {shown.sessions.map((s) => {
-                  const st = STATE[s.state]
+                  // يوم «إجراءات فقط» (2026-11-30): لا يومية ولا ساعات ⇒ لا تنبيه انصراف، والشارة تقول ذلك
+                  const st = s.proc_only && s.state !== 'on_duty' ? ['blue', 'إجراءات فقط — لا تُحسب ساعاته'] : STATE[s.state]
                   return (
-                    <tr key={s.id} className={s.state === 'no_departure' ? 'dt-row-warn' : undefined}>
+                    <tr key={s.id} className={s.state === 'no_departure' && !s.proc_only ? 'dt-row-warn' : undefined}>
                       <td className="rt-title" dir="ltr">{s.date}</td>
                       <td data-label="الدوام" dir="ltr">{s.start}–{s.end}</td>
                       <td className="num" data-label="الحضور" dir="ltr">{s.arrived || '—'}</td>
@@ -115,7 +123,7 @@ export default function DoctorTimesCard({ doctorId, period, from, to, canFix, on
                           <ul className="dt-trail">
                             {s.history.map((h, i) => (
                               <li key={i}>
-                                {FIELD[h.field]}: <span dir="ltr">{h.previous || '—'}</span> ← <span dir="ltr">{h.next}</span>
+                                {FIELD[h.field]}: <span dir="ltr">{h.previous || '—'}</span> ← {h.next ? <span dir="ltr">{h.next}</span> : 'أُلغي'}
                                 {h.reason && <> — {h.reason}</>}
                                 <span className="muted"> — {h.by || '—'} {fmtDateTime(h.at)}</span>
                               </li>

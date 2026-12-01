@@ -17,26 +17,26 @@ export const AppointmentsBadge = () => (
   <span className="badge blue sm" title="يعطي مرضاه مواعيد بنفسه — لا يُحسب عليه تأخير ولا يدخل نسبة الالتزام">
     {APPOINTMENTS_LABEL}</span>
 )
-const fmtInt = (n) => Number(n || 0).toLocaleString('ar-SY')
+const fmtInt = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn')
 // السماح من الخادم (LATE_GRACE_MINUTES): «١٥ دقيقة»، «١٠ دقائق»
-export const fmtMinutes = (n) => `${Number(n).toLocaleString('ar-SY')} ${n >= 3 && n <= 10 ? 'دقائق' : 'دقيقة'}`
+export const fmtMinutes = (n) => `${Number(n).toLocaleString('ar-SY-u-nu-latn')} ${n >= 3 && n <= 10 ? 'دقائق' : 'دقيقة'}`
 // مدّة الدوام: «٣ س ١٥ د» · «٤٥ د» — للانصراف والساعات
 export const fmtDuration = (m) => {
   const h = Math.floor((m || 0) / 60), r = (m || 0) % 60
-  const n = (x) => Number(x).toLocaleString('ar-SY')
+  const n = (x) => Number(x).toLocaleString('ar-SY-u-nu-latn')
   return h ? `${n(h)} س${r ? ` ${n(r)} د` : ''}` : `${n(r)} د`
 }
 // ساعات العمل ساعةً:دقيقة — «١٤:٤٢» = ١٤ ساعة و٤٢ دقيقة (قرار المستخدم: لا كسر عشريّ ١٤٫٧).
 // الأرقام الهندية والنقطتان تبقى بترتيبها داخل النصّ العربي (رقمٌ عربيّ مفصولٌ بفاصلٍ مشترك).
 export const fmtClock = (m) => {
   const t = Math.max(0, Math.round(m || 0)), h = Math.floor(t / 60), r = t % 60
-  return `${h.toLocaleString('ar-SY')}:${r.toLocaleString('ar-SY', { minimumIntegerDigits: 2 })}`
+  return `${h.toLocaleString('ar-SY-u-nu-latn')}:${r.toLocaleString('ar-SY-u-nu-latn', { minimumIntegerDigits: 2 })}`
 }
 export const clockTitle = (m) => {
   const t = Math.max(0, Math.round(m || 0)), h = Math.floor(t / 60), r = t % 60
-  return `${h.toLocaleString('ar-SY')} ساعة${r ? ` و${r.toLocaleString('ar-SY')} دقيقة` : ''}`
+  return `${h.toLocaleString('ar-SY-u-nu-latn')} ساعة${r ? ` و${r.toLocaleString('ar-SY-u-nu-latn')} دقيقة` : ''}`
 }
-export const fmtPct = (c) => (c === null || c === undefined ? '—' : `${Math.round(c * 100).toLocaleString('ar-SY')}٪`)
+export const fmtPct = (c) => (c === null || c === undefined ? '—' : `${Math.round(c * 100).toLocaleString('ar-SY-u-nu-latn')}%`)
 const minutes = (n) => `${fmtInt(n)} د`
 
 /** بطاقات الالتزام: أيام الدوام / حضر / غاب، النسبة، متوسّط التأخير */
@@ -98,9 +98,11 @@ const dayTitle = (d) => {
 }
 
 // apologies: [{ date, reason }] — يومٌ أحمر مكتوبٌ فيه «اعتذر»، والسبب في التلميح
-export function DutyCalendar({ from, to, days, apologies = [] }) {
+// procedureDays: [{ date, reason }] — يوم «إجراءات فقط» (2026-11-30): أزرق ممتلئ مكتوبٌ فيه «إجراءات»
+export function DutyCalendar({ from, to, days, apologies = [], procedureDays = [] }) {
   const byDate = new Map(days.map((d) => [d.date, d]))
   const apology = new Map(apologies.map((x) => [x.date, x.reason]))
+  const procDay = new Map(procedureDays.map((x) => [x.date, x.reason]))
   const first = addDays(from, -((weekdayOf(from) + 1) % 7))
   const cells = []
   for (let d = first; d <= to || cells.length % 7; d = addDays(d, 1)) cells.push(d)
@@ -113,15 +115,18 @@ export function DutyCalendar({ from, to, days, apologies = [] }) {
           const apologized = !out && apology.has(ymd)
           const d = apologized ? null : byDate.get(ymd)
           const dayN = Number(ymd.slice(8))
-          const title = apologized ? `اعتذر${apology.get(ymd) ? `: ${apology.get(ymd)}` : ' (بلا سبب مكتوب)'}` : dayTitle(d)
+          const isProc = !out && !apologized && procDay.has(ymd)
+          const title = apologized ? `اعتذر${apology.get(ymd) ? `: ${apology.get(ymd)}` : ' (بلا سبب مكتوب)'}`
+            : isProc ? [`إجراءات فقط — بلا يومية ولا ساعات${procDay.get(ymd) ? `: ${procDay.get(ymd)}` : ''}`, dayTitle(d)].filter(Boolean).join(' · ')
+              : dayTitle(d)
           // كلمةٌ في الخانة نفسها — فلا يُقرأ اليوم باللون وحده
-          const tag = apologized ? 'اعتذر' : d?.status === 'late' ? `+${fmtDuration(d.late)}`
+          const tag = apologized ? 'اعتذر' : isProc ? 'إجراءات' : d?.status === 'late' ? `+${fmtDuration(d.late)}`
             : d?.status === 'absent' ? 'غاب' : null
           return (
             <div key={ymd} role="gridcell" title={title}
-              className={`pn-cell${out ? ' is-out' : ''}${apologized ? ' is-apology' : d ? ` is-${d.status}` : ''}`}
+              className={`pn-cell${out ? ' is-out' : ''}${apologized ? ' is-apology' : isProc ? ' is-procday' : d ? ` is-${d.status}` : ''}`}
               aria-label={title ? `${ymd}: ${title}` : ymd}>
-              <span className="pn-cell-n">{dayN.toLocaleString('ar-SY')}</span>
+              <span className="pn-cell-n">{dayN.toLocaleString('ar-SY-u-nu-latn')}</span>
               {tag ? <span className="pn-cell-tag">{tag}</span>
                 : dayN === 1 && !out && <span className="pn-cell-m">{MONTHS[Number(ymd.slice(5, 7)) - 1]}</span>}
               {d?.status === 'estimated' && <span className="pn-cell-mark" aria-hidden="true">≈</span>}
@@ -134,6 +139,7 @@ export function DutyCalendar({ from, to, days, apologies = [] }) {
         <span><i className="is-late" /> متأخّر (بدقائقه)</span>
         <span><i className="is-absent" /> غائب</span>
         {apology.size > 0 && <span><i className="is-apology" /> اعتذر</span>}
+        {procDay.size > 0 && <span><i className="is-procday" /> إجراءات فقط</span>}
         <span><i className="is-estimated" /> تقديري ≈</span>
         {days.some((d) => d.status === 'appointments') && <span><i className="is-appointments" /> {APPOINTMENTS_LABEL}</span>}
       </div>
@@ -150,7 +156,7 @@ const LOG_KINDS = [
   ['apology', 'اعتذر'], ['absent', 'غاب'], ['late', 'تأخّر'], ['on_time', 'بالوقت'],
   ['estimated', 'تقديري'], ['appointments', APPOINTMENTS_LABEL], ['pending', 'لم يُحسم'],
 ]
-const longDay = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('ar-SY', { weekday: 'long', timeZone: 'UTC' })
+const longDay = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long', timeZone: 'UTC' })
 const T = ({ v }) => <bdi dir="ltr" className="pn-log-t">{v}</bdi>
 
 function LogDetail({ e }) {
@@ -166,7 +172,8 @@ function LogDetail({ e }) {
   return <>اليوم — لم يصل بعد (الدوام <T v={e.start} />)</>
 }
 
-export function AttendanceLog({ days, apologies = [], today }) {
+export function AttendanceLog({ days, apologies = [], today, procedureDays = [] }) {
+  const procDay = new Map(procedureDays.map((x) => [x.date, x.reason]))
   const [filter, setFilter] = useState('all')
   const entries = [
     ...days.map((d) => ({ ...d })),
@@ -194,12 +201,15 @@ export function AttendanceLog({ days, apologies = [], today }) {
         {shown.map((e) => (
           <li key={`${e.date}-${e.status}`} className={`pn-log-row is-${e.status}`}>
             <div className="pn-log-date">
-              <strong>{Number(e.date.slice(8)).toLocaleString('ar-SY')}</strong>
+              <strong>{Number(e.date.slice(8)).toLocaleString('ar-SY-u-nu-latn')}</strong>
               <span>{MONTHS[Number(e.date.slice(5, 7)) - 1]}</span>
               <span>{longDay(e.date)}</span>
             </div>
             <span className={`pn-log-badge is-${e.status}`}>{e.status === 'apology' ? 'اعتذر' : DAY_LABELS[e.status]}</span>
-            <div className="pn-log-detail"><LogDetail e={e} /></div>
+            <div className="pn-log-detail"><LogDetail e={e} />
+              {e.status !== 'apology' && procDay.has(e.date) && (
+                <span className="pn-log-po">إجراءات فقط — بلا يومية ولا ساعات{procDay.get(e.date) ? ` («${procDay.get(e.date)}»)` : ''}</span>
+              )}</div>
           </li>
         ))}
       </ul>

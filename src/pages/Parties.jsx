@@ -11,8 +11,8 @@ import PartyDialog from '../components/PartyDialog.jsx'
 // والمصروف منه. والبطاقة تفتح الجهة بطلباتها.
 
 export const yearsBack = (n = 4) => { const y = new Date().getFullYear(); return Array.from({ length: n }, (_, i) => y - i) }
-const num = (n) => Number(n || 0).toLocaleString('ar-SY')
-export const yearAr = (y) => Number(y).toLocaleString('ar-SY', { useGrouping: false })
+const num = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn')
+export const yearAr = (y) => Number(y).toLocaleString('ar-SY-u-nu-latn', { useGrouping: false })
 export const requestsAr = (n) => (n === 1 ? 'طلب واحد' : n === 2 ? 'طلبان' : `${num(n)} ${n >= 3 && n <= 10 ? 'طلبات' : 'طلباً'}`)
 export const peopleAr = (n) => (n === 1 ? 'مستفيد واحد' : n === 2 ? 'مستفيدان' : `${num(n)} ${n >= 3 && n <= 10 ? 'مستفيدين' : 'مستفيداً'}`)
 

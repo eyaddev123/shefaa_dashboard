@@ -22,7 +22,8 @@ export function ProcedureOnlyBadge({ appt }) {
 // متى يُغلق الانتقال بين «عادية» و«إجراء فقط» — نصّ الواجهة وحده، والحارس الحقيقي في الخادم
 // (visitKindChangeBlocked). الكشفية تُقبض عند الحضور، فالعادية الحاضرة مقبوضة.
 export function visitKindLockReason(appt) {
-  if (hasLiveProcedure(appt)) return 'أُضيف إجراء'
+  // قبل الحضور لم يُقبض شيء ولا الإجراء نفسه — التصحيح مفتوح (2026-11-28)
+  if (hasLiveProcedure(appt) && appt.status !== 'waiting') return 'أُضيف إجراء'
   if (['in_service', 'waiting_return', 'done'].includes(appt.status)) return 'دخل المريض على الدكتور'
   if (!isProcedureOnly(appt) && appt.status === 'arrived') return 'قُبضت الكشفية عند الحضور'
   return null

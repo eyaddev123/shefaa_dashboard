@@ -4,6 +4,7 @@ import { useParams, Link } from 'react-router-dom'
 import { api, WEEKDAYS, fmtMoney, fmtTime, fmtDateTime } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import DoctorShareRules from '../components/DoctorShareRules.jsx'
+import { useFeeMode } from '../fee-mode.js'
 import DoctorPayCard from '../components/DoctorPayCard.jsx'
 import { canSeeClinicFunds, canWriteClinicFunds, canSeeDoctorDashboard } from '../permissions.js'
 import { useToast } from '../action-feedback.jsx'
@@ -84,7 +85,7 @@ function ProfileForm({ doctor, globalBuffer, onSaved, readOnly = false }) {
             {/* رقم الغرفة يظهر ويُنطَق على شاشة الصالة، ويُشتقّ منه اسم المقطع الصوتي
                 (room-3.mp3) — الخادم يطبّع الأرقام العربية والمسافات (AUDIO.md) */}
             <div className="field"><label>الغرفة</label><input value={form.room} onChange={set('room')} placeholder="مثال: 3" />
-              <small className="hint">بالأرقام اللاتينية (3 لا ٣) — يُنطق على شاشة النداء</small></div>
+              <small className="hint">يُنطق على شاشة النداء</small></div>
           </div>
         </div>
 
@@ -222,7 +223,7 @@ function changeText(h) {
   if (h.field === 'room') return `الغرفة: ${roomLabel(h.old_value)} ← ${roomLabel(h.new_value)}`
   if (h.field === 'schedule') return scheduleEditText(h)
   if (h.field === 'return_after_minutes') {
-    const mode = (v) => (v == null || v === '' ? 'بإخبار الاستقبال' : `تلقائياً بعد ${Number(v).toLocaleString('ar-SY')} د`)
+    const mode = (v) => (v == null || v === '' ? 'بإخبار الاستقبال' : `تلقائياً بعد ${Number(v).toLocaleString('ar-SY-u-nu-latn')} د`)
     return `الخروج المؤقت: ${mode(h.old_value)} ← ${mode(h.new_value)}`
   }
   if (h.field === 'appointments_based')
@@ -292,6 +293,8 @@ export default function DoctorProfile() {
       .catch(() => {})
   }, [])
 
+  // قبل أيّ return مبكّر — ترتيب الـ hooks ثابت في كلّ رسم
+  const { since: feeMode, loading: feeLoading } = useFeeMode()
   if (err) return <p className="error">{err}</p>
   if (!doctor) return <p className="empty">جارٍ التحميل…</p>
 
@@ -299,7 +302,9 @@ export default function DoctorProfile() {
   const weekDays = new Set(active.map((x) => x.weekday)).size
   const weekMinutes = active.reduce((t, x) => t + (x.repeat_weeks === 2 ? shiftMinutes(x) / 2 : shiftMinutes(x)), 0)
   const canPay = canSeeClinicFunds(role)
-  const canShares = SHARE_VIEWERS.includes(role)
+  // بعد قلبة «أجرة + مواد» حصّة الدكتور على الإجراء نفسه — بطاقة قواعده بلا معنى فتُزال كلّها
+  // (طلب المستخدم 2026-11-18: «إذا وجودها بلا معنى شيلها»)؛ والخادم يرفض الكتابة عليها (409)
+  const canShares = SHARE_VIEWERS.includes(role) && !feeMode && !feeLoading
   const sections = [
     ['pf-info', 'المعلومات'], ['pf-sched', 'الدوام'],
     ...(canShares ? [['pf-shares', 'الحصص']] : []), ...(canPay ? [['pf-pay', 'الراتب']] : []),
@@ -322,7 +327,7 @@ export default function DoctorProfile() {
               {doctor.appointments_based && <span className="badge">بمواعيد خاصة</span>}
               {doctor.return_after_minutes != null && (
                 <span className="badge" title="الخروج المؤقت يرجع على الدور تلقائياً">
-                  خروج مؤقت: {Number(doctor.return_after_minutes).toLocaleString('ar-SY')} د</span>
+                  خروج مؤقت: {Number(doctor.return_after_minutes).toLocaleString('ar-SY-u-nu-latn')} د</span>
               )}
               {doctor.accepts_urgent === false && <span className="badge">لا يقبل الإسعافي</span>}
             </div>
@@ -382,6 +387,10 @@ export default function DoctorProfile() {
                   <div className="pf-shift-meta">
                     {s.break_start ? <span>استراحة {ltr(`${fmtTime(s.break_start)}–${fmtTime(s.break_end)}`)}</span> : <span>بلا استراحة</span>}
                     <SlotPreview schedule={s} minutes={doctor.expected_visit_minutes} />
+                    {/* السعة حدٌّ للحجز، وحصّة الموقع منها (فرع online-booking) */}
+                    {(s.capacity || s.online_capacity > 0) && (
+                      <span>{s.capacity ? `السعة ${s.capacity}` : 'بلا حدّ'}{s.online_capacity > 0 ? ` · منها الموقع ${s.online_capacity}` : ' · لا يظهر في الموقع'}</span>
+                    )}
                   </div>
                 </article>
               ))}

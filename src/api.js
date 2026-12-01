@@ -41,6 +41,10 @@ async function http(path, options = {}) {
 // رابطٌ عاديّ <a href> لا يحمل ترويسة Authorization، فالخادم يردّ 401.
 // فنجلبه بـ fetch ونصنع رابطاً مؤقّتاً من الـblob — والاسم العربي يُقرأ
 // من Content-Disposition الذي يرسله الخادم.
+// { month } أو { from, to } ⇒ نصّ الاستعلام (بلا شيء: الشهر الجاري)
+const payrollQuery = ({ month, from, to } = {}) =>
+  String(from ? new URLSearchParams({ from, to: to || from }) : month ? new URLSearchParams({ month }) : '')
+
 async function downloadFile(url, fallbackName) {
   const res = await fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
   if (!res.ok) {
@@ -240,6 +244,7 @@ export const api = {
     // ── خدمة الحديد ── (period أو from/to كالمستحقات)
     ironOptions: () => http('/clinic/iron/options'),
     addIronSession: (body) => http('/clinic/iron/sessions', { method: 'POST', body: JSON.stringify(body) }),
+    ironQuote: (body) => http('/clinic/iron/quote', { method: 'POST', body: JSON.stringify(body) }),
     editIronSession: (id, body) => http(`/clinic/iron/sessions/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
     setIronShares: (id, body) => http(`/clinic/iron/sessions/${id}/shares`, { method: 'PATCH', body: JSON.stringify(body) }),
     cancelIronSession: (id, reason) => http(`/clinic/iron/sessions/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
@@ -249,6 +254,12 @@ export const api = {
     ironSessions: ({ period, from, to }) => http(`/clinic/iron/sessions?${new URLSearchParams(period ? { period } : { from, to: to || from })}`),
     ironDues: ({ period, from, to }) => http(`/clinic/iron/dues?${new URLSearchParams(period ? { period } : { from, to: to || from })}`),
     ironSettings: () => http('/clinic/iron/settings'),
+    // كتالوج خدمات العيادة (حديد، رذاذ، تحاليل…) — قراءةٌ لمن يرى التوزيع، وكتابةٌ للمشرفة
+    clinicServices: () => http('/clinic/services'),
+    addClinicService: (body) => http('/clinic/services', { method: 'POST', body: JSON.stringify(body) }),
+    updateClinicService: (id, body) => http(`/clinic/services/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+    // تطبيق سقف الخدمة الحالي على جلساتها السابقة في فترة (2026-11-30) — preview: true للأرقام بلا كتابة
+    applyServiceCap: (id, body) => http(`/clinic/iron/services/${id}/apply-cap`, { method: 'POST', body: JSON.stringify(body) }),
     setIronSettings: (body) => http('/clinic/iron/settings', { method: 'PUT', body: JSON.stringify(body) }),
     addNurse: (body) => http('/clinic/iron/nurses', { method: 'POST', body: JSON.stringify(body) }),
     updateNurse: (id, body) => http(`/clinic/iron/nurses/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
@@ -265,6 +276,12 @@ export const api = {
     // حسابات الدكاترة: { month } شهرٌ (بلاه الحالي) أو { from, to } يومٌ أو فترة
     doctorAccounts: ({ month, from, to } = {}) => http(`/clinic/doctor-accounts${
       from ? `?${new URLSearchParams({ from, to: to || from })}` : month ? `?month=${month}` : ''}`),
+    // الرواتب والأجور: القائمة، وكشف دكتور، وكلّ الكشوف (لـ PDF الكلّ)، والإكسل (doctorId اختياري)
+    payroll: (q) => http(`/clinic/payroll?${payrollQuery(q)}`),
+    payrollStatement: (doctorId, q) => http(`/clinic/payroll/${doctorId}?${payrollQuery(q)}`),
+    payrollStatements: (q) => http(`/clinic/payroll/statements?${payrollQuery(q)}`),
+    exportPayroll: (q, doctorId) => downloadFile(
+      `/api/clinic/payroll/export?${payrollQuery(q)}${doctorId ? `&doctor_id=${doctorId}` : ''}`, 'كشف-أجور.xlsx'),
     // الالتزام بالدوام لكلّ الدكاترة بالفترة نفسها: { doctors: { [id]: ملخّص } }
     doctorsPunctuality: ({ month, from, to } = {}) => http(`/clinic/doctors-punctuality${
       from ? `?${new URLSearchParams({ from, to: to || from })}` : month ? `?month=${month}` : ''}`),
@@ -287,6 +304,8 @@ export const api = {
     // ── كتالوج المواد: قراءةٌ وحدها ── (الاستقبال يتسلّم المفعَّل بلا سعر — من الخادم نفسه).
     // الكتابة والاستهلاك في api.inventory: صفحة «المخزون» المكان الوحيد لإدارة المواد
     materials: () => http('/clinic/materials'),
+    // أسماء المستهلكات المفعّلة من المخزون (تحت عدّاد المستهلكات) — [{id, name, unit}]
+    consumableNames: () => http('/clinic/materials?kind=consumable'),
     setDoctorShare: (id, body) =>
       http(`/clinic/doctors/${id}/share`, { method: 'PATCH', body: JSON.stringify(body) }),
     doctorProcedureShares: (id) => http(`/clinic/doctors/${id}/procedure-shares`),
@@ -348,6 +367,10 @@ export const api = {
     apologize: (body) => http('/clinic/apologies', { method: 'POST', body: JSON.stringify(body) }),
     undoApology: (doctorId, date) =>
       http(`/clinic/apologies/${doctorId}/${date}`, { method: 'DELETE' }),
+    // يوم «إجراءات فقط»: لا يومية ولا ساعات لذلك اليوم (2026-11-30)
+    markProcedureDay: (body) => http('/clinic/procedure-days', { method: 'POST', body: JSON.stringify(body) }),
+    undoProcedureDay: (doctorId, date) =>
+      http(`/clinic/procedure-days/${doctorId}/${date}`, { method: 'DELETE' }),
     sessions: (date) => http(`/clinic/sessions?date=${date}`),
     generateSessions: (date) =>
       http('/clinic/sessions/generate', { method: 'POST', body: JSON.stringify({ date }) }),
@@ -412,6 +435,16 @@ export const api = {
     call: (appointmentId) => http(`/clinic/appointments/${appointmentId}/call`, { method: 'POST' }),
     done: (appointmentId) => http(`/clinic/appointments/${appointmentId}/done`, { method: 'POST' }),
     noShow: (appointmentId) => http(`/clinic/appointments/${appointmentId}/no-show`, { method: 'POST' }),
+    // السعة وحصّة الموقع لجلسة يومٍ بعينه (فرع online-booking) — المشرفة
+    updateSessionCapacity: (sessionId, body) => http(`/clinic/sessions/${sessionId}/capacity`, { method: 'PATCH', body: JSON.stringify(body) }),
+    // تعديل يومٍ واحد لطبيب: الوقت والسعة وحصّة الموقع — {reset:true} يرجّعه لجدول الدوام
+    setDayOverride: (doctorId, date, body) => http(`/clinic/day-overrides/${doctorId}/${date}`, { method: 'PUT', body: JSON.stringify(body) }),
+    // من يُبلَّغ بتغيّر وقت الطبيب (واتساب) — والأثر بعد فتح الرسالة
+    timeChange: (sessionId) => http(`/clinic/sessions/${sessionId}/time-change`),
+    timeChangeOpened: (appointmentId) => http(`/clinic/appointments/${appointmentId}/time-change-message/opened`, { method: 'POST' }),
+    // رسالة واتساب «لم يحضر»: النصّ والرابط من الخادم، و«فُتحت» أثرٌ في الخط الزمني
+    noShowMessage: (appointmentId) => http(`/clinic/appointments/${appointmentId}/no-show-message`),
+    noShowMessageOpened: (appointmentId) => http(`/clinic/appointments/${appointmentId}/no-show-message/opened`, { method: 'POST' }),
     recall: (appointmentId) => http(`/clinic/appointments/${appointmentId}/recall`, { method: 'POST' }),
     // ── «خروج مؤقت»: المريض يخرج (قطرة، صورة) ويعود بلا أن يخسر دوره ──
     // للطبيب صاحب الحجز ولمشرف العيادات (طوارئ). العودة نداءٌ على شاشة الصالة،
@@ -439,6 +472,11 @@ export const api = {
       http(`/clinic/sessions/${sessionId}/doctor-arrived`, { method: 'PATCH', body: JSON.stringify({ time }) }),
     // انصراف الطبيب: مرّة واحدة لجلسة اليوم بعد وصوله — وتصحيحه عند المشرفة (fixDoctorTimes)
     doctorDeparted: (sessionId) => http(`/clinic/sessions/${sessionId}/doctor-departed`, { method: 'POST' }),
+    // تصحيح الانصراف (2026-11-22): وقتٌ آخر، أو إلغاؤه إن ضُغط بالغلط — الاستقبال لجلسة اليوم، والمشرفة لأيّ يوم
+    fixDoctorDeparture: (sessionId, time, reason) =>
+      http(`/clinic/sessions/${sessionId}/doctor-departed`, { method: 'PATCH', body: JSON.stringify({ time, reason }) }),
+    undoDoctorDeparture: (sessionId, reason) =>
+      http(`/clinic/sessions/${sessionId}/doctor-departed`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
     // تحويل نمط جلسة مولَّدة — لمشرف العيادات، وللجلسة الفارغة فقط (الخادم يرفض غيرها بـ 409)
     switchSessionMode: (sessionId, flowMode) =>
       http(`/clinic/sessions/${sessionId}/flow-mode`, { method: 'PATCH', body: JSON.stringify({ flow_mode: flowMode }) }),
@@ -456,11 +494,23 @@ export const api = {
       http(`/clinic/procedures/${id}/specialties`, { method: 'PUT', body: JSON.stringify(body) }),
     addProcedure: (body) => http('/clinic/procedures', { method: 'POST', body: JSON.stringify(body) }),
     updateProcedure: (id, body) => http(`/clinic/procedures/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    // المواد المعتادة للإجراء (2026-11-23): القائمة كاملةً + عدّاد المستهلكات المعتاد — المشرفة
+    setProcedureUsual: (id, body) => http(`/clinic/procedures/${id}/usual`, { method: 'PUT', body: JSON.stringify(body) }),
+    // الإصدار 3: «أجرة + مواد» — الحالة (since) وجاهزيّة القلبة للمشرفة، والتفعيل مرّةً واحدة
+    feeMode: () => http('/clinic/procedures/fee-mode'),
+    activateFeeMode: () => http('/clinic/procedures/fee-mode/activate', { method: 'POST' }),
     // على الحجز: لا سعر يُرسَل — الخادم ينسخه من الكتالوج، ويحسب المواد والحصص لحظتها
     // materials: [{material_id, qty}]
-    addAppointmentProcedure: (appointmentId, procedureId, materials = []) =>
+    // consumables: عدّاد المستهلكات (0–100 بخطوة 10) — بعد قلبة «أجرة + مواد» وحدها
+    // quantity: العدد (2026-11-22) — «تخطيط أعصاب طرف × 4»، بعد القلبة وحدها
+    addAppointmentProcedure: (appointmentId, procedureId, materials = [], consumables, quantity) =>
       http(`/clinic/appointments/${appointmentId}/procedures`,
-        { method: 'POST', body: JSON.stringify({ procedure_id: procedureId, materials }) }),
+        { method: 'POST', body: JSON.stringify({ procedure_id: procedureId, materials,
+          ...(consumables ? { consumables } : {}), ...(quantity > 1 ? { quantity } : {}) }) }),
+    // تصحيح العدد قبل القبض (بعده: إزالةٌ بسبب ثمّ إضافة)
+    setLineQuantity: (appointmentId, lineId, quantity) =>
+      http(`/clinic/appointments/${appointmentId}/procedures/${lineId}/quantity`,
+        { method: 'PUT', body: JSON.stringify({ quantity }) }),
     // القائمة كاملةً تحلّ محلّ السابقة؛ legacy_materials للمشرف وحده
     setLineMaterials: (appointmentId, lineId, body) =>
       http(`/clinic/appointments/${appointmentId}/procedures/${lineId}/materials`,
@@ -476,10 +526,11 @@ export const api = {
     // شاشة الطبيب: أسطر مرضاه اليوم بحصّته، وعدد مرّات كلّ إجراء (لترتيب أزرار الإضافة)
     myProcedures: (date) => http(`/clinic/my-procedures${date ? `?date=${date}` : ''}`),
     // «أعمالي»: period = today | week | month — المرضى والإجراءات وحصّته المقبوضة (حساب المستحقات)
-    myWork: (period) => http(`/clinic/my-work?period=${period}`),
-    myPunctuality: (period) => http(`/clinic/my-punctuality?period=${period}`),
+    // r: 'today'… (القديم) أو { from, to } (أعمالي 2026-11-18: يوم/أسبوع/شهر/فترة)
+    myWork: (r) => http(`/clinic/my-work?${typeof r === 'string' ? `period=${r}` : new URLSearchParams(r)}`),
+    myPunctuality: (r) => http(`/clinic/my-punctuality?${typeof r === 'string' ? `period=${r}` : new URLSearchParams(r)}`),
     myShareRule: () => http('/clinic/my-share-rule'),
-    mySalary: (month) => http(`/clinic/my-salary${month ? `?month=${month}` : ''}`),
+    mySalary: (m) => http(`/clinic/my-salary${!m ? '' : typeof m === 'string' ? `?month=${m}` : `?${new URLSearchParams(m)}`}`),
     // صفحات الطبيب: has_procedures يقرّر إظهار آثار الإجراءات، و«مرضاي» ليومٍ واحد
     myProfile: () => http('/clinic/my-profile'),
     // «أحتاج ممرضة»: الطبيب يطلب ويُلغي، والاستقبال تُجيب
@@ -642,7 +693,7 @@ export const STATUSES = {
 
 export const DECISION_TYPES = {
   full_approval: 'موافقة كاملة',
-  percentage: 'موافقة بنسبة ٪',
+  percentage: 'موافقة بنسبة %',
   fixed_amount: 'مبلغ مقطوع',
   exemption: 'إعفاء',
   rejected: 'رفض',
@@ -748,7 +799,9 @@ export const APPOINTMENT_STATUSES = {
   done: 'انتهى', no_show: 'لم يحضر', cancelled: 'ملغى',
 }
 
-export const BOOKING_TYPES = { walk_in: 'حضر شخصياً', phone: 'اتصال هاتفي' }
+export const BOOKING_TYPES = { walk_in: 'حضر شخصياً', phone: 'اتصال هاتفي', online: 'من الموقع (أونلاين)' }
+// ما تختاره الموظفة في نموذج الحجز — «أونلاين» يأتي من الموقع وحده
+export const STAFF_BOOKING_TYPES = { walk_in: BOOKING_TYPES.walk_in, phone: BOOKING_TYPES.phone }
 
 // نوع الزيارة — لكلٍّ سعره في بروفايل الدكتور
 export const REGULAR_VISIT_TYPES = { consultation: 'معاينة', followup: 'مراجعة' }
@@ -798,15 +851,46 @@ export const committedFromDecision = (decisionType, decisionValue, expectedCost)
   return 0
 }
 
+// ═══ الأرقام في كل النظام لاتينية (قرار المستخدم 2026-11-16) ═══
+// العرض: ar-SY بنظام أرقام latn — فاصل الآلاف «,» والعشري «.»، والكلمات (ص/م، أسماء الأيام) عربية.
+// والتاريخ رقميّ كلّه يوم/شهر/سنة «16/11/2026» — بلا أسماء أشهر.
+// والإدخال: كلّ خانة تُحوِّل ٠-٩ و۰-۹ لحظة الكتابة (latin-input.js)، والخادم يطبّع الطلبات أيضاً.
+export const NUM_LOCALE = 'ar-SY-u-nu-latn'
+
 export const fmtMoney = (n) =>
-  n == null ? '—' : Number(n).toLocaleString('ar-SY') + ' ل.س'
+  n == null ? '—' : Number(n).toLocaleString(NUM_LOCALE) + ' ل.س'
 
-export const fmtDate = (d) =>
-  d ? new Date(d).toLocaleDateString('ar-SY', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
+/**
+ * تاريخٌ رقميّ: «16/11/2026».
+ * weekday: يسبقه اسم اليوم «الاثنين 16/11/2026»؛ year:false ⇒ «16/11»؛
+ * utc: لتاريخٍ بلا وقت مبنيٍّ بـ Z (YYYY-MM-DDT12:00:00Z) كي لا يقفز يوماً.
+ */
+export function fmtDay(d, { weekday = false, year = true, utc = false } = {}) {
+  if (d == null || d === '') return '—'
+  const x = d instanceof Date ? d : new Date(d)
+  if (Number.isNaN(x.getTime())) return '—'
+  const [dd, mm, yy] = utc
+    ? [x.getUTCDate(), x.getUTCMonth() + 1, x.getUTCFullYear()]
+    : [x.getDate(), x.getMonth() + 1, x.getFullYear()]
+  const s = year ? `${dd}/${mm}/${yy}` : `${dd}/${mm}`
+  if (!weekday) return s
+  return `${x.toLocaleDateString(NUM_LOCALE, utc ? { weekday: 'long', timeZone: 'UTC' } : { weekday: 'long' })} ${s}`
+}
+// شهرٌ وسنة: «11/2026» — m إمّا Date أو «YYYY-MM»
+export const fmtMonth = (m) => {
+  if (!m) return '—'
+  const t = /^(\d{4})-(\d{2})/.exec(String(m))
+  if (t) return `${Number(t[2])}/${t[1]}`
+  const x = new Date(m)
+  return Number.isNaN(x.getTime()) ? '—' : `${x.getMonth() + 1}/${x.getFullYear()}`
+}
+export const fmtClock = (d) =>
+  (d ? new Date(d).toLocaleTimeString(NUM_LOCALE, { hour: '2-digit', minute: '2-digit' }) : '')
 
-// تاريخ ووقت — لسجل التعديلات (متى غُيّر الحقل بالضبط)
-export const fmtDateTime = (d) =>
-  d ? new Date(d).toLocaleString('ar-SY', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
+export const fmtDate = (d) => (d ? fmtDay(d) : '—')
+
+// تاريخ ووقت — لسجل التعديلات (متى غُيّر الحقل بالضبط): «16/11/2026 10:05 ص»
+export const fmtDateTime = (d) => (d ? `${fmtDay(d)} ${fmtClock(d)}` : '—')
 
 // ═══ بثّ الموظفين: «تغيّر شيءٌ في جلسة كذا» ═══
 // يفتح /api/clinic/events ويستدعي onEvent(name, data) لكل حدث. بـ fetch لا EventSource:

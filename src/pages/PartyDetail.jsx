@@ -11,7 +11,7 @@ import { peopleAr, requestsAr, yearAr, yearsBack } from './Parties.jsx'
 
 const decisionText = (r) => !r.decision_type ? 'لم يُقرَّر بعد'
   : DECISION_TYPES[r.decision_type] + (r.decision_value != null && r.decision_type !== 'full_approval'
-    ? ` ${r.decision_type === 'percentage' ? Number(r.decision_value).toLocaleString('ar-SY') + '٪' : fmtMoney(r.decision_value)}` : '')
+    ? ` ${r.decision_type === 'percentage' ? Number(r.decision_value).toLocaleString('ar-SY-u-nu-latn') + '%' : fmtMoney(r.decision_value)}` : '')
 
 function RequestRow({ r }) {
   const navigate = useNavigate()
@@ -117,14 +117,14 @@ export default function PartyDetail() {
 
       {waiting.length > 0 && (
         <div className="card">
-          <h3>تنتظر ({waiting.length.toLocaleString('ar-SY')})</h3>
+          <h3>تنتظر ({waiting.length.toLocaleString('ar-SY-u-nu-latn')})</h3>
           <p className="subtitle" style={{ marginTop: -4 }}>طلبات مقترحة على هذه الجهة: بعضها بانتظار قرار المجلس، وبعضها صدر قراره وينتظر تثبيت التوجيه.</p>
           <ul className="ap-reqs">{waiting.map((r) => <RequestRow key={r.id} r={r} />)}</ul>
         </div>
       )}
 
       <div className="card">
-        <h3>وُجِّهت إليها في {yearAr(year)} ({referred.length.toLocaleString('ar-SY')})</h3>
+        <h3>وُجِّهت إليها في {yearAr(year)} ({referred.length.toLocaleString('ar-SY-u-nu-latn')})</h3>
         {referred.length === 0 ? <p className="empty">لا شيء بعد.</p>
           : <ul className="ap-reqs">{referred.map((r) => <RequestRow key={r.id} r={r} />)}</ul>}
       </div>

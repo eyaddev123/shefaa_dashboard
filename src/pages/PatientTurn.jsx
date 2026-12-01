@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, APPOINTMENT_STATUSES, fmtTime, cleanMobile } from '../api.js'
 import MobileInput from '../components/MobileInput.jsx'
+import BrandLogo from '../components/BrandLogo.jsx'
 
 export default function PatientTurn() {
   const [mobile, setMobile] = useState('')
@@ -24,7 +25,7 @@ export default function PatientTurn() {
   return (
     <div className="patient-turn-page">
       <div className="patient-turn-card">
-        <div className="patient-turn-logo">🏥</div>
+        <div className="patient-turn-logo"><BrandLogo on="theme" /></div>
         <h1>جمعية الشفاء الخيرية</h1>
         <p className="subtitle">اعرف دورك في العيادة</p>
 
@@ -40,7 +41,7 @@ export default function PatientTurn() {
             <label>رمز الوصول</label>
             <input value={accessCode} onChange={(e) => setAccessCode(e.target.value.replace(/\D/g, ''))}
                    dir="ltr" required inputMode="numeric" maxLength={6} autoComplete="off"
-                   placeholder="٦ أرقام مطبوعة على بطاقتك" />
+                   placeholder="6 أرقام مطبوعة على بطاقتك" />
           </div>
           <button type="submit" disabled={busy} style={{ width: '100%', padding: '13px', fontSize: 15 }}>
             {busy ? 'جارٍ البحث…' : 'اعرض دوري'}

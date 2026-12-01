@@ -4,13 +4,14 @@ import { RoleProvider, useRole } from './RoleContext.jsx'
 import {
   canManageUsers, canReadAid, canSearchAid, canSeeClinicBoard, canSeeCashReport, canSeeDoctorsPage,
   canSeeDoctorScreen, canSeeSettings, canSeeProceduresPage, canSeePrinterSetup, canSeeInventory, canWriteInventory, canSeeReferralsPage, homePathFor,
-  canTakePayment, canAnswerNurseCall, canSeeClinicFunds, canReadClinic, canSeeEarnings, canSeeDoctorDashboard, canSeeIronLog,
+  canTakePayment, canAnswerNurseCall, canSeeClinicFunds, canSeePayroll, canReadClinic, canSeeDoctorDashboard, canSeeIronLog,
 } from './permissions.js'
-import { ROLE_LABELS } from './api.js'
+import { ROLE_LABELS, api } from './api.js'
 import ThemeToggle from './components/ThemeToggle.jsx'
 import NotificationsBell from './components/NotificationsBell.jsx'
 import UnpaidBell from './components/UnpaidBell.jsx'
 import NurseCallAlert from './components/NurseCallAlert.jsx'
+import { NoShowWhatsAppHost } from './components/NoShowWhatsApp.jsx'
 import Login from './pages/Login.jsx'
 import Search from './pages/Search.jsx'
 import Dashboard from './pages/Dashboard.jsx'
@@ -37,6 +38,7 @@ import ClinicBoard from './pages/ClinicBoard.jsx'
 import CashReport from './pages/CashReport.jsx'
 import ClinicReferrals from './pages/ClinicReferrals.jsx'
 import ClinicProcedures from './pages/ClinicProcedures.jsx'
+import Payroll from './pages/Payroll.jsx'
 import Inventory from './pages/Inventory.jsx'
 import ClinicFunds from './pages/ClinicFunds.jsx'
 import IronSessions from './pages/IronSessions.jsx'
@@ -48,9 +50,12 @@ import DoctorScreen from './pages/DoctorScreen.jsx'
 import MyWorkPage from './pages/MyWork.jsx'
 import MyPatientsPage from './pages/MyPatients.jsx'
 import MySettingsPage from './pages/MySettings.jsx'
+import MyPricesPage from './pages/MyPrices.jsx'
 import PublicDisplay from './pages/PublicDisplay.jsx'
 import OrderDisplay from './pages/OrderDisplay.jsx'
 import PatientTurn from './pages/PatientTurn.jsx'
+import OnlineBooking from './pages/OnlineBooking.jsx'
+import BrandLogo from './components/BrandLogo.jsx'
 
 const I = {
   home: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
@@ -92,13 +97,22 @@ function SidebarSearch() {
 function Sidebar({ onNavigate }) {
   const { user, role, clinicRole, isChairman, logout } = useRole()
   const aid = canReadAid(role)
+  // «الأسعار» لمن لاختصاصه إجراءات وحده (has_procedures من /my-profile، كـ«+ إجراء» في شاشتي)
+  const isDoctor = canSeeDoctorScreen(clinicRole)
+  const [hasProcs, setHasProcs] = useState(false)
+  useEffect(() => {
+    if (!isDoctor) return undefined
+    let live = true
+    api.clinic.myProfile().then((p) => live && setHasProcs(p?.has_procedures !== false)).catch(() => {})
+    return () => { live = false }
+  }, [isDoctor])
   return (
     <aside className="sidebar" onClick={(e) => {
       // أي نقرة على رابط داخل الدرج تُغلقه — الجوال لا يحتمل قائمة تغطي الشاشة بعد الانتقال
       if (onNavigate && e.target.closest('a')) onNavigate()
     }}>
       <div className="brand">
-        <div className="brand-logo">🏥</div>
+        <div className="brand-logo"><BrandLogo /></div>
         <div>
           <h1>جمعية الشفاء الخيرية</h1>
           <p>إدارة حالات المساعدة الطبية</p>
@@ -136,20 +150,22 @@ function Sidebar({ onNavigate }) {
         {/* العيادات: اليوميّ أولاً، ثمّ الإدارة (الدكاترة، الإجراءات، الإحالات)، ثمّ المال والتقارير. */}
         {canReadClinic(clinicRole) && <div className="nav-section">العيادات</div>}
         {canSeeClinicBoard(clinicRole) && <NavLink to="/clinic/board">{I.clinic} اللوحة اليومية</NavLink>}
-        {canSeeIronLog(clinicRole) && <NavLink to="/clinic/iron">{I.clinic} جلسات الحديد</NavLink>}
+        {canSeeIronLog(clinicRole) && <NavLink to="/clinic/iron">{I.clinic} خدمات العيادة</NavLink>}
         {canSeeDoctorScreen(clinicRole) && <NavLink to="/clinic/doctor">{I.clinic} شاشتي</NavLink>}
         {/* أرقام الطبيب في صفحتها وحدها — الشاشة الرئيسية بلا مبالغ */}
         {canSeeDoctorScreen(clinicRole) && <NavLink to="/clinic/my-patients">{I.clinic} مرضاي</NavLink>}
         {canSeeDoctorScreen(clinicRole) && <NavLink to="/clinic/my-work">{I.clinic} أعمالي</NavLink>}
+        {/* حاسبة الطبيب: كم يكلّف الإجراء على المريض مع موادّه (2026-11-28) */}
+        {canSeeDoctorScreen(clinicRole) && hasProcs && <NavLink to="/clinic/my-prices">{I.clinic} الإجراءات والأسعار</NavLink>}
         {/* إعدادات الطبيب لنفسه — كانت زرّاً أعلى «شاشتي»؛ أعلى الشاشة للتنبيه وحده */}
         {canSeeDoctorScreen(clinicRole) && <NavLink to="/clinic/my-settings">{I.settings} الإعدادات</NavLink>}
         {canSeeDoctorsPage(clinicRole) && <NavLink to="/clinic/doctors">{I.clinic} الدكاترة والدوام</NavLink>}
-        {/* تبويب «المستحقات» لمن يراه وحده — المجلس يرى الإجراءات بلا مستحقات */}
-        {canSeeProceduresPage(clinicRole) && canSeeEarnings(clinicRole) && <NavLink to="/clinic/procedures">{I.clinic} الإجراءات والمستحقات</NavLink>}
-        {canSeeProceduresPage(clinicRole) && !canSeeEarnings(clinicRole) && <NavLink to="/clinic/procedures">{I.clinic} الإجراءات</NavLink>}
+        {/* «المستحقات» خرجت إلى «الرواتب والأجور» (2026-11-18) — الإجراءات كتالوجٌ وحده */}
+        {canSeeProceduresPage(clinicRole) && <NavLink to="/clinic/procedures">{I.clinic} الإجراءات</NavLink>}
         {canSeeReferralsPage(clinicRole) && <NavLink to="/clinic/referrals">{I.clinic} الإحالات</NavLink>}
         {canSeeInventory(clinicRole) && <NavLink to="/inventory">{I.inventory} المخزون</NavLink>}
         {canSeeClinicFunds(clinicRole) && <NavLink to="/clinic/fund">{I.treasury} صندوق العيادات</NavLink>}
+        {canSeePayroll(clinicRole) && <NavLink to="/clinic/payroll">{I.treasury} الرواتب والأجور</NavLink>}
         {canSeeDoctorDashboard(clinicRole) && <NavLink to="/clinic/doctor-reports">{I.chart} تقارير الدكاترة</NavLink>}
         {canSeePrinterSetup(clinicRole) && <NavLink to="/clinic/printer">{I.settings} إعداد الطابعة</NavLink>}
         {(canManageUsers(role) || canSeeSettings(role)) && <div className="nav-sep" />}
@@ -184,7 +200,7 @@ function TopBar({ onOpen, open }) {
              strokeLinecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
       <div className="topbar-title">
-        <span className="topbar-logo">🏥</span>
+        <span className="topbar-logo"><BrandLogo /></span>
         <span>جمعية الشفاء الخيرية</span>
       </div>
     </header>
@@ -225,6 +241,8 @@ function Shell() {
       {canTakePayment(user.role) && <UnpaidBell role={user.role} />}
       {/* «الدكتور يحتاج ممرضة» — شريطٌ وامض أعلى أيّ صفحة للاستقبال والمشرفة */}
       {canAnswerNurseCall(user.role) && <NurseCallAlert />}
+      {/* رسالة واتساب لمن «لم يحضر» — نافذةٌ واحدة تفتحها كلّ أبواب «لم يحضر» */}
+      <NoShowWhatsAppHost />
       <main className="main">
         <Routes>
           <Route path="/" element={canSeeDoctorScreen(clinicRole) ? <Navigate to="/clinic/doctor" replace /> : <Dashboard />} />
@@ -259,6 +277,8 @@ function Shell() {
             <Guard allow={canSeeIronLog}><IronSessions /></Guard>} />
           <Route path="/clinic/fund" element={
             <Guard allow={canSeeClinicFunds}><ClinicFunds /></Guard>} />
+          <Route path="/clinic/payroll" element={
+            <Guard allow={canSeePayroll}><Payroll /></Guard>} />
           <Route path="/clinic/referrals" element={
             <Guard allow={canSeeReferralsPage}><ClinicReferrals /></Guard>} />
           <Route path="/clinic/board" element={
@@ -274,6 +294,8 @@ function Shell() {
             <Guard allow={canSeeDoctorScreen}><DoctorScreen /></Guard>} />
           <Route path="/clinic/my-work" element={
             <Guard allow={canSeeDoctorScreen}><MyWorkPage /></Guard>} />
+          <Route path="/clinic/my-prices" element={
+            <Guard allow={canSeeDoctorScreen}><MyPricesPage /></Guard>} />
           <Route path="/clinic/my-settings" element={
             <Guard allow={canSeeDoctorScreen}><MySettingsPage /></Guard>} />
           <Route path="/clinic/my-patients" element={
@@ -292,7 +314,7 @@ function Shell() {
   )
 }
 
-const PUBLIC_PATHS = ['/display', '/order', '/my-turn']
+const PUBLIC_PATHS = ['/display', '/order', '/my-turn', '/book']
 
 // الصفحتان العامتان (شاشة التابلت وموقع المريض) بلا مصادقة إطلاقاً — تُلتقطان
 // قبل RoleProvider/Shell كي لا تُفرض عليهما شاشة تسجيل الدخول أو الشريط الجانبي
@@ -305,6 +327,8 @@ function Root() {
         {/* الشاشة الثانية: ترتيب الدور كاملاً — بلا صوت، ونفس حارس الرمز */}
         <Route path="/order" element={<OrderDisplay />} />
         <Route path="/my-turn" element={<PatientTurn />} />
+        {/* موقع الحجز أونلاين للمريض (فرع online-booking) — توكنه برقم الموبايل لا بحساب */}
+        <Route path="/book" element={<OnlineBooking />} />
       </Routes>
     )
   }

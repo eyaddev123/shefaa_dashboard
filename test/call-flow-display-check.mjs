@@ -54,7 +54,10 @@ const run = async () => {
   const browser = await chromium.launch()
   console.log('\n═══ شاشة الصالة: أبواب الكشف الصامتة ═══\n')
   const snap = board(null, [1, 2, 3], 20, [21, 22])
-  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
+  // حركةٌ مخفّفة: الفحص يقرأ ما تعرضه الشاشة بعد كلّ حدث (الرقم، الشريط، الوميض) — والرقم
+  // الدوّار وطيّ الشريط يُبقيان القديم ظاهراً لحظات فتصير القراءة رهينة التوقيت.
+  // المسار المتحرّك نفسه يفحصه قسم «الحركة» في test:board.
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' })
   await ctx.addInitScript((s) => {
     const orig = CSS.supports.bind(CSS)
     CSS.supports = (...a) => /container-type|aspect-ratio/.test(a.join(' ')) ? false : orig(...a)
@@ -95,7 +98,7 @@ const run = async () => {
   let s = await read()
   ok(s.banner, 'النداء الحقيقي: بطاقة النداء الكبيرة ظهرت')
   ok(s.cards[0].flash, 'النداء الحقيقي: البطاقة تومض')
-  ok(s.cards[0].number.trim() === '1', `النداء الحقيقي: «يُخدَم الآن» = ١ (${s.cards[0].number})`)
+  ok(s.cards[0].number.trim() === '1', `النداء الحقيقي: «يُخدَم الآن» = 1 (${s.cards[0].number})`)
   await pause(3300)   // ينتهي الوميض (FLASH_MS)
 
   // ٢) «بدء كشف» بعد النداء لهذا المريض: refresh صامت برقم حجزه
@@ -120,8 +123,8 @@ const run = async () => {
   const early = await read()
   await pause(600)
   s = await read()
-  ok(s.cards[0].number.trim() === '3', `★ «بدء كشف» بلا نداء: الدور ٣ في «يُخدَم الآن» (${s.cards[0].number})`)
-  ok(!s.cards[0].chips.includes('3') && s.cards[0].chips.includes('2'), `★ «بدء كشف» بلا نداء: خرج من الحبّات، وبقي الدور ٢ (${s.cards[0].chips})`)
+  ok(s.cards[0].number.trim() === '3', `★ «بدء كشف» بلا نداء: الدور 3 في «يُخدَم الآن» (${s.cards[0].number})`)
+  ok(!s.cards[0].chips.includes('3') && s.cards[0].chips.includes('2'), `★ «بدء كشف» بلا نداء: خرج من الحبّات، وبقي الدور 2 (${s.cards[0].chips})`)
   ok(!s.banner && !early.banner, '★ «بدء كشف» بلا نداء: لا بطاقة نداء إطلاقاً')
   ok(!s.cards[0].flash && !early.cards[0].flash, '★ «بدء كشف» بلا نداء: لا وميض')
 
@@ -178,11 +181,11 @@ const run = async () => {
     const st = await dp.evaluate(() => {
       const btn = (sel, text) => [...document.querySelectorAll(sel)].filter((b) => b.textContent.includes(text))
       return {
-        // doctor-pages-redesign: «التالي» أوّل سطرٍ في القائمة وعليه «بدء كشف» وحده — والبقية بلا أزرار
-        listButtons: [...document.querySelectorAll('.dk-wait-list button')].filter((b) => !b.closest('.dk-next-actions')).length,
+        // 2026-11-18: «بدء كشف» للتالي انتقل لشريط النداء جنب «نادِ التالي» — والقائمة بلا أزرار أبداً
+        listButtons: document.querySelectorAll('.dk-wait-list button').length,
         listRows: document.querySelectorAll('.dk-wait-list li').length,
-        walkins: btn('.dk-next-actions button', 'بدء كشف').map((b) => b.disabled),
-        walkinsElsewhere: btn('button', 'بدء كشف').filter((b) => !b.closest('.dk-next-actions, .dk-actions, .wr-list')).length,
+        walkins: btn('.dk-callbar button', 'بدء كشف').map((b) => b.disabled),
+        walkinsElsewhere: btn('button', 'بدء كشف').filter((b) => !b.closest('.dk-callbar, .dk-actions, .wr-list')).length,
         call: btn('.dk-callbar button', 'نادِ التالي').map((b) => b.disabled),
         callElsewhere: btn('button', 'نادِ التالي').filter((b) => !b.closest('.dk-callbar')).length,
         callbarText: document.querySelector('.dk-callbar-who')?.textContent.trim() || '',
@@ -195,15 +198,15 @@ const run = async () => {
         hints: [...document.querySelectorAll('.dk-hint, .wr-hint')].map((h) => h.textContent.trim()),
       }
     })
-    ok(st.listRows === 3 && st.listButtons === 0, `★ ${label}: قائمة المنتظرين — ٣ أسطر، ولا زرّ إلا «بدء كشف» على سطر التالي (${st.listButtons})`)
-    ok(st.walkins.length === 1 && st.walkinsElsewhere === 0, `★ ${label}: «بدء كشف» في بطاقة «التالي» وحدها (${st.walkins.length}/${st.walkinsElsewhere})`)
+    ok(st.listRows === 3 && st.listButtons === 0, `★ ${label}: قائمة المنتظرين — 3 أسطر بلا أزرار (${st.listButtons})`)
+    ok(st.walkins.length === 1 && st.walkinsElsewhere === 0, `★ ${label}: «بدء كشف» في شريط النداء وحده (${st.walkins.length}/${st.walkinsElsewhere})`)
     // waiting-return-modes (جولة ٢): «نادِ التالي» زرٌّ واحد ثابت أعلى الشاشة (.dk-callbar) لا في بطاقة،
     // ولا «لم يحضر» في الشاشة كلّها — من نودي ولم يدخل فـ«تأخّر المريض»
     ok(st.call.length === 1 && st.callElsewhere === 0, `★ ${label}: «نادِ التالي» في الشريط الثابت وحده (${st.call.length}/${st.callElsewhere})`)
     ok(st.noShow === 0, `★ ${label}: لا «لم يحضر» في شاشة الدكتور`)
     ok(st.hints.length === 0, `${label}: لا جملة تحت البطاقات (الجملة في الشريط)`)
     if (cur) {
-      ok(st.walkins.every(Boolean), `★ ${label}: «بدء كشف» في بطاقة التالي معطّل`)
+      ok(st.walkins.every(Boolean), `★ ${label}: «بدء كشف» في الشريط معطّل`)
       ok(st.call[0], `${label}: «نادِ التالي» معطّل`)
       ok(st.callbarText.startsWith(HINT), `★ ${label}: الجملة في الشريط الثابت (${st.callbarText})`)
     } else {
@@ -259,7 +262,7 @@ const run = async () => {
       tags: [...document.querySelectorAll('.dk-wait-list li')].filter((li) => li.querySelector('.dk-tag'))
         .map((li) => li.querySelector('.dk-wait-num').textContent.trim()),
       next: document.querySelector('.dk-wait.is-next')?.textContent || '',
-      nextButtons: [...document.querySelectorAll('.dk-next-actions button')].map((b) => b.textContent.trim()),
+      callbar: [...document.querySelectorAll('.dk-callbar button')].map((b) => b.textContent.trim()),
       out: [...document.querySelectorAll('.wr-list .wr-item')].map((li) => li.textContent),
     }))
     ok(j2(st.order) === j2(['8', '6', '5', '2', '3']), `★ العائدون بعد الإسعافي وقبل الحاضرين، الأسبق رجوعاً أولاً (${j2(st.order)})`)
@@ -274,15 +277,16 @@ const run = async () => {
     await page.waitForSelector('.dk-wait.is-next', { timeout: 10000 }).catch(() => {})
     const nx = await page.evaluate(() => ({
       next: document.querySelector('.dk-wait.is-next')?.textContent || '',
-      nextButtons: [...document.querySelectorAll('.dk-next-actions button')].map((b) => b.textContent.trim()),
+      callbar: [...document.querySelectorAll('.dk-callbar button')].map((b) => b.textContent.trim()),
+      listButtons: document.querySelectorAll('.dk-wait-list button').length,
     }))
-    ok(nx.next.startsWith('6') && nx.next.includes('مريض 6') && nx.next.includes('عائد — يكمّل كشفه'), `★ «التالي» هو العائد ٦ بعلامته (${nx.next})`)
-    ok(j2(nx.nextButtons) === j2(['بدء كشف']), `★ بطاقة «التالي»: «بدء كشف» وحده (${j2(nx.nextButtons)})`)
+    ok(nx.next.startsWith('6') && nx.next.includes('مريض 6') && nx.next.includes('عائد — يكمّل كشفه'), `★ «التالي» هو العائد 6 بعلامته (${nx.next})`)
+    ok(j2(nx.callbar) === j2(['نادِ التالي', 'بدء كشف']) && nx.listButtons === 0, `★ الشريط: «نادِ التالي» و«بدء كشف» جنباً، والقائمة بلا أزرار (${j2(nx.callbar)})`)
     await page.locator('.dk-callbar button', { hasText: 'نادِ التالي' }).click()
     await page.waitForTimeout(300)
     ok(posts.includes('/clinic/appointments/6/return'), `★ «نادِ التالي» (الشريط) على العائد = نداء العودة (${j2(posts)})`)
     posts.length = 0
-    await page.locator('.dk-next-actions button', { hasText: 'بدء كشف' }).click()
+    await page.locator('.dk-callbar button', { hasText: 'بدء كشف' }).click()
     await page.waitForTimeout(300)
     ok(posts.includes('/clinic/appointments/6/resume'), `★ «بدء كشف» على العائد = استئناف صامت (${j2(posts)})`)
     posts.length = 0

@@ -16,7 +16,7 @@ const consult = (scope) => scope === 'consultation'
 /** اسم المكوّن: «المرضى» أو «المعاينات» */
 export const patientsLabel = (scope) => (consult(scope) ? 'المعاينات' : 'المرضى')
 
-const fmt = (n) => Number(n || 0).toLocaleString('ar-SY', { maximumFractionDigits: 2 })
+const fmt = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })
 const countText = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : `${fmt(n)} ${n >= 3 && n <= 10 ? few : many}`)
 
 /**
@@ -67,7 +67,7 @@ export const ratesText = (parts, src) => PAY_PARTS.filter((p) => parts?.includes
   .map((p) => `${fmt(src[p.rate])} ل.س ${{ patients: consult(src.patientScope) ? 'للمعاينة' : 'للمريض', days: 'لليوم', hours: 'للساعة' }[p.key]}`)
   .join(' + ')
 
-/** مَن يُضرب بسعر المريض في سطر حساب: المعاينات وحدها أو كلّ المنتهين */
+/** مَن يُضرب بسعر المريض في سطر حساب: المعاينات وحدها أو كلّ من حضر (منذ الوصل كالجرد — 2026-11-18) */
 export const salaryPatientsOf = (d) => d.salaryPatientCount ?? d.patients
 
 /**
@@ -81,7 +81,17 @@ export function accountLines(src, q) {
   const out = parts ? partLines(parts, src, q) : []
   if (src.procedures > 0) out.push({ key: 'procedures', label: 'الإجراءات',
     qty: countText(src.procedures, 'إجراء واحد', 'إجراءان', 'إجراءات', 'إجراءً'), value: src.procDoctor })
-  if (src.ironCount > 0) out.push({ key: 'iron', label: 'الحديد',
+  if (src.ironCount > 0) out.push({ key: 'iron', label: 'خدمات العيادة',
     qty: countText(src.ironCount, 'جلسة واحدة', 'جلستان', 'جلسات', 'جلسة'), value: src.ironDoctor })
   return out
 }
+
+// ═══ يوم «إجراءات فقط» (2026-11-30): حضر الطبيب للإجراءات وحدها ⇒ لا يومية ولا ساعات لذلك اليوم ═══
+/** «يوم واحد»، «يومان»، «3 أيام»، «11 يوماً» — كـ procOnlyDaysText في الخادم */
+export const daysCountAr = (k) => (k === 1 ? 'يوم واحد' : k === 2 ? 'يومان' : k <= 10 ? `${k} أيام` : `${k} يوماً`)
+/** «+ يومان إجراءات فقط» أو '' */
+export const procOnlyNote = (k) => (k > 0 ? `+ ${daysCountAr(k)} إجراءات فقط` : '')
+/** أيام الحضور كلّها: المحسوبة (days) + «إجراءات فقط» — «داوم 3 أيام» لا «يومان» (طلب المستخدم 2026-11-30) */
+export const workedDays = (a) => (a?.days || 0) + (a?.procOnlyDays || 0)
+/** «منها يوم إجراءات فقط» / «منها يومان إجراءات فقط» / «منها 3 أيام إجراءات فقط» أو '' */
+export const procOnlyOfNote = (k) => (k > 0 ? `منها ${k === 1 ? 'يوم' : daysCountAr(k)} إجراءات فقط` : '')

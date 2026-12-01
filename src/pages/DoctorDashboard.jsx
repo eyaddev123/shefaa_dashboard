@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, todayLocal } from '../api.js'
+import { api, todayLocal, fmtDay } from '../api.js'
 import { PunctualityTiles, DutyCalendar, AttendanceLog, fmtMinutes, AppointmentsBadge, fmtClock, clockTitle } from '../components/Punctuality.jsx'
 import DoctorTimesCard from '../components/DoctorTimesCard.jsx'
-import { partLines, partsOf, salaryPatientsOf, accountLines } from '../pay-parts.js'
+import { partLines, partsOf, salaryPatientsOf, accountLines, procOnlyNote } from '../pay-parts.js'
 import { DueBlock } from './DoctorAccounts.jsx'
 import { useRole } from '../RoleContext.jsx'
 
@@ -14,7 +14,7 @@ import { useRole } from '../RoleContext.jsx'
 // الفترة chips فورية: هالأسبوع (من السبت) · هالشهر · حرّ — وفي الرابط، فزرّ الرجوع يعود إليها.
 
 const PERIODS = [['week', 'هالأسبوع'], ['month', 'هالشهر'], ['custom', 'حرّ']]
-const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY', { maximumFractionDigits: 2 })
+const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })
 function Money({ value }) {
   return <>{fmtNum(value)}<span className="cash-unit">ل.س</span></>
 }
@@ -45,7 +45,8 @@ function FinanceCard({ f }) {
         <div className="tile">
           <div className="label">الراتب</div>
           <div className="value">{f.salary === null ? '—' : <Money value={f.salary} />}</div>
-          <div className="pn-sub">{salaryNote}</div>
+          <div className="pn-sub">{salaryNote}
+            {a.procOnlyDays > 0 && <><br /><span className="dd-day-po">{procOnlyNote(a.procOnlyDays)} — بلا يومية ولا ساعات</span></>}</div>
         </div>
         {f.diff === null ? (
           <div className="tile"><div className="label">الربح / الخسارة</div><div className="value">—</div>
@@ -68,7 +69,7 @@ function FinanceCard({ f }) {
 
 // ═══ الحساب يوماً بيوم: ما يُستحقّ له كلّ يوم وبماذا (طلب المستخدم 2026-11-14) ═══
 // سطرٌ لكلّ يومٍ فيه حضورٌ أو مريضٌ أو إجراءٌ أو حديد؛ الضغط يفتح تفصيله: مكوّنات الراتب وكلّ إجراءٍ بمريضه وحصّته.
-const dayName = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('ar-SY', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+const dayName = (d) => fmtDay(`${d}T12:00:00Z`, { weekday: true, year: false, utc: true })
 function DayAccounts({ days, f }) {
   const [open, setOpen] = useState(null)
   if (!days?.length) return <p className="empty">لا حضور ولا مرضى ولا إجراءات في هذه الفترة.</p>
@@ -88,7 +89,8 @@ function DayAccounts({ days, f }) {
             <button type="button" className="dd-day-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : d.date)}>
               <span className="dd-day-date">{dayName(d.date)}</span>
               <span title={a.minutes ? clockTitle(a.minutes) : undefined}>
-                {a.days ? (a.minutes ? `${fmtClock(a.minutes)} ساعة` : a.onDuty ? 'في الدوام' : 'بلا انصراف') : '—'}</span>
+                {a.procOnlyDays ? <span className="dd-day-po">إجراءات فقط</span>
+                  : a.days ? (a.minutes ? `${fmtClock(a.minutes)} ساعة` : a.onDuty ? 'في الدوام' : 'بلا انصراف') : '—'}</span>
               <span>{d.patients ? fmtNum(d.patients) : '—'}</span>
               <span>{d.procedures || d.ironCount ? fmtNum(d.procedures + d.ironCount) : '—'}</span>
               <strong>{d.due === null ? '—' : fmtNum(d.due)}</strong>
@@ -96,6 +98,8 @@ function DayAccounts({ days, f }) {
             {isOpen && (
               <div className="dd-day-body">
                 <ul className="dr-due-lines">
+                  {a.procOnlyDays > 0 && <li className="is-muted"><span className="dr-due-k">إجراءات فقط</span>
+                    <span className="dr-due-q">علّمته المشرفة — بلا يومية ولا ساعات لهذا اليوم</span><b>—</b></li>}
                   {f.noPay && <li className="is-muted"><span className="dr-due-k">الراتب</span><span className="dr-due-q">لم يُضبط بعد</span><b>—</b></li>}
                   {!partsOf(f) && f.payKind === 'fixed' && <li className="is-muted"><span className="dr-due-k">راتب شهري ثابت</span>
                     <span className="dr-due-q">لا يُقسَم على الأيام</span><b>—</b></li>}
@@ -211,7 +215,7 @@ export default function DoctorDashboard() {
         <>
           <PunctualityTiles p={shown.punctuality} apologized={(shown.apologies || []).filter((x) => x.date <= shown.today).length} extra={<>
             <div className="tile"><div className="label">المرضى</div><div className="value">{fmtNum(shown.finance.patients)}</div>
-              <div className="pn-sub">الكشوف المنتهية</div></div>
+              <div className="pn-sub">من حضر وقُطع وصله</div></div>
             <div className="tile"><div className="label">الإجراءات</div><div className="value">{fmtNum(shown.finance.procedures)}</div>
               <div className="pn-sub">المقبوضة في الفترة</div></div>
           </>} />
@@ -230,10 +234,11 @@ export default function DoctorDashboard() {
           <div className="pn-grid">
             <div className="card">
               <h3>تقويم الدوام</h3>
-              <DutyCalendar from={shown.from} to={shown.to} days={shown.days} apologies={shown.apologies || []} />
+              <DutyCalendar from={shown.from} to={shown.to} days={shown.days} apologies={shown.apologies || []}
+                procedureDays={shown.procedureDays || []} />
             </div>
             <div className="card">
-              <h3>أكثر ٥ إجراءات</h3>
+              <h3>أكثر 5 إجراءات</h3>
               <TopProcedures list={shown.topProcedures} />
             </div>
           </div>
@@ -242,7 +247,8 @@ export default function DoctorDashboard() {
             <h3>سجلّ الحضور
               {shown.punctuality.appointmentsBased ? <> <AppointmentsBadge /></>
                 : <span className="pn-grace">التأخير بعد {fmtMinutes(shown.grace)} من بداية الدوام</span>}</h3>
-            <AttendanceLog days={shown.days} apologies={shown.apologies || []} today={shown.today} />
+            <AttendanceLog days={shown.days} apologies={shown.apologies || []} today={shown.today}
+              procedureDays={shown.procedureDays || []} />
           </div>
         </>
       )}

@@ -1,37 +1,37 @@
 /* ═══════════════════════════════════════════════════════════
    جمعية الشفاء الخيرية — منظومة تصميم بأسلوب الرعاية الصحية
-   لوحة تركوازية هادئة، خط Cairo، بطاقات ناعمة، RTL أولاً
+   أزرق هلال الشعار (#0090dc) والأساسيّ أغمق منه درجة، خط Cairo، بطاقات ناعمة، RTL أولاً
    ═══════════════════════════════════════════════════════════ */
 
 :root {
-  /* healthcare palette */
-  --teal-900: #0b3d3a;
-  --teal-800: #0e4f4a;
-  --teal-700: #0f766e;
-  --teal-600: #0d9488;
-  --teal-500: #14b8a6;
-  --teal-100: #ccfbf1;
-  --teal-50: #f0fdfa;
-  --mint: #7fd6b8;
+  /* لوحة الجمعية: سلّمٌ من أزرق هلال الشعار (500 = الهلال نفسه، 600 = الأزرار والروابط) */
+  --brand-900: #0a2d4d;
+  --brand-800: #0d3d66;
+  --brand-700: #0a5f9e;
+  --brand-600: #0077c2;
+  --brand-500: #0090dc;
+  --brand-100: #d4ecfb;
+  --brand-50: #eef7fe;
+  --sky: #8fd0f5;
 
   --surface-1: #ffffff;
-  --page: #f4f9f8;
-  --text-primary: #10201e;
-  --text-secondary: #4c625f;
-  --muted: #7d938f;
-  --grid: #e2edeb;
-  --border: rgba(16, 32, 30, 0.08);
+  --page: #f3f7fb;
+  --text-primary: #0f1c2b;
+  --text-secondary: #4a5d70;
+  --muted: #7b8da0;
+  --grid: #e1e9f1;
+  --border: rgba(15, 28, 43, 0.08);
 
-  --primary: var(--teal-600);
-  --primary-soft: var(--teal-50);
-  --accent-text: var(--teal-700);         /* نص مميز فوق خلفية soft */
-  --dropzone-hover: var(--teal-100);
+  --primary: var(--brand-600);
+  --primary-soft: var(--brand-50);
+  --accent-text: var(--brand-700);         /* نص مميز فوق خلفية soft */
+  --dropzone-hover: var(--brand-100);
 
   /* status system */
   --status-pending: #b45309;      /* كهرماني — بانتظار */
   --status-pending-bg: #fef3e2;
-  --status-review: #0369a1;       /* أزرق — قيد المراجعة */
-  --status-review-bg: #e8f4fb;
+  --status-review: #6d3fd1;       /* بنفسجي — قيد المراجعة (الأزرق لون النظام) */
+  --status-review-bg: #f1ecfd;
   --status-good: #15803d;         /* أخضر — موافَق/مصروف */
   --status-good-bg: #e9f7ee;
   --status-bad: #b91c1c;          /* أحمر ناعم — مرفوض */
@@ -39,26 +39,26 @@
   --status-neutral: #52616e;
   --status-neutral-bg: #eef1f4;
 
-  --shadow-card: 0 1px 3px rgba(16, 32, 30, 0.05), 0 4px 16px rgba(16, 32, 30, 0.05);
-  --shadow-pop: 0 10px 36px rgba(11, 61, 58, 0.16);
+  --shadow-card: 0 1px 3px rgba(15, 28, 43, 0.05), 0 4px 16px rgba(15, 28, 43, 0.05);
+  --shadow-pop: 0 10px 36px rgba(10, 45, 77, 0.16);
   --radius: 14px;
 }
 /* الوضع الداكن — يُفعَّل عبر data-theme الذي يضبطه theme.js
    (خيار "تلقائي" يُحوَّل إلى light/dark في JS تبعاً لنظام التشغيل) */
 :root[data-theme='dark'] {
-  --surface-1: #16211f;
-  --page: #0d1514;
-  --text-primary: #eef7f5;
-  --text-secondary: #b3c6c2;
-  --muted: #7d938f;
-  --grid: #24332f;
+  --surface-1: #141e2a;
+  --page: #0b121b;
+  --text-primary: #eef4fa;
+  --text-secondary: #b1c2d3;
+  --muted: #7b8da0;
+  --grid: #223142;
   --border: rgba(255, 255, 255, 0.09);
-  --primary: var(--teal-500);
-  --primary-soft: rgba(20, 184, 166, 0.12);
-  --accent-text: var(--teal-500);
-  --dropzone-hover: rgba(20, 184, 166, 0.2);
+  --primary: var(--brand-500);
+  --primary-soft: rgba(0, 144, 220, 0.12);
+  --accent-text: var(--brand-500);
+  --dropzone-hover: rgba(0, 144, 220, 0.2);
   --status-pending: #f5a848;  --status-pending-bg: rgba(245, 168, 72, 0.14);
-  --status-review: #58b6e8;   --status-review-bg: rgba(88, 182, 232, 0.14);
+  --status-review: #b39dfa;   --status-review-bg: rgba(179, 157, 250, 0.14);
   --status-good: #4ade80;     --status-good-bg: rgba(74, 222, 128, 0.13);
   --status-bad: #f08c8c;      --status-bad-bg: rgba(240, 140, 140, 0.13);
   --status-neutral: #9fb0bd;  --status-neutral-bg: rgba(159, 176, 189, 0.14);
@@ -81,7 +81,7 @@ body {
 /* ═══ الشريط الجانبي ═══ */
 .sidebar {
   width: 250px;
-  background: linear-gradient(180deg, var(--teal-900) 0%, var(--teal-800) 100%);
+  background: linear-gradient(180deg, var(--brand-900) 0%, var(--brand-800) 100%);
   color: #fff;
   padding: 22px 0;
   flex-shrink: 0;
@@ -99,16 +99,15 @@ body {
   align-items: center;
   gap: 12px;
 }
-.brand-logo {
-  width: 42px; height: 42px;
-  border-radius: 12px;
-  background: rgba(127, 214, 184, 0.18);
-  display: grid; place-items: center;
-  font-size: 22px;
-  flex-shrink: 0;
-}
+/* شعار الجمعية (BrandLogo): الصورة تملأ خانتها بنسبتها */
+.brand-img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.brand-img-theme img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.brand-img-theme .brand-img-dark { display: none; }
+:root[data-theme='dark'] .brand-img-theme .brand-img-light { display: none; }
+:root[data-theme='dark'] .brand-img-theme .brand-img-dark { display: block; }
+.brand-logo { width: 50px; height: 48px; flex-shrink: 0; }
 .sidebar .brand h1 { font-size: 16px; font-weight: 800; line-height: 1.3; }
-.sidebar .brand p { font-size: 11px; color: var(--mint); margin-top: 2px; font-weight: 500; }
+.sidebar .brand p { font-size: 11px; color: var(--sky); margin-top: 2px; font-weight: 500; }
 
 /* بحث الشريط الجانبي */
 .sidebar-search {
@@ -121,7 +120,7 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
 }
-.sidebar-search svg { width: 15px; height: 15px; color: var(--mint); flex-shrink: 0; }
+.sidebar-search svg { width: 15px; height: 15px; color: var(--sky); flex-shrink: 0; }
 .sidebar-search input {
   flex: 1;
   min-width: 0;
@@ -155,7 +154,7 @@ body {
   font-weight: 600;
   background: var(--primary-soft);
   color: var(--accent-text);
-  border: 1px solid var(--teal-500);
+  border: 1px solid var(--brand-500);
 }
 .file-chip button {
   background: none;
@@ -204,8 +203,8 @@ body {
 }
 .sidebar nav a svg { width: 18px; height: 18px; flex-shrink: 0; opacity: 0.85; }
 .sidebar nav a:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
-.sidebar nav a.active { background: rgba(127, 214, 184, 0.16); color: #fff; }
-.sidebar nav a.active svg { color: var(--mint); opacity: 1; }
+.sidebar nav a.active { background: rgba(143, 208, 245, 0.16); color: #fff; }
+.sidebar nav a.active svg { color: var(--sky); opacity: 1; }
 /* عنوان القسم: «طلبات المساعدة» · «العيادات» — صغيرٌ باهت فوق روابطه، والفاصل قبل الموظفين والإعدادات */
 .sidebar nav .nav-section {
   margin: 14px 14px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
@@ -222,7 +221,7 @@ body {
   border-radius: 12px;
 }
 .user-box .user-name { font-size: 13.5px; font-weight: 700; color: #fff; }
-.user-box .user-role { font-size: 11px; color: var(--mint); margin-top: 3px; font-weight: 600; }
+.user-box .user-role { font-size: 11px; color: var(--sky); margin-top: 3px; font-weight: 600; }
 .user-box .logout {
   margin-top: 10px;
   width: 100%;
@@ -269,7 +268,7 @@ body {
   position: absolute;
   inset-inline-start: 0; top: 0; bottom: 0;
   width: 4px;
-  background: var(--teal-500);
+  background: var(--brand-500);
   opacity: 0.85;
 }
 .tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-pop); }
@@ -287,7 +286,7 @@ body {
 .barlist .track { height: 20px; border-radius: 6px; background: var(--primary-soft); overflow: hidden; }
 .barlist .fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--teal-500), var(--teal-600));
+  background: linear-gradient(90deg, var(--brand-500), var(--brand-600));
   border-radius: 6px;
   min-width: 4px;
   transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
@@ -414,9 +413,9 @@ li.attn-row-urgent { background: var(--status-bad-bg); color: var(--status-bad);
 .room-badge {
   display: inline-block; margin-inline-start: 8px; padding: 2px 10px; border-radius: 999px;
   font-size: 12.5px; font-weight: 800; line-height: 1.5; vertical-align: middle; white-space: nowrap;
-  color: #fff; background: var(--status-good);
+  /* أزرق الجمعية لا أخضر «تمّ»: الشارة هويّة المكان لا حالة. 600 بنصٍّ أبيض في الوضعين */
+  color: #fff; background: var(--brand-600);
 }
-:root[data-theme='dark'] .room-badge { color: #06301b; }
 .room-badge.lg { margin-inline-start: 12px; padding: 3px 16px; font-size: 18px; }
 .room-badge.none,
 :root[data-theme='dark'] .room-badge.none {
@@ -462,9 +461,8 @@ button.room-badge.editable:focus-visible { outline: 2px solid var(--primary); ou
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .room-pop-item.on, .room-pop-none.on {
-  background: var(--status-good); border-color: var(--status-good); color: #fff;
+  background: var(--brand-600); border-color: var(--brand-600); color: #fff;
 }
-:root[data-theme='dark'] .room-pop-item.on, :root[data-theme='dark'] .room-pop-none.on { color: #06301b; }
 .room-pop-item.on .room-pop-who, .room-pop-item.on .room-pop-when { color: inherit; opacity: 0.85; }
 .room-pop-none { width: 100%; margin-top: 8px; flex-direction: row; justify-content: center; font-size: 13px; font-weight: 700; }
 
@@ -482,7 +480,7 @@ button.room-badge.editable:focus-visible { outline: 2px solid var(--primary); ou
   content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 13px; height: 13px;
   border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: inset-inline-start 0.15s;
 }
-.sched-switch input:checked { background: var(--status-good); }
+.sched-switch input:checked { background: var(--primary); }
 .sched-switch input:checked::after { inset-inline-start: 15px; }
 .sched-switch input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sched-switch input:disabled { opacity: 0.5; cursor: progress; }
@@ -519,7 +517,7 @@ tr.sched-editing > td { background: var(--primary-soft); }
 }
 .attn-start-btn:hover:not(:disabled) { filter: brightness(1.08); background: var(--status-good); }
 /* الأخضر في الوضع الداكن فاتح (#4ade80): الأبيض عليه لا يُقرأ — نصّ داكن (نمط زرّ واتساب) */
-:root[data-theme='dark'] .attn-start-btn { color: #06301b; }
+:root[data-theme='dark'] .attn-start-btn { color: #062a45; }
 /* شارة نمط الخانات: محايدة (القديم ليس خطأ) لكنها مرئية */
 .attn-mode-tag.attn-mode-slots { color: var(--text-secondary); background: var(--grid); }
 /* لافتة: الجلسة بنمطٍ غير الإعداد الحالي (يوم التبديل) */
@@ -746,8 +744,8 @@ select option:checked { font-weight: 700; }
 .table-filter > input, .table-filter > select { width: auto; min-width: min(140px, 100%); }
 input:focus, select:focus, textarea:focus {
   outline: none;
-  border-color: var(--teal-500);
-  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.15);
+  border-color: var(--brand-500);
+  box-shadow: 0 0 0 3px rgba(0, 144, 220, 0.15);
 }
 textarea { min-width: 0; width: 100%; max-width: 100%; }
 button {
@@ -765,7 +763,7 @@ button {
 button:hover { filter: brightness(1.1); }
 button:active { transform: scale(0.98); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
-button.whatsapp { background: #25d366; color: #06301b; }
+button.whatsapp { background: #25d366; color: #062a45; }
 
 .error { color: var(--status-bad); font-size: 13px; margin-top: 8px; font-weight: 600; }
 .empty {
@@ -822,8 +820,8 @@ a.plain:hover { text-decoration: underline; }
   display: grid;
   place-items: center;
   background:
-    radial-gradient(900px 500px at 85% -10%, rgba(20, 184, 166, 0.14), transparent),
-    radial-gradient(700px 400px at 0% 110%, rgba(127, 214, 184, 0.16), transparent),
+    radial-gradient(900px 500px at 85% -10%, rgba(0, 144, 220, 0.14), transparent),
+    radial-gradient(700px 400px at 0% 110%, rgba(143, 208, 245, 0.16), transparent),
     var(--page);
   padding: 20px;
 }
@@ -839,21 +837,13 @@ a.plain:hover { text-decoration: underline; }
   flex-direction: column;
   gap: 14px;
 }
-.login-logo {
-  width: 64px; height: 64px;
-  margin: 0 auto;
-  border-radius: 18px;
-  background: linear-gradient(135deg, var(--teal-500), var(--teal-700));
-  display: grid; place-items: center;
-  font-size: 30px;
-  box-shadow: 0 8px 20px rgba(13, 148, 136, 0.35);
-}
+.login-logo { width: 120px; height: 114px; margin: 0 auto; }
 .login-card h1 { font-size: 19px; font-weight: 800; text-align: center; }
 .login-card > p { font-size: 12.5px; color: var(--text-secondary); text-align: center; margin-bottom: 6px; }
 .login-card input { min-width: 0; width: 100%; }
 /* ═══ منطقة استيراد الكشف ═══ */
 .dropzone {
-  border: 2px dashed var(--teal-500);
+  border: 2px dashed var(--brand-500);
   border-radius: 12px;
   background: var(--primary-soft);
   padding: 34px 20px;
@@ -880,7 +870,7 @@ a.plain:hover { text-decoration: underline; }
   gap: 5px;
 }
 .flow-steps .step.done { background: var(--status-good-bg); color: var(--status-good); }
-.flow-steps .step.now { background: var(--teal-600); color: #fff; }
+.flow-steps .step.now { background: var(--brand-600); color: #fff; }
 .flow-steps .arrow { color: var(--muted); font-size: 11px; align-self: center; }
 
 /* ═══ الوحدة المالية ═══ */
@@ -979,41 +969,29 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   font-weight: 600;
 }
 
-/* ═══ مبدّل الوضع (فاتح / داكن / تلقائي) ═══ */
-.theme-toggle {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  margin: 0 16px 14px;
+/* ═══ مبدّل الفاتح/الداكن (ThemeToggle): زرٌّ واحد بشمسٍ أو قمر ═══ */
+.theme-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: inherit; font-weight: 700; cursor: pointer; line-height: 1;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
-.theme-toggle button {
-  flex: 1;
-  padding: 5px 4px;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 7px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.65);
+.theme-btn svg { flex: none; }
+/* أسفل الشريط الجانبي الداكن: سطرٌ هادئ بعرضه */
+.theme-btn.side {
+  margin: 0 16px 14px; width: calc(100% - 32px); padding: 9px 12px; justify-content: flex-start;
+  font-size: 12.5px; border-radius: 10px; color: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1);
 }
-.theme-toggle button:hover { background: rgba(255, 255, 255, 0.1); filter: none; }
-.theme-toggle button.on { background: rgba(127, 214, 184, 0.22); color: #fff; }
-
-/* نسخة لصفحة الدخول (فوق خلفية فاتحة/داكنة عادية) */
-.theme-toggle.plain {
-  margin: 0;
-  background: var(--surface-1);
-  border: 1px solid var(--grid);
-  position: fixed;
-  top: 16px;
-  inset-inline-start: 16px;
-  width: 170px;
-  z-index: 10;
+.theme-btn.side:hover { background: rgba(255, 255, 255, 0.12); color: #fff; filter: none; }
+/* صفحة الدخول: زرٌّ مدوّر عائم في الزاوية — صغيرٌ لا يغطّي البطاقة على الجوال */
+.theme-btn.plain {
+  position: fixed; z-index: 10; top: 16px; left: 16px;
+  width: 42px; height: 42px; padding: 0; border-radius: 13px;
+  color: var(--text-secondary); background: var(--surface-1); border: 1px solid var(--grid);
+  box-shadow: var(--shadow-card);
 }
-.theme-toggle.plain button { color: var(--muted); }
-.theme-toggle.plain button:hover { background: var(--primary-soft); }
+.theme-btn.plain:hover { color: var(--accent-text); background: var(--primary-soft); filter: none; }
+.theme-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* ═══ بطاقة الدور المطبوعة — نظام العيادات ═══ */
 .ticket-print {
@@ -1065,11 +1043,31 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   display: flex;
   flex-direction: column;
   overflow: hidden;              /* لا تمرير على شاشة الصالة إطلاقاً */
-  background: #0b1615;
-  color: #eef7f5;
+  position: relative;            /* مرجع الضوءين في الزاويتين */
+  background-color: #050d17;
+  background-image: linear-gradient(180deg, #071525 0%, #050d17 100%);
+  color: #eef4fa;
   padding: 1.6vh 1.8vw;
   font-family: 'Cairo', sans-serif;
 }
+/* ═══ «ليل الهلال»: ضوءان أزرقان ناعمان في الزاويتين يتحرّكان ببطءٍ شديد ═══
+   طبقتان خلف كلّ شيء، حركتهما transform وحده (رخيصة على معالج التلفاز)، ودورتهما 26 و31
+   ثانية فلا تتزامنان — من يجلس ساعةً لا يرى تكراراً. */
+.pd-root::before, .pd-root::after {
+  content: ''; position: absolute; pointer-events: none; will-change: transform;
+}
+.pd-root::before {
+  width: 80vw; height: 100vh; right: -25vw; top: -58vh;
+  background: radial-gradient(ellipse at center, rgba(0, 144, 220, 0.30), rgba(0, 144, 220, 0) 68%);
+  animation: pd-drift-a 26s ease-in-out infinite alternate;
+}
+.pd-root::after {
+  width: 75vw; height: 100vh; left: -30vw; bottom: -56vh;
+  background: radial-gradient(ellipse at center, rgba(10, 95, 158, 0.32), rgba(10, 95, 158, 0) 68%);
+  animation: pd-drift-b 31s ease-in-out infinite alternate;
+}
+/* الأبناء فوق الضوءين. تنبيه الانقطاع وحده ثابتٌ أسفل الشاشة (قاعدته أدناه) */
+.pd-root > * { position: relative; }
 /* ★ Chrome 66: لا gap في flex (Chrome 84) — هامشٌ علويّ بين الإخوة بدلها (1.2vh).
    gap لا يحسب الثابتَين (تنبيه الانقطاع وبطاقة النداء): هامشهما صفر (وإلا انزاحت بطاقة
    النداء عن أعلى الشاشة)، ومن يليهما أوّلاً لا يأخذ هامشاً. */
@@ -1078,31 +1076,53 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .pd-root > .pd-banner,
 .pd-root > .pd-offline-alert:first-child + * { margin-top: 0; }
 
+
 /* ── الترويسة: الهوية، الساعة، ومؤشّرات صغيرة ── */
 /* ★ Chrome 66: لا gap في flex ولا margin-inline-* — فكانت الساعة تلتصق باسم المجمع بدل
    أن تُدفع يساراً، والشعار يلامس الاسم. البديل هوامش فيزيائية: الصفحة RTL دائماً، فالتالي
    من الإخوة يقع يسار سابقه والفاصل هامشه الأيمن، و«البداية» = اليمين. */
-.pd-head { display: flex; align-items: center; }
+.pd-head {
+  display: flex; align-items: center; flex: none;
+  padding: 0.9vh 1.3vw; border-radius: 2vh;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(143, 208, 245, 0.16);
+  box-shadow: 0 1vh 3vh rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
 .pd-head > * + * { margin-right: 1.5vw; }
 .pd-brand { display: flex; align-items: center; }
 .pd-brand > * + * { margin-right: 0.8vw; }
-.pd-logo { font-size: 3vw; }
-.pd-title { font-size: 1.8vw; font-weight: 800; white-space: nowrap; }  /* سطرٌ واحد — والفحص يقيس أنّه لا يلامس الساعة */
+.pd-logo { font-size: 3vw; }   /* الرمز في شاشة الدور (/order) */
+/* شعار الجمعية: خطٌّ أبيض وهلالٌ أزرق — مقاسه بعرضه، وارتفاعه يتبع الصورة */
+.pd-logo-img { display: block; width: 4.2vw; height: auto; flex: none; }
+.pd-titles { display: flex; flex-direction: column; line-height: 1.25; }
+.pd-title { font-size: 1.8vw; font-weight: 800; white-space: nowrap; color: #ffffff; }  /* سطرٌ واحد — والفحص يقيس أنّه لا يلامس الساعة */
+.pd-sub { font-size: 0.95vw; font-weight: 600; color: #8fd0f5; white-space: nowrap; margin-top: 0.2vh; }
 .pd-head > .pd-clock { margin-right: auto; }   /* يدفع الساعة والأدوات إلى اليسار */
-.pd-clock { text-align: center; line-height: 1.1; }
-.pd-time { font-size: 2.6vw; font-weight: 800; color: #7fd6b8; }
-.pd-date { font-size: 1vw; color: #b3c6c2; }
+.pd-clock {
+  text-align: center; line-height: 1.1; padding: 0 1.2vw;
+  border-right: 1px solid rgba(143, 208, 245, 0.18); border-left: 1px solid rgba(143, 208, 245, 0.18);
+}
+/* الساعة تدور كالرقم عند كلّ دقيقة (RollNumber) — النافذة تقصّ ما يصعد وما يدخل */
+.pd-time { font-size: 2.6vw; font-weight: 800; color: #ffffff; position: relative; overflow: hidden; }
+/* خطّ الثواني: يمتلئ من اليمين كلّ دقيقة */
+.pd-sec { position: relative; height: 2px; margin: 0.4vh 0; overflow: hidden; border-radius: 2px; background: rgba(143, 208, 245, 0.14); }
+.pd-sec i {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  transform-origin: 100% 50%; background: #7cc8f2;
+  animation: pd-sec 60s linear infinite;
+}
+.pd-date { font-size: 1vw; color: #9db1c4; }
 .pd-tools { display: flex; align-items: center; }
 .pd-tools > * + * { margin-right: 0.6vw; }
 /* height صريح لا aspect-ratio: الأخيرة غائبة في Chrome 66 فيبقى الارتفاع صفراً */
 .pd-dot { width: 0.8vw; height: 0.8vw; border-radius: 50%; }
-.pd-dot-on { background: #14b8a6; }
+.pd-dot-on { background: #33a9e8; }
 .pd-dot-off { background: #f0b37e; animation: pd-blink 1.2s ease-in-out infinite; }
 .pd-icon-btn {
   font-family: inherit; cursor: pointer; line-height: 1;
   font-size: 1.1vw;
-  color: #7fd6b8; background: rgba(127, 214, 184, 0.12);
-  border: 1px solid rgba(127, 214, 184, 0.3);
+  color: #8fd0f5; background: rgba(143, 208, 245, 0.08);
+  border: 1px solid rgba(143, 208, 245, 0.2);
   padding: 0.5vh 0.7vw; border-radius: 10px;
 }
 /* ═══ حدود الترويسة: media queries بدل clamp() ═══
@@ -1113,6 +1133,11 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
    مشتركة مع شاشة الدور (/order). والفحص يمنع عودة clamp/min()/max() هنا. */
 @media (max-width: 800px)   { .pd-logo { font-size: 24px; } }        /* 24 ÷ 3%   */
 @media (min-width: 1734px)  { .pd-logo { font-size: 52px; } }        /* 52 ÷ 3%   */
+@media (max-width: 809px)   { .pd-logo-img { width: 34px; } }        /* 34 ÷ 4.2% */
+@media (min-width: 1810px)  { .pd-logo-img { width: 76px; } }        /* 76 ÷ 4.2% */
+@media (max-width: 1157px)  { .pd-sub { font-size: 11px; } }         /* 11 ÷ 0.95% */
+@media (min-width: 1895px)  { .pd-sub { font-size: 18px; } }         /* 18 ÷ 0.95% */
+@media (max-width: 899px)   { .pd-sub { display: none; } }           /* الجوال: الاسم وحده */
 @media (max-width: 888px)   { .pd-title { font-size: 16px; } }       /* 16 ÷ 1.8% */
 @media (min-width: 1889px)  { .pd-title { font-size: 34px; } }       /* 34 ÷ 1.8% */
 @media (max-width: 846px)   { .pd-time { font-size: 22px; } }        /* 22 ÷ 2.6% */
@@ -1128,7 +1153,8 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .pd-urgent-banner {
   text-align: center; font-weight: 800;
   font-size: 1.4vw;
-  color: #0b1615; background: #f0b37e;
+  color: #2a1600; background: linear-gradient(90deg, #f6c177, #f0a64e);
+  box-shadow: 0 0.6vh 2vh rgba(240, 166, 78, 0.25);
   padding: 0.8vh 1vw; border-radius: 12px;
 }
 /* clamp(13px, 1.4vw, 26px) بلا clamp — Chrome 66 (انظر حدود الترويسة أعلاه) */
@@ -1160,11 +1186,38 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   min-width: 0;
   box-sizing: border-box;
   text-align: center;
-  background: #10201e;
-  border: 2px solid rgba(127, 214, 184, 0.18);
-  border-radius: 1.4vh;
+  position: relative;            /* مرجع شريط الضوء ومسحة الضوء — ومرجع انزلاق الحبّات */
+  overflow: hidden;
+  /* هالةٌ خفيفة خلف الرقم فوق تدرّجٍ ليليّ — خلفيةٌ ثابتة بلا عنصرٍ إضافي */
+  background:
+    radial-gradient(ellipse 70% 42% at 50% 48%, rgba(0, 144, 220, 0.16), rgba(0, 144, 220, 0) 70%),
+    linear-gradient(165deg, #10263d 0%, #0b1b2d 55%, #091626 100%);
+  border: 2px solid rgba(143, 208, 245, 0.12);
+  border-radius: 1.8vh;
+  box-shadow: 0 1.2vh 3vh rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   /* الحشو يُحسب في JS (cardFonts) لأنه داخلٌ في ميزانية الارتفاع */
   padding: var(--pd-pad-y, 0.8vh) var(--pd-pad-x, 0.8vw);
+  transition: opacity 1.2s ease, border-color 0.6s ease, box-shadow 0.6s ease;
+  /* دخول البطاقات عند فتح الشاشة: موجةٌ من اليمين (--i من JS). backwards لا both: بعد
+     انتهائها لا تُمسك الشفافية، فتبقى «انتهى الدوام» باهتةً كما يجب */
+  animation: pd-card-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.pd-card > * { position: relative; }
+/* شريط الضوء أعلى البطاقة بلون الهلال: يلمع لحظةً كلّ تسع ثوانٍ، ولكلّ بطاقةٍ طورها */
+.pd-card::before {
+  content: ''; position: absolute; top: 0; right: 0; left: 0; height: 0.45vh;
+  background: linear-gradient(90deg, rgba(0, 144, 220, 0) 0%, #0090dc 30%, #7cc8f2 50%, #0090dc 70%, rgba(0, 144, 220, 0) 100%);
+  opacity: 0.55;
+  animation: pd-strip 9s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -1.3s);
+}
+/* مسحة الضوء: تعبر البطاقة حين يتغيّر رقمها (pd-flash) — مرّتين في نافذة الوميض */
+.pd-card::after {
+  content: ''; position: absolute; top: -10%; bottom: -10%; left: 0; width: 45%; z-index: 2;
+  opacity: 0; pointer-events: none;
+  background: linear-gradient(100deg, rgba(143, 208, 245, 0) 0%, rgba(143, 208, 245, 0.1) 40%,
+    rgba(225, 243, 255, 0.22) 50%, rgba(143, 208, 245, 0.1) 60%, rgba(143, 208, 245, 0) 100%);
 }
 /* ترويسة البطاقة: كتلة مرنة عمودية بأسطر لا تتراكب. الاعتماد على ارتفاع
    السطر وحده جعل «يُخدَم الآن» يركب على الاختصاص عند أربع بطاقات. */
@@ -1178,12 +1231,12 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
    المقاسان من JS (cardFonts)، و--fit درجة التصغير بعد القياس (PublicDisplay: fitStyle) —
    calc() بمتغيّرٍ يعمل في Chrome 66، وما بقي فائضاً بعد الحدّ الأدنى يُقصّ بنقاط. */
 .pd-specialty {
-  font-size: calc(var(--pd-specialty, 20px) * var(--fit, 1)); font-weight: 800; line-height: 1.15;
+  font-size: calc(var(--pd-specialty, 20px) * var(--fit, 1)); font-weight: 800; line-height: 1.15; color: #ffffff;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .pd-doctor {
   /* 1.3 لا 1.15: بخطٍّ صغير تُقصّ نقاط «ي» السفلية بحدّ overflow (داخلٌ في ميزانية cardFonts) */
-  font-size: calc(var(--pd-doctor, 13px) * var(--fit, 1)); font-weight: 600; color: #b3c6c2; line-height: 1.3;
+  font-size: calc(var(--pd-doctor, 13px) * var(--fit, 1)); font-weight: 600; color: #a7bccf; line-height: 1.3;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
@@ -1202,7 +1255,7 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
    خطّها ٥٨px: تُرسم خارج صندوقها فيقصّها overflow:hidden وتختفي تماماً من الشاشة.
    flex:none لكلٍّ منها يُبقي لكلٍّ ارتفاع محتواه الحقيقي. */
 .pd-label, .pd-room { flex: none; }
-.pd-label { font-size: var(--pd-label, 15px); color: #7fd6b8; font-weight: 700; line-height: 1.2; }
+.pd-label { font-size: var(--pd-label, 15px); color: #8fd0f5; font-weight: 700; line-height: 1.2; }
 /* الرقم الحالي هو بطل الشاشة: يُقرأ من آخر الصالة */
 .pd-number {
   /* ═══ الرقم لا ينكمش أبداً ═══
@@ -1215,11 +1268,25 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   /* المقاس يُحسب في JS من مقاس البطاقة (cardFonts) ويصل متغيّرَ CSS:
      container queries غائبة في Chrome 66 — متصفّح تلفاز الصالة. */
   font-size: var(--pd-number, 56px);
-  font-weight: 800; color: #14b8a6;
+  font-weight: 800; color: #ffffff;
   line-height: 1.02;
+  position: relative; overflow: hidden;   /* نافذة دوران الرقم */
+}
+/* ═══ الرقم الدوّار (RollNumber): أبيض يميل إلى أزرق الهلال في أسفله ═══ */
+.pd-roll {
+  display: inline-block;
+  background: linear-gradient(180deg, #ffffff 30%, #7cc8f2 95%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.pd-roll-in { animation: pd-roll-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.pd-roll-out {
+  position: absolute; top: 0; right: 0; left: 0; text-align: center;
+  animation: pd-roll-out 0.9s cubic-bezier(0.6, 0, 0.2, 1) both;
 }
 
-.pd-number.pd-dim { color: rgba(127, 214, 184, 0.3); }
+.pd-number.pd-dim { color: rgba(143, 208, 245, 0.28); }
+.pd-number.pd-dim .pd-roll { background: none; -webkit-text-fill-color: rgba(143, 208, 245, 0.28); }
 /* ═══ الغرفة: ثانية الأهمية بعد الرقم ═══
    عدّة أطباء يتشاركون رقم «التالي» في اللحظة نفسها، فالغرفة هي ما يميّز النداء.
    كانت 24px بلونٍ باهت فلا تُقرأ من آخر الصالة. الآن مقاسٌ محسوب، ولونٌ فاتح
@@ -1227,8 +1294,9 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .pd-room {
   font-size: var(--pd-room, 28px);
   font-weight: 800;
-  color: #0b1615;
-  background: #7fd6b8;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0aa0ee 0%, #0077c2 100%);
+  box-shadow: 0 0.25em 0.7em rgba(0, 144, 220, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   border-radius: 0.5em;
   padding: 0.08em 0.5em;
   margin-top: 0.3vh;
@@ -1247,12 +1315,12 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .pd-chips {
   flex: none; min-width: 0;
   padding-top: calc(var(--pd-chip, 34px) * 0.25);
-  border-top: 1px solid rgba(127, 214, 184, 0.18);
+  border-top: 1px solid rgba(143, 208, 245, 0.12);
   text-align: center;
   overflow: hidden;
 }
 .pd-chip-title {
-  font-size: var(--pd-chip-title, 15px); color: #9fb4b0; font-weight: 700;
+  font-size: var(--pd-chip-title, 15px); color: #9db1c4; font-weight: 700;
   line-height: 1.25; margin-bottom: calc(4px + var(--pd-chip, 34px) * 0.08);
 }
 .pd-chip-row {
@@ -1265,25 +1333,32 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   font-size: var(--pd-chip, 34px); font-weight: 800; line-height: 1.2;
   padding: 0.12em 0.4em; margin: 0 0.15em;
   border: 1px solid transparent; border-radius: 0.28em;
-  color: #eef7f5; background: rgba(238, 247, 245, 0.1);
-  /* الانتقال الوحيد: حين تصير الحبّة الثانية أولى بعد نداء — تلوّنٌ هادئ لا حركة */
-  transition: background-color 0.4s ease, color 0.4s ease;
+  color: #eef4fa; background-color: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.08);
+  /* الحبّة تنزلق إلى مقعدها الجديد بعد النداء (useChipGlide — transform وحده)، والجديدة
+     تدخل بحركتها (pd-chip-in)، واللون يتبدّل بهدوء حين تصير الثانية أولى */
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.5s ease, color 0.5s ease;
+  animation: pd-chip-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards;
 }
-/* الأولى = التالي مباشرةً: بلون «يُخدَم الآن» نفسه ونصٍّ داكن (تباين ≈٨:١، والأبيض ≈٢٫٥:١) */
-.pd-chip-first { background: #14b8a6; color: #0b1615; }
+/* الأولى = التالي مباشرةً: بأزرق «العيادة» ونصٍّ أبيض — أزرقٌ أغمق من الهلال فالتباين كافٍ */
+.pd-chip-first {
+  color: #ffffff; border-color: transparent;
+  background-image: linear-gradient(135deg, #0aa0ee 0%, #0077c2 100%);
+  box-shadow: 0 0.15em 0.5em rgba(0, 144, 220, 0.4);
+}
 /* ما لم يتّسع يُعلن عن نفسه — قصٌّ صامت أسوأ من رقمٍ ناقص */
-.pd-chip-more { color: #7fd6b8; background: transparent; border-color: rgba(127, 214, 184, 0.3); }
+.pd-chip-more { color: #8fd0f5; background-color: transparent; border-color: rgba(143, 208, 245, 0.3); }
 /* «بانتظار العودة» (خروج مؤقت): أزرق هادئ من عائلة شارة الاستقبال (--status-review
-   الداكنة) — ليسوا التالين، فلا لون لافت ولا وميض */
-.pd-chip-return { color: #58b6e8; background: rgba(88, 182, 232, 0.14); border-color: rgba(88, 182, 232, 0.35); }
-.pd-chip-return.pd-chip-more { background: transparent; }
+   الداكنة) — ليسوا التالين، فلا لون لافت ولا وميض. ★ صار بنفسجيّاً هادئاً: الأزرق اليوم
+   لون «التالي» و«العيادة» فلا يشتبهان */
+.pd-chip-return { color: #c9b8ff; background-color: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.35); }
+.pd-chip-return.pd-chip-more { background-color: transparent; }
 /* فاصلٌ بين المجموعتين في الصفّ المدموج (٠٫٤em — محسوبٌ في planChips) */
 .pd-chip-sep { display: inline-block; width: 0.4em; }
 /* علامة العودة قبل حبّاتها: أيقونة + كلمة (كبير) أو أيقونة وحدها بحجم الحبّة (متوسّط) */
 .pd-return-mark {
   display: inline-block; vertical-align: middle;
   font-size: var(--pd-chip-title, 15px); font-weight: 700; line-height: 1.2;
-  color: #58b6e8; margin: 0 0.15em;
+  color: #c9b8ff; margin: 0 0.15em;
 }
 .pd-return-mark-icon { font-size: calc(var(--pd-chip, 34px) * 0.75); }
 .pd-return-icon { display: inline-block; vertical-align: -0.15em; width: 1.1em; height: 1.1em; }
@@ -1292,19 +1367,23 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 /* الرقمان الجايان */
 .pd-upcoming {
   display: flex; justify-content: center;
-  padding-top: 0.6vh; border-top: 1px solid rgba(127, 214, 184, 0.18);
+  padding-top: 0.6vh; border-top: 1px solid rgba(143, 208, 245, 0.18);
   flex: none;
 }
 .pd-upcoming > * + * { margin-inline-start: 2.2em; }   /* بديل gap — يتبع حجم خطّ الصفّ */
 .pd-up { display: flex; flex-direction: column; align-items: center; }
-.pd-up-label { font-size: var(--pd-up-label, 13px); color: #9fb4b0; font-weight: 700; line-height: 1.2; }
+.pd-up-label { font-size: var(--pd-up-label, 13px); color: #9db1c4; font-weight: 700; line-height: 1.2; }
 .pd-up-num { font-size: var(--pd-up-num, 24px); font-weight: 800; line-height: 1.1; }
-.pd-up-num.pd-dim { color: rgba(238, 247, 245, 0.28); }
+.pd-up-num.pd-dim { color: rgba(238, 244, 250, 0.28); }
 
 /* بطاقة العيادة المنادية — إطار متوهّج يربط الصوت بالمكان */
-.pd-card.pd-card-active { border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.35); }
-/* وميض عند تغيّر الرقم: يلفت النظر حتى لو كان الصوت مقفولاً */
-.pd-card.pd-flash { animation: pd-flash 0.8s ease-in-out 3; }
+.pd-card.pd-card-active {
+  border-color: #5cbef2;
+  box-shadow: 0 0 0 3px rgba(92, 190, 242, 0.45), 0 1.2vh 4vh rgba(0, 144, 220, 0.4);
+}
+/* عند تغيّر الرقم: مسحة ضوءٍ تعبر البطاقة — تلفت النظر حتى لو كان الصوت مقفولاً */
+.pd-card.pd-flash { border-color: rgba(124, 200, 242, 0.55); }
+.pd-card.pd-flash::after { animation: pd-sweep 1.5s ease-in-out 2; }
 
 /* ── لافتة الصوت المقفول: تغطّي عرض الشاشة، لا تُفوَّت ── */
 /* صفٌّ عادي في الشبكة لا طبقة عائمة: التثبيت في الأعلى كان يغطّي الترويسة
@@ -1316,8 +1395,9 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   padding: 1.2vh 1vw; border-radius: 12px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
 }
-.pd-offline-alert {
-  /* left/right لا inset-inline (Chrome 87) */
+.pd-offline-alert,
+.pd-root > .pd-offline-alert {
+  /* left/right لا inset-inline (Chrome 87). والمحدِّد الثاني يغلب «.pd-root > *» (relative) */
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 55;
   text-align: center; font-weight: 800;
   font-size: 1.5vw;
@@ -1325,12 +1405,12 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   padding: 1vh 1vw;
 }
 
-.pd-msg { text-align: center; font-size: 2vw; color: #b3c6c2; align-self: center; }
+.pd-msg { text-align: center; font-size: 2vw; color: #b1c2d3; align-self: center; }
 .pd-err { text-align: center; font-size: 1.2vw; color: #f08a8a; }
 
 /* لوحة إعدادات الصوت — للاستقبال وقت الضبط، لا للعرض الدائم */
 .pd-settings {
-  background: #10201e; border: 1px solid rgba(127, 214, 184, 0.25);
+  background: #0d1f33; border: 1px solid rgba(143, 208, 245, 0.25);
   border-radius: 12px; padding: 1vh 1vw;
   font-size: 1vw;
 }
@@ -1359,39 +1439,66 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 @media (max-width: 1100px)  { .pd-settings { font-size: 11px; } }       /* 11 ÷ 1%   */
 @media (min-width: 1800px)  { .pd-settings { font-size: 18px; } }       /* 18 ÷ 1%   */
 
-/* ═══ بطاقة النداء: تغطي الشاشة لحظة النداء ثم تنسحب ═══ */
-.pd-banner {
+/* ═══ بطاقة النداء: تغطّي الشاشة لحظة النداء ثمّ تنسحب — «ليل الهلال» ═══
+   جُرّب شريطٌ مكان الترويسة فقال المستخدم «مو واضح أبداً» (2026-11-29): النداء يُقرأ من آخر
+   الصالة. الأحجام كما كانت (وفحص test:board يحرسها)، والمظهر ليليّ بحلقاتٍ تتّسع من الرقم. */
+.pd-root > .pd-banner {
   /* top/right/bottom/left لا inset (Chrome 87): التلفاز على Chrome 66 */
   position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(6, 15, 14, 0.94);
-  animation: pd-banner-in 0.35s ease-out;
+  overflow: hidden;
+  background-color: #040b14;
+  background-image: radial-gradient(circle at 50% 50%, rgba(0, 119, 194, 0.55) 0%, rgba(7, 30, 52, 0.92) 38%, #040b14 75%);
+  animation: pd-banner-in 0.45s ease-out;
 }
+/* الحلقات: ثلاثٌ تتّسع من خلف الرقم وتتلاشى، كلٌّ بعد أختها بثانية — transform/opacity وحده */
+.pd-rings { position: absolute; top: 50%; left: 50%; width: 0; height: 0; }
+.pd-rings i {
+  position: absolute; top: -30vh; left: -30vh; width: 60vh; height: 60vh; border-radius: 50%;
+  border: 0.4vh solid rgba(124, 200, 242, 0.45);
+  opacity: 0; animation: pd-ring 3s ease-out infinite;
+}
+.pd-rings i:nth-child(2) { animation-delay: 1s; }
+.pd-rings i:nth-child(3) { animation-delay: 2s; }
 .pd-banner-inner {
   /* السقف يجعل الاسم الطويل يفيض داخلها فيُقاس ويصغر — بدل أن تتّسع البطاقة خارج الشاشة */
+  position: relative;
   max-width: 92vw; box-sizing: border-box;
   text-align: center; padding: 4vh 5vw;
-  border: 3px solid #14b8a6; border-radius: 3vh;
-  background: #10201e;
-  animation: pd-pulse 1.4s ease-in-out infinite;
 }
 .pd-banner-label {
-  font-size: 1.5vw; font-weight: 700; color: #7fd6b8;
-  letter-spacing: 0.4em; margin-bottom: 1vh;
+  display: inline-block;
+  font-size: 1.5vw; font-weight: 700; color: #04121f; background: #8fd0f5;
+  letter-spacing: 0.3em; padding: 0.4vh 1.6vw 0.4vh 1.2vw; border-radius: 99px;
+  margin-bottom: 1.5vh;
+  animation: pd-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s backwards;
 }
 .pd-banner-number {
-  font-size: 16vw; font-weight: 800; color: #14b8a6; line-height: 0.9;
+  font-size: 16vw; font-weight: 800; line-height: 0.9; color: #ffffff;
+  background: linear-gradient(180deg, #ffffff 35%, #8fd0f5 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: pd-pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) 0.15s backwards;
 }
-.pd-banner-dest { font-size: 2.4vw; font-weight: 600; color: #b3c6c2; margin-top: 2vh; }
+.pd-banner-dest {
+  font-size: 2.4vw; font-weight: 600; color: #c6d6e4; margin-top: 2vh;
+  animation: pd-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.55s backwards;
+}
 /* اسم المريض تحت الرقم: يُقرأ من آخر الصالة. الطويل ينكسر سطرين بمقاسه الكامل (أقرأ من
    البعيد من سطرٍ مصغَّر)، وما فاض عن سطرين يصغر بالقياس (--fit)، وتحت الحدّ يُقصّ بنقاط.
    -webkit-line-clamp موجودةٌ في Chrome 66. */
 .pd-banner-name {
-  font-size: calc(4vw * var(--fit, 1)); font-weight: 800; color: #eef7f5; line-height: 1.3;
+  font-size: calc(4vw * var(--fit, 1)); font-weight: 800; color: #ffffff; line-height: 1.3;
   margin-top: 1.4vh;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  animation: pd-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.35s backwards;
 }
-.pd-banner-dest b { color: #7fd6b8; font-weight: 800; }
+.pd-banner-dest b {
+  display: inline-block; color: #ffffff; font-weight: 800;
+  background: linear-gradient(135deg, #0aa0ee 0%, #0077c2 100%);
+  padding: 0.1em 0.6em; border-radius: 0.5em; margin-right: 0.2em;
+  box-shadow: 0 0.3em 1em rgba(0, 144, 220, 0.45);
+}
+.pd-banner.pd-banner-out { animation: pd-fade-out 0.5s ease-in forwards; }
 /* ═══ حدود بطاقة النداء: media queries بدل clamp() — كالترويسة ═══
    clamp() غائبة في Chrome 66 فكان الرقم المنادى نفسه ينزل إلى ١٦px على التلفاز.
    كلّ حدٍّ عند العرض الذي يبلغه فيه vw بالضبط (الحدّ ÷ النسبة × ١٠٠). وما تحت 1024
@@ -1405,24 +1512,75 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 @media (max-width: 600px)   { .pd-banner-name { font-size: calc(24px * var(--fit, 1)); } }  /* 24 ÷ 4% */
 @media (min-width: 1800px)  { .pd-banner-name { font-size: calc(72px * var(--fit, 1)); } }  /* 72 ÷ 4% */
 
+/* ═══ حركات شاشة الصالة ═══
+   كلّها transform وopacity: رخيصة على معالج التلفاز ولا تُعيد حسبة التخطيط. */
+@keyframes pd-drift-a {
+  from { transform: translate(0, 0); }
+  to   { transform: translate(-6vw, 5vh); }
+}
+@keyframes pd-drift-b {
+  from { transform: translate(0, 0); }
+  to   { transform: translate(5vw, -4vh); }
+}
+@keyframes pd-sec {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes pd-card-in {
+  from { opacity: 0; transform: translateY(3vh) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-strip {
+  0%, 84%, 100% { opacity: 0.55; }
+  91%           { opacity: 1; }
+}
+@keyframes pd-sweep {
+  from { opacity: 1; transform: translateX(240%); }
+  to   { opacity: 1; transform: translateX(-120%); }
+}
+@keyframes pd-roll-in {
+  from { opacity: 0; transform: translateY(70%); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-roll-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(-70%); }
+}
+@keyframes pd-chip-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to   { opacity: 1; transform: none; }
+}
 @keyframes pd-banner-in {
-  from { opacity: 0; transform: scale(0.92); }
-  to   { opacity: 1; transform: scale(1); }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
-@keyframes pd-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.55); }
-  50%      { box-shadow: 0 0 60px 12px rgba(20, 184, 166, 0.28); }
+@keyframes pd-ring {
+  0%   { transform: scale(1.15); opacity: 0.7; }
+  100% { transform: scale(3); opacity: 0; }
 }
-@keyframes pd-flash {
-  0%, 100% { background: #10201e; }
-  50%      { background: #1d4f45; border-color: #14b8a6; }
+@keyframes pd-pop {
+  from { opacity: 0; transform: scale(0.7); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-rise {
+  from { opacity: 0; transform: translateY(2vh); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pd-fade-out {
+  to { opacity: 0; transform: translateY(-12px); }
 }
 @keyframes pd-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 
-/* من يعاني حساسية الحركة: نُبقي كل شيء ثابتاً بلا نبض ولا وميض */
+/* من يعاني حساسية الحركة: كلّ شيءٍ ثابت — بلا ضوءٍ يتحرّك ولا دورانٍ ولا انزلاق.
+   والشريط يظهر ويختفي فوراً (reducedMotion في PublicDisplay.jsx). */
 @media (prefers-reduced-motion: reduce) {
-  .pd-banner, .pd-banner-inner, .pd-card.pd-flash, .pd-dot-off { animation: none; }
-  .pd-chip { transition: none; }
+  .pd-root::before, .pd-root::after, .pd-card, .pd-card::before, .pd-card.pd-flash::after,
+  .pd-chip, .pd-roll-in, .pd-roll-out, .pd-root > .pd-banner, .pd-rings i,
+  .pd-banner-label, .pd-banner-number, .pd-banner-name, .pd-banner-dest,
+  .pd-banner.pd-banner-out, .pd-dot-off { animation: none; }
+  .pd-rings { display: none; }
+  .pd-card, .pd-chip { transition: none; }
+  .pd-sec { display: none; }
 }
 
 /* ═══ موقع المريض العام — بحث عن الدور ═══ */
@@ -1431,8 +1589,8 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   display: grid;
   place-items: center;
   background:
-    radial-gradient(900px 500px at 85% -10%, rgba(20, 184, 166, 0.14), transparent),
-    radial-gradient(700px 400px at 0% 110%, rgba(127, 214, 184, 0.16), transparent),
+    radial-gradient(900px 500px at 85% -10%, rgba(0, 144, 220, 0.14), transparent),
+    radial-gradient(700px 400px at 0% 110%, rgba(143, 208, 245, 0.16), transparent),
     var(--page);
   padding: 20px;
 }
@@ -1445,13 +1603,7 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   max-width: 380px;
   box-shadow: var(--shadow-pop);
 }
-.patient-turn-logo {
-  width: 60px; height: 60px; margin: 0 auto 10px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, var(--teal-500), var(--teal-700));
-  display: grid; place-items: center; font-size: 28px;
-  box-shadow: 0 8px 20px rgba(13, 148, 136, 0.35);
-}
+.patient-turn-logo { width: 96px; height: 92px; margin: 0 auto 10px; }
 .patient-turn-card h1 { font-size: 18px; font-weight: 800; text-align: center; }
 .patient-turn-card .subtitle { text-align: center; margin-bottom: 18px; }
 .patient-turn-card input { width: 100%; }
@@ -1495,7 +1647,7 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .ptr-code-line { margin: 10px 0; font-size: 13.5px; }
 .ptr-code {
   font-size: 20px; letter-spacing: 3px; font-weight: 800; color: var(--primary);
-  background: var(--surface-2, rgba(20, 184, 166, 0.1));
+  background: var(--surface-2, rgba(0, 144, 220, 0.1));
   padding: 2px 10px; border-radius: 8px; display: inline-block; direction: ltr;
 }
 
@@ -1600,8 +1752,8 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
 .picked-box {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 14px;
-  background: rgba(20, 184, 166, 0.10);
-  border: 1px solid rgba(20, 184, 166, 0.4); border-radius: 12px;
+  background: rgba(0, 144, 220, 0.10);
+  border: 1px solid rgba(0, 144, 220, 0.4); border-radius: 12px;
   font-size: 13px;
 }
 
@@ -1671,7 +1823,6 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
   border-radius: 10px;
   background: var(--primary-soft);
 }
-.theme-toggle.plain button.on { background: var(--primary-soft); color: var(--accent-text); }
 
 /* ═══ رأس الصفحة: العنوان يميناً وزرّ الإجراء يساراً ═══ */
 /* يلتفّ من تلقائه على الشاشة الضيقة بدل أن يسحق العنوان أو يقصّ الزر */
@@ -1729,7 +1880,7 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
     top: 0;
     z-index: 30;
     padding: 10px 14px;
-    background: linear-gradient(180deg, var(--teal-900) 0%, var(--teal-800) 100%);
+    background: linear-gradient(180deg, var(--brand-900) 0%, var(--brand-800) 100%);
     color: #fff;
     /* الشاشات ذات النتوء (iPhone) — نُبعد المحتوى عن المنطقة المحجوبة */
     padding-top: max(10px, env(safe-area-inset-top));
@@ -1752,7 +1903,7 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
     font-size: 15px; font-weight: 800; min-width: 0;
   }
   .topbar-title span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .topbar-logo { font-size: 20px; flex-shrink: 0; }
+  .topbar-logo { width: 34px; height: 32px; flex-shrink: 0; }
 
   /* الدرج: خارج الشاشة افتراضياً، ينزلق من جهة البداية (يمين في RTL) */
   .sidebar {
@@ -1777,7 +1928,7 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgba(6, 15, 14, 0.5);
+    background: rgba(5, 12, 20, 0.5);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.22s ease-out;
@@ -1798,7 +1949,7 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
      التمرير. background-attachment:local هو ما يجعله يتبع موضع التمرير. */
   .card:has(> table), .card:has(> div > table) {
     background-image: linear-gradient(to left, var(--surface-1), transparent 24px),
-                      linear-gradient(to left, rgba(16, 32, 30, 0.12), transparent 12px);
+                      linear-gradient(to left, rgba(15, 28, 43, 0.12), transparent 12px);
     background-position: left center, left center;
     background-repeat: no-repeat;
     background-size: 24px 100%, 12px 100%;
@@ -1824,8 +1975,6 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
 
   .grid2 { grid-template-columns: 1fr; gap: 14px; }
 
-  /* مبدّل السمة العائم فوق صفحة الدخول كان يغطّي الحقول على الشاشة الضيقة */
-  .theme-toggle.plain { position: static; width: 100%; margin-bottom: 4px; }
   .login-page { padding: 16px; align-content: center; }
   .login-card { padding: 28px 22px; }
 }
@@ -1851,7 +2000,7 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
   /* أهداف اللمس: الأزرار أطول ولا تنكمش دون 44px */
   button { padding: 11px 18px; min-height: 44px; }
   .sidebar .user-box .logout, .draft-bar button, .file-chip button,
-  .password-eye, .day-nav, .theme-toggle button { min-height: 0; }
+  .password-eye, .day-nav, .theme-btn { min-height: 0; }
   input, select, textarea { font-size: 16px; padding: 11px 12px; }  /* 16px يمنع تكبير iOS التلقائي عند التركيز */
 
   .setting-row { gap: 10px; }
@@ -1895,11 +2044,9 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
 
   /* رقم النداء 190px يفيض عرض الجوال — 34vw بحدَّين (أدناه) يُبقيه أكبر ما تحتمله الشاشة.
      width + max-width = min(92vw, 560px) بلا min() — غائبة في Chrome 66 */
-  .pd-banner-inner { padding: 32px 24px; border-radius: 24px; width: 92vw; max-width: 560px; }
+  .pd-banner-inner { padding: 32px 24px; width: 92vw; max-width: 560px; }
   .pd-banner-number { font-size: 34vw; }
   .pd-banner-label { font-size: 16px; letter-spacing: 4px; }
-  .pd-banner-doctor { font-size: 22px; margin-top: 14px; }
-  .pd-banner-room { font-size: 20px; }
 }
 
 /* حدّا رقم النداء على الجوال (كانا clamp(88px, 34vw, 190px)) — بعد كتلة 1023 لتغلبها */
@@ -2133,8 +2280,8 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
   min-height: 0; min-width: 0;
   box-sizing: border-box;
   text-align: center;
-  background: #10201e;
-  border: 2px solid rgba(127, 214, 184, 0.18);
+  background: linear-gradient(165deg, #10263d 0%, #0b1b2d 55%, #091626 100%);
+  border: 2px solid rgba(143, 208, 245, 0.12);
   border-radius: 1.4vh;
   padding: 0.8vh 0.8vw;
   overflow: hidden;
@@ -2148,17 +2295,17 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
 .od-room {
   display: inline-block; margin-top: 0.3vh;
   font-size: var(--od-room, 22px); font-weight: 800; line-height: 1.25;
-  color: #0b1615; background: #7fd6b8;
+  color: #ffffff; background: linear-gradient(135deg, #0aa0ee 0%, #0077c2 100%);
   border-radius: 0.5em; padding: 0.04em 0.45em;
   max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.od-label { font-size: var(--od-label, 13px); color: #7fd6b8; font-weight: 700; line-height: 1.2; }
+.od-label { font-size: var(--od-label, 13px); color: #8fd0f5; font-weight: 700; line-height: 1.2; }
 .od-current { min-height: 0; }
 .od-current-num {
   display: block;
-  font-size: var(--od-current, 44px); font-weight: 800; color: #14b8a6; line-height: 1.05;
+  font-size: var(--od-current, 44px); font-weight: 800; color: #ffffff; line-height: 1.05;
 }
-.od-current-num.pd-dim { color: rgba(127, 214, 184, 0.3); }
+.od-current-num.pd-dim { color: rgba(143, 208, 245, 0.28); }
 
 .od-list-wrap {
   /* عمودٌ مرن: العنوان ثابت، والقائمة تأخذ الباقي وتُقصّ عنده.
@@ -2166,7 +2313,7 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
      أن يُختصر بـ«+N» — والفرق أنّ المقصوص لا يُعلن عن نفسه. */
   display: flex; flex-direction: column;
   min-height: 0; overflow: hidden;
-  border-top: 1px solid rgba(127, 214, 184, 0.18);
+  border-top: 1px solid rgba(143, 208, 245, 0.12);
   padding-top: 0.5vh;
 }
 .od-list-wrap > .od-list-label { flex: none; }
@@ -2179,22 +2326,23 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
 }
 /* صفٌّ أفقي بلا flex gap: الهامش بين الابنَين يعمل في كل متصفّح */
 .od-list li { display: block; white-space: nowrap; }
-.od-idx { color: #7d938f; font-weight: 700; }
+.od-idx { color: #7b8da0; font-weight: 700; }
 /* margin-right لا margin-inline-start (Chrome 69): الشاشة RTL دائماً فالبداية يمين */
-.od-num { margin-right: 0.4em; color: #eef7f5; }
+.od-num { margin-right: 0.4em; color: #eef4fa; }
 /* «+N»: ما لم يتّسع له ارتفاع البطاقة — فلا تُقصّ القائمة بصمت */
-.od-more { color: #7fd6b8; font-weight: 800; }
-.od-empty { font-size: var(--od-label, 13px); color: #7d938f; margin-top: 0.6vh; }
+.od-more { color: #8fd0f5; font-weight: 800; }
+.od-empty { font-size: var(--od-label, 13px); color: #7b8da0; margin-top: 0.6vh; }
 
 /* ═══ «انتهى الدوام» على شاشة الصالة ═══
    البطاقة تبقى إلى آخر اليوم (اختفاؤها يُقلق من ينتظر ويظنّ دكتوره أُلغي)،
    لكنها تبهت فلا تزاحم بصرياً من يعمل. ولا container queries هنا: المقاس
    يتبع --pd-room المحسوب في JS — Chrome 66 لا يملك غيرها. */
 .pd-card-closed { opacity: 0.45; }
+.pd-card-closed::before { display: none; }   /* لا شريط ضوءٍ يلمع على عيادةٍ لا تعمل */
 .pd-closed {
   font-size: var(--pd-room, 28px);
   font-weight: 800;
-  color: #9fb4b0;
+  color: #a9c3d9;
   line-height: 1.3;
   white-space: nowrap;
 }
@@ -2387,7 +2535,7 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
   display: flex; align-items: center; justify-content: center; margin-top: 2px;
 }
 .ps-cmd {
-  background: var(--surface-2, rgba(127,214,184,0.1)); border: 1px solid var(--border);
+  background: var(--surface-2, rgba(143,208,245,0.1)); border: 1px solid var(--border);
   border-radius: 8px; padding: 8px 11px; margin: 7px 0 0; font-size: 12.5px;
   overflow-x: auto; white-space: pre; font-family: ui-monospace, Menlo, Consolas, monospace;
 }
@@ -2404,7 +2552,7 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
 .ps-faults { margin: 4px 0 0; padding-inline-start: 18px; line-height: 1.85; font-size: 13.5px; }
 .ps-faults li { margin-bottom: 5px; }
 .ps-faults code, .ps-step code {
-  background: var(--surface-2, rgba(127,214,184,0.12)); border-radius: 5px;
+  background: var(--surface-2, rgba(143,208,245,0.12)); border-radius: 5px;
   padding: 1px 5px; font-size: 12.5px;
 }
 
@@ -2413,13 +2561,13 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
 .ps-status {
   display: flex; align-items: flex-start; gap: 10px;
   padding: 11px 13px; border-radius: 11px; margin-bottom: 14px;
-  border: 1px solid var(--border); background: var(--surface-2, rgba(127,214,184,0.06));
+  border: 1px solid var(--border); background: var(--surface-2, rgba(143,208,245,0.06));
 }
 .ps-status .ps-dot {
   flex: none; width: 11px; height: 11px; border-radius: 50%;
   background: var(--muted); margin-top: 5px;
 }
-.ps-status.is-ok   { border-color: rgba(60,160,120,0.45); background: rgba(60,160,120,0.08); }
+.ps-status.is-ok   { border-color: rgba(60, 118, 160,0.45); background: rgba(60, 118, 160,0.08); }
 .ps-status.is-ok   .ps-dot { background: #3ca078; }
 .ps-status.is-warn { border-color: rgba(240,173,78,0.5);  background: rgba(240,173,78,0.09); }
 .ps-status.is-warn .ps-dot { background: var(--status-pending); }
@@ -2451,7 +2599,6 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
 }
 .mat-x:hover { background: var(--status-bad-bg); }
 /* ➖ الرقم ➕: أزرارٌ ٤٤px على الأقلّ والرقم كبير — الاستقبال على الجوال والتابلت */
-.mat-chosen li { flex-wrap: wrap; }
 .mat-step { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .mat-step .mat-qty { width: 76px !important; min-height: 44px; font-size: 20px !important; font-weight: 700; padding: 4px 6px !important; }
 .mat-minus, .mat-plus {
@@ -2462,6 +2609,24 @@ button.danger:hover:not(:disabled) { filter: brightness(1.08); }
 .mat-minus:disabled, .mat-plus:disabled { opacity: .4; cursor: not-allowed; }
 .mat-chosen .mat-x { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .mat-limit { flex-basis: 100%; font-size: 12.5px; font-weight: 600; color: var(--status-pending); }
+/* ═══ سطرٌ مضغوط لكلّ مادة (2026-11-18، بكلّ مكان: ورقة الطبيب، صفحة الزيارة، تصحيح المشرفة، الحديد) ═══
+   الاسم وتحته «الوحدة  المبلغ»، والعدّاد و× بجانبهما على ارتفاع السطرين — مادةٌ واحدة = سطرٌ واحد
+   حتى على الجوال (كانت سطرين: الوحدة والمبلغ و× تلتفّ تحت). الأزرار تبقى ٤٤px (اللمس). */
+.mat-chosen { gap: 0; }
+.mat-chosen li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "name step x" "meta step x"; column-gap: 8px; row-gap: 1px;
+  align-items: center; padding: 6px 0;
+}
+.mat-chosen li + li { border-top: 1px solid var(--grid); }
+.mat-chosen .mat-name { grid-area: name; align-self: end; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.mat-chosen .mat-meta { grid-area: meta; align-self: start; display: flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; }
+.mat-chosen .mat-meta .mat-price { margin: 0; font-size: 12.5px; }
+.mat-chosen .mat-step { grid-area: step; gap: 4px; }
+.mat-chosen .mat-step .mat-qty { width: 52px !important; font-size: 17px !important; }
+.mat-chosen .mat-minus, .mat-chosen .mat-plus { border-radius: 10px; font-size: 20px !important; }
+.mat-chosen .mat-x { grid-area: x; }
+.mat-chosen .mat-limit { grid-column: 1 / -1; }
 .mat-search { position: relative; max-width: 360px; }
 .mat-search input { width: 100%; font-size: 13px; padding: 6px 10px; }
 .mat-results {
@@ -2871,7 +3036,7 @@ button.queue-tab {
 }
 button.queue-tab:hover { filter: none; border-color: var(--primary); }
 button.queue-tab.on { background: var(--primary); color: #fff; }
-:root[data-theme='dark'] button.queue-tab.on { color: #06301b; }
+:root[data-theme='dark'] button.queue-tab.on { color: #062a45; }
 button.queue-tab.hit:not(.on) { border-color: var(--primary); color: var(--accent-text); }
 .queue-search { position: relative; flex: 0 1 300px; min-width: 220px; }
 .queue-search input { width: 100%; padding: 7px 34px 7px 12px; font-size: 13px; }
@@ -3457,7 +3622,7 @@ button.cs-choice {
 }
 button.cs-choice:hover:not(:disabled) { filter: none; border-color: var(--primary); }
 button.cs-choice.on { background: var(--primary); border-color: var(--primary); color: #fff; }
-:root[data-theme='dark'] button.cs-choice.on { color: #06301b; }
+:root[data-theme='dark'] button.cs-choice.on { color: #062a45; }
 .cs-error { margin: 0; }
 .cs-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
 @media (max-width: 767px) {
@@ -3552,7 +3717,7 @@ button.dk-tab[aria-selected='true'] .dk-tab-count { background: rgba(255, 255, 2
 /* الأساسيّ: أكبر زرّ في البطاقة — «بدء الكشف» أخضر، «إنهاء الكشف» بلون النظام الداكن */
 .dk-primary { min-height: 64px; font-size: 19px; font-weight: 800; border-radius: 14px; }
 .dk-btn-start, .dk-btn-start:hover:not(:disabled) { background: var(--status-good); color: #fff; }
-.dk-btn-done { background: var(--teal-800); }
+.dk-btn-done { background: var(--brand-800); }
 /* الثانويّ: واضحٌ وأصغر — مُعبّأ خفيفاً لا مصمتاً */
 button.dk-secondary {
   min-height: 52px; font-size: 16px; background: var(--primary-soft); color: var(--accent-text);
@@ -3954,7 +4119,7 @@ td.fund-amt.is-out { color: var(--status-bad); }
 .cc-switch button { padding: 6px 18px; min-height: 34px; font-size: 13px; font-weight: 700; background: transparent; color: var(--text-secondary); border: 0; border-radius: 8px; }
 .cc-switch button:hover { filter: none; background: var(--primary-soft); }
 .cc-switch button.active { background: var(--primary); color: #fff; }
-:root[data-theme='dark'] .cc-switch button.active { color: #06201d; }
+:root[data-theme='dark'] .cc-switch button.active { color: #061520; }
 
 .cc { display: flex; flex-direction: column; gap: 18px; }
 .cc-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -4077,7 +4242,7 @@ a.cc-stat:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px
   background: transparent; color: var(--text-primary); border: 0; border-radius: 0; box-shadow: none; cursor: pointer; }
 .hl-head:hover { filter: none; background: var(--primary-soft); }
 .hl-mark { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: #fff; background: var(--primary); flex: none; }
-:root[data-theme='dark'] .hl-mark { color: #06201d; }
+:root[data-theme='dark'] .hl-mark { color: #061520; }
 .hl-mark svg { width: 19px; height: 19px; display: block; }
 .hl-title { font-size: 18px; font-weight: 800; }
 .hl-range { font-size: 12.5px; font-weight: 600; color: var(--muted); }
@@ -4139,7 +4304,7 @@ a.cc-stat:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px
 .hl-list li::before { content: counter(hl, arabic-indic); grid-row: span 2; align-self: start; display: grid; place-items: center; width: 22px; height: 22px;
   border-radius: 50%; font-size: 12px; font-weight: 800; color: var(--text-secondary); background: var(--surface-1); }
 .hl-list li:first-child::before { color: #fff; background: var(--primary); }
-:root[data-theme='dark'] .hl-list li:first-child::before { color: #06201d; }
+:root[data-theme='dark'] .hl-list li:first-child::before { color: #061520; }
 .hl-who { min-width: 0; }
 .hl-who a { display: block; font-size: 13.5px; font-weight: 700; color: var(--text-primary); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hl-who a:hover { color: var(--accent-text); text-decoration: underline; }
@@ -4253,7 +4418,6 @@ button.ghost.iron-cancel-btn { color: var(--status-bad); }
 .iron-materials .mat-chosen li { padding: 8px 12px; border-bottom: 1px solid var(--border); }
 .iron-materials .mat-chosen li:last-child { border-bottom: 0; }
 .iron-materials .mat-name { flex: 1 1 auto; min-width: 0; font-size: 14px; }
-.iron-materials .mat-name::after { content: ' ×'; color: var(--muted); font-weight: 500; }
 .iron-materials .mat-qty { flex: none; }
 .iron-materials .mat-unit { flex: none; }
 .iron-materials .mat-x { flex: none; width: 44px; height: 44px; font-size: 18px; }
@@ -4283,8 +4447,8 @@ button.combo-trigger {
   padding: 9px 12px; background: var(--surface-1); color: var(--text-primary); border: 1.5px solid var(--grid);
   border-radius: 10px; font: inherit; font-size: 13.5px; font-weight: 400; line-height: inherit; text-align: start; cursor: pointer; box-shadow: none; transform: none;
 }
-button.combo-trigger:hover:not(:disabled) { background: var(--surface-1); color: var(--text-primary); border-color: var(--teal-500); box-shadow: none; transform: none; filter: none; }
-button.combo-trigger:focus-visible, button.combo-trigger[aria-expanded='true'] { outline: none; border-color: var(--teal-500); box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.15); }
+button.combo-trigger:hover:not(:disabled) { background: var(--surface-1); color: var(--text-primary); border-color: var(--brand-500); box-shadow: none; transform: none; filter: none; }
+button.combo-trigger:focus-visible, button.combo-trigger[aria-expanded='true'] { outline: none; border-color: var(--brand-500); box-shadow: 0 0 0 3px rgba(0, 144, 220, 0.15); }
 .combo-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .combo-value.is-empty { color: var(--muted); }
 .combo-chevron { flex: none; width: 8px; height: 8px; margin-inline-end: 2px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-2px) rotate(45deg); }
@@ -4406,7 +4570,7 @@ button.ghost.iron-details-btn { white-space: nowrap; padding-inline: 12px; }
 }
 
 /* ═══ تفصيل مواد الإجراء: المبيع والشراء والربح (materials-at-cost، للإدارة وحدها) ═══ */
-.proc-mat-detail { margin: 2px 0 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2, transparent); }
+.proc-mat-detail { margin: 2px 0 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2, var(--surface-1)); }
 .proc-mat-table .badge { margin-inline-start: 4px; }
 .proc-mat-extra td { color: var(--text-secondary); }
 .earn-mat-row > td { padding-top: 0; }
@@ -4427,7 +4591,7 @@ button.ghost.iron-details-btn { white-space: nowrap; padding-inline: 12px; }
   padding: 7px 18px; font-weight: 700; font-size: 14px; box-shadow: none; min-height: 0; cursor: pointer; }
 .dr-seg button:hover, .dr-sort button:hover { color: var(--text-primary); background: var(--primary-soft); }
 .dr-seg button.is-on, .dr-sort button.is-on { background: var(--primary); color: #fff; }
-:root[data-theme='dark'] .dr-seg button.is-on, :root[data-theme='dark'] .dr-sort button.is-on { color: #06301b; }
+:root[data-theme='dark'] .dr-seg button.is-on, :root[data-theme='dark'] .dr-sort button.is-on { color: #062a45; }
 .dr-nav { display: flex; align-items: center; gap: 8px; }
 .dr-step { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1;
   background: var(--surface-1); color: var(--accent-text); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
@@ -4465,6 +4629,7 @@ button.ghost.iron-details-btn { white-space: nowrap; padding-inline: 12px; }
 .dr-clear { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; min-height: 0;
   padding: 0; border-radius: 50%; background: var(--grid); color: var(--text-secondary); border: 0; font-size: 18px; line-height: 1; box-shadow: none; }
 .dr-count { color: var(--muted); font-size: 13px; font-weight: 700; margin-inline-start: auto; }
+.dr-pdf { white-space: nowrap; }
 
 /* بطاقات الدكاترة */
 .dr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
@@ -4502,7 +4667,7 @@ button.ghost.iron-details-btn { white-space: nowrap; padding-inline: 12px; }
 .dr-cycle { margin-inline-start: auto; font-size: 12px; font-weight: 700; color: var(--accent-text); background: var(--primary-soft); padding: 2px 10px; border-radius: 999px; }
 .dr-due { padding-top: 12px; border-top: 1px dashed var(--grid); font-size: 13.5px; }
 .dr-due-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.dr-due-lbl { font-weight: 700; color: var(--text); }
+.dr-due-lbl { font-weight: 700; color: var(--text-primary); }
 .dr-due-val { margin-inline-start: auto; font-size: 17px; font-variant-numeric: tabular-nums; }
 .dr-due-val small { color: var(--muted); font-size: 12px; font-weight: 600; }
 .dr-due-head .dr-cycle { margin-inline-start: 0; }
@@ -4555,7 +4720,7 @@ a.dr-chip:hover { color: var(--accent-text); border-color: var(--primary); }
 .pn-log-filters button.is-late { color: var(--status-pending); }
 .pn-log-filters button.is-on_time { color: var(--status-good); }
 .pn-log-filters button.is-on { background: var(--primary); border-color: var(--primary); color: #fff; }
-:root[data-theme='dark'] .pn-log-filters button.is-on { color: #06301b; }
+:root[data-theme='dark'] .pn-log-filters button.is-on { color: #062a45; }
 .pn-log-total { margin: 0; font-size: 13px; color: var(--text-secondary); }
 .pn-log-total strong { color: var(--status-pending); }
 .pn-log-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -4616,7 +4781,7 @@ a.dr-chip:hover { color: var(--accent-text); border-color: var(--primary); }
 .pf-page { max-width: 1080px; }
 .pf-crumbs { margin-bottom: 10px; }
 .pf-hero { position: relative; overflow: hidden; border-radius: 20px; padding: 24px 26px 20px; margin-bottom: 14px;
-  background: linear-gradient(135deg, var(--teal-800) 0%, var(--teal-700) 55%, var(--teal-600) 100%); color: #fff;
+  background: linear-gradient(135deg, var(--brand-800) 0%, var(--brand-700) 55%, var(--brand-600) 100%); color: #fff;
   box-shadow: var(--shadow-pop); }
 .pf-hero::after { content: ''; position: absolute; inset-inline-end: -60px; top: -80px; width: 260px; height: 260px;
   border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.14), transparent 70%); pointer-events: none; }
@@ -4629,7 +4794,7 @@ a.dr-chip:hover { color: var(--accent-text); border-color: var(--primary); }
 .pf-spec { color: rgba(255, 255, 255, 0.82); font-size: 14px; margin-top: 2px; }
 .pf-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .pf-hero .badge { background: rgba(255, 255, 255, 0.16); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); }
-.pf-hero .badge.good { background: rgba(127, 214, 184, 0.28); border-color: rgba(127, 214, 184, 0.5); }
+.pf-hero .badge.good { background: rgba(143, 208, 245, 0.28); border-color: rgba(143, 208, 245, 0.5); }
 .pf-hero-link { flex: none; align-self: flex-start; color: #fff; text-decoration: none; font-weight: 700; font-size: 13px;
   padding: 8px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.25); }
 .pf-hero-link:hover { background: rgba(255, 255, 255, 0.24); }
@@ -4788,7 +4953,7 @@ a.dr-chip:hover { color: var(--accent-text); border-color: var(--primary); }
 .dc-card.off .dc-name, .dc-card.off .dc-facts { opacity: .65; }
 .dc-card-head { display: flex; align-items: center; gap: 12px; }
 .dc-avatar { flex: none; width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; text-decoration: none;
-  font-size: 21px; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--teal-700), var(--teal-500)); }
+  font-size: 21px; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--brand-700), var(--brand-500)); }
 .dc-who { flex: 1; min-width: 0; }
 .dc-name { display: block; font-size: 16px; font-weight: 800; color: var(--text-primary); text-decoration: none;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -5484,6 +5649,8 @@ button.invx-counter.is-on, button.invx-counter.tone-warn.is-on, button.invx-coun
 .refx-parts li > span:first-child { font-size: 12px; color: var(--muted); font-weight: 700; }
 .refx-parts li > span:last-child { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .refx-hero-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; grid-row: 1; grid-column: 2; }
+.refx-export { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (min-width: 900px) { .refx-hero-actions .refx-hero-hint { white-space: nowrap; } }
 .refx-hero-actions button { padding: 10px 18px; }
 .refx-hero-hint { font-size: 12px; color: var(--muted); max-width: 220px; text-align: end; }
 
@@ -5548,6 +5715,7 @@ button.invx-counter.is-on, button.invx-counter.tone-warn.is-on, button.invx-coun
   .refx-hero { grid-template-columns: 1fr; padding: 16px; }
   .refx-hero-value { font-size: 32px; }
   .refx-hero-actions { grid-row: auto; grid-column: auto; align-items: stretch; }
+  .refx-export > button { flex: 1 1 auto; }
   .refx-hero-hint { text-align: start; max-width: none; }
   .refx-visit { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 4px; }
   .refx-who { grid-column: 1; grid-row: 1; }
@@ -5614,6 +5782,14 @@ button.pcx-card:focus-visible { outline: 2px solid var(--primary); outline-offse
 .pex-page { display: flex; flex-direction: column; gap: 14px; }
 .pex-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .pex-controls .earn-periods { margin: 0; }
+/* شريط الفترة المشترك (يوم/شهر/فترة) بمسافة «كشوف الأجور» نفسها عن التبويبات وعمّا تحته (2026-11-18) */
+.pex-controls { margin: 18px 0; }
+/* الجوال: أزرار شريط الفترة ٤٤px لمساً في صفحة الأجور بتبويبيها (تقارير الدكاترة لم تُمسّ بقرار المستخدم) */
+@media (max-width: 600px) {
+  :is(.pr-period, .pex-controls) .dr-seg button { min-height: 44px; }
+  :is(.pr-period, .pex-controls) .dr-step { width: 44px; height: 44px; }
+  :is(.pr-period, .pex-controls) .dr-date { min-height: 44px; }
+}
 .pex-range { margin: 0; font-size: 13px; color: var(--text-secondary); }
 .pex-allclear { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--status-good-bg); color: var(--status-good); font-size: 13px; font-weight: 700; }
 .pex-attn { padding: 14px 16px; border-radius: var(--radius); background: var(--surface-1); border: 1px solid var(--border); border-inline-start: 4px solid var(--status-pending); }
@@ -5750,6 +5926,10 @@ button.dk-audio.is-on:disabled { color: var(--text-secondary); background: trans
 .dk .dk-callbar-who { font-size: 15px; flex: 1 1 220px; min-width: 0; }
 button.dk-callbar-btn { min-height: 44px; padding: 0 24px; font-size: 15.5px; font-weight: 700; border-radius: 10px; }
 @media (max-width: 600px) { button.dk-callbar-btn { width: 100%; } }
+/* «نادِ التالي» و«بدء كشف» جنب بعض بالحجم نفسه — نص بنص على الجوال (2026-11-18) */
+.dk .dk-callbar-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: 0 1 380px; }
+.dk .dk-callbar-btns > button.dk-callbar-btn { width: 100%; padding: 0 12px; }
+@media (max-width: 600px) { .dk .dk-callbar-btns { flex: 1 1 100%; } }
 
 .dk .dk-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; max-width: none; }
 @media (min-width: 820px) { .dk .dk-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
@@ -5769,6 +5949,34 @@ button.dk-callbar-btn { min-height: 44px; padding: 0 24px; font-size: 15.5px; fo
 .dk-procs { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
 .dk-proc small { color: var(--muted); font-size: 12px; }
 .dk-proc.is-unpaid small { color: var(--status-pending); }
+/* «+ مواد» (doctor-add-materials): زرٌّ نصّيّ بإطارٍ خفيف بجانب الإجراء غير المقبوض — 44px لمساً بحشوته */
+.dk-mats-btn { margin-inline-start: 8px; padding: 6px 12px; min-height: 36px; font-size: 13px; font-weight: 600;
+  background: transparent; color: var(--accent-text); border: 1px solid var(--grid); border-radius: 8px; cursor: pointer; }
+.dk-mats-btn:hover { background: var(--primary-soft); }
+/* صفّ «+ إجراء» «+ مواد» — بعرضين متساويين تحت الأساسيّ (جولة 2: المواد واضحة لا مدفونة) */
+.dk .dk-side { display: grid; gap: 8px; min-width: 0; }
+.dk .dk-proc-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dk .dk-proc-row > button { width: 100%; min-height: 44px; font-size: 14px; font-weight: 600; }
+.dk-step-back { align-self: flex-start; margin: 0 0 10px; min-height: 40px; }
+/* الخطوة 2: كلّ إجراءٍ بطاقة — رأسها الاسم والأجرة، ثمّ البحث، ثمّ المواد سطراً سطراً، ثمّ المستهلكات */
+.dk-sel { border-top: 0; margin-top: 4px; padding-top: 0; }
+.dk-sel-item { border: 1px solid var(--grid); border-radius: 12px; padding: 4px 12px 10px; }
+.dk-sel-item + .dk-sel-item { margin-top: 10px; }
+.dk-sel-item .dk-sel-row { min-height: 44px; border-bottom: 1px solid var(--grid); margin-bottom: 8px; }
+.dk-sel-item .dk-sel-name { font-weight: 800; }
+.dk-sel-price small { font-size: 12px; font-weight: 600; color: var(--accent-text); }
+.dk-sel-item .cons-counter { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--grid); }
+.dk-sel-item.is-bad { outline: 2px solid var(--status-bad, #c0392b); outline-offset: 2px; border-radius: 10px; }
+.dk-today-item .dk-mats-btn { margin-inline-start: 6px; flex: none; }
+/* «حذف» إجراءٍ أضافه الطبيب ولم يُقبض (2026-11-23): كزرّ «+ مواد» بلون الخطر نصّاً لا تعبئةً */
+.dk-del-btn { margin-inline-start: 8px; padding: 6px 12px; min-height: 36px; font-size: 13px; font-weight: 600;
+  background: transparent; color: var(--status-bad); border: 1px solid var(--grid); border-radius: 8px; cursor: pointer; }
+.dk-del-btn:hover { background: var(--status-bad-bg); }
+.dk-today-acts { display: flex; gap: 6px; flex: none; }
+.dk-today-acts .dk-mats-btn, .dk-today-acts .dk-del-btn { margin-inline-start: 0; }
+.dk-mats-now { margin: 0 0 6px; font-size: 14px; color: var(--text-secondary); }
+/* المعتاد للإجراء (2026-11-23): جملةٌ هادئة فوق المواد المعبّأة سلفاً — لا لون ولا إطار */
+.usual-hint { margin: 4px 0 2px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.6; }
 
 .dk .dk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .dk .dk-btn { width: auto; min-height: 44px; padding: 0 18px; font-size: 14.5px; font-weight: 600; border-radius: 10px; }
@@ -5866,6 +6074,15 @@ button.dw-x { min-height: 36px; padding: 0 12px; font-size: 13px; color: var(--s
 .dw .dk-sal-calc { margin: 8px 0 0; }
 .dw-sentence { margin: 0; font-size: 15px; line-height: 1.8; }
 .dw-days { margin-top: 12px; }
+/* أيام «دوامي» سطران لكلّ يوم (2026-11-18) — بدل الكرت بأربع خانات على الجوال */
+ul.dw-days { list-style: none; padding: 0; margin: 12px 0 0; border: 1px solid var(--grid); border-radius: 12px; overflow: hidden; }
+.dw-day { padding: 10px 14px; }
+.dw-day + .dw-day { border-top: 1px solid var(--grid); }
+.dw-day-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dw-day-top strong { font-size: 15px; }
+.dw-day-top .dw-state { font-size: 13.5px; font-weight: 700; }
+.dw-day-sub { margin-top: 3px; font-size: 13px; color: var(--text-secondary); }
+.dw-warn-text { color: var(--status-pending); }
 .dw-state { white-space: nowrap; }
 .dw-state.is-late { color: var(--status-pending); }
 .dw-state.is-absent { color: var(--status-bad); }
@@ -6000,6 +6217,644 @@ button.nurse-alert-btn:hover:not(:disabled) { filter: none; background: #fff3f3;
 /* شريط «إجراءات اليوم»: لا يغطّي القائمة الجانبية — عرضها ٢٢٤ بين ١٠٢٤ و١٢٨٠، ويختفي والدرج مفتوح (التابلت) */
 @media (min-width: 1024px) and (max-width: 1280px) { .dk-today { right: 224px; } }
 .layout.drawer-open .dk-today, .layout.drawer-open .dk-toast-float { visibility: hidden; }
+
+/* ═══ أسعار ورقة الإضافة عند الطبيب (2026-11-16): سعر الإجراء تحت اسمه، ومبلغ المادة بجانب وحدتها ═══ */
+.dk-pick-price { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+button.dk-pick:disabled .dk-pick-price { opacity: 0.7; }
+.dk-sel-row .dk-sel-name { flex: 1 1 auto; }
+.dk-sel-price { font-size: 13px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+.mat-price { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; margin-inline-start: auto; }
+.dk-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px;
+  margin-bottom: 10px; font-size: 14px; }
+.dk-total strong { font-size: 16px; }
+.dk-total-mats { font-size: 13px; color: var(--text-secondary); }
+
+/* ═══ الإصدار 3: «أجرة + مواد» (2026-11-17) — حقول التقسيم، بطاقة الجاهزيّة، تفصيل السطر ═══ */
+.pcx-split { border: 1px solid var(--grid); border-radius: 10px; padding: 10px 12px 8px; margin: 4px 0 0; min-width: 0; }
+.pcx-split legend { font-size: 13px; color: var(--text-secondary); padding: 0 4px; }
+/* المواد المعتادة في نافذة الإجراء (2026-11-23): إطار الحصّة نفسه */
+.pcx-usual { border: 1px solid var(--grid); border-radius: 10px; padding: 10px 12px 8px; margin: 4px 0 0; min-width: 0; }
+.pcx-usual legend { font-size: 13px; color: var(--text-secondary); padding: 0 4px; }
+.pcx-usual .pcx-hint { margin-top: 0; }
+.pcx-usual .cons-counter { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--grid); }
+.pcx-split-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pcx-split-row input { width: 120px; min-height: 40px; }
+.pcx-split-unit { color: var(--muted); font-size: 13px; }
+.pcx-split-out { margin: 8px 0 0; font-size: 13px; color: var(--text-secondary); }
+.pcx-next { margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--grid); display: grid; gap: 10px; }
+.pcx-next h4 { margin: 0; font-size: 13.5px; }
+.pcx-draft-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pcx-draft-row input { flex: 1 1 140px; min-width: 0; }
+.pcx-switch { border: 1px solid var(--grid); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; display: grid; gap: 8px; background: var(--surface, transparent); }
+.pcx-switch-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; align-items: baseline; }
+.pcx-switch-head span { font-size: 13px; color: var(--text-secondary); }
+.pcx-switch > button { justify-self: start; min-height: 44px; }
+.pcx-missing { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.pcx-missing small { color: var(--muted); }
+.proc-fee-break { display: block; font-size: 11px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+/* عدّاد المستهلكات (أجرة + مواد): [−] المبلغ [+] بخطوة 10 — يعيد أزرار ➖➕ من محرّر المواد */
+.cons-counter { margin-top: 8px; display: grid; gap: 4px; }
+.cons-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.cons-label { font-weight: 600; font-size: 13.5px; }
+.cons-value { min-width: 84px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cons-hint { margin: 2px 0 0; font-size: 12px; color: var(--muted); line-height: 1.7; }
+/* العدد على الإجراء (2026-11-22): [−] n [+] ويُكتب باليد، وتحته «75,000 × 4 = 300,000» */
+.qty-stepper { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin-top: 6px; }
+.qty-value { width: 52px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; padding: 4px 2px; }
+.qty-calc { flex-basis: 100%; font-size: 12.5px; color: var(--muted); text-align: end; font-variant-numeric: tabular-nums; }
+.qty-calc strong { color: var(--text-primary); }
+.dk-sel-qty { color: var(--accent-text); }
+
+/* ═══ الرواتب والأجور (2026-11-18): القائمة والكشف — بطاقاتٌ محايدة بلا ألوان ═══ */
+.pr-page { min-width: 0; }
+.pr-period { margin: 18px 0; }
+.pr-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  border: 1px solid var(--grid); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+.pr-summary > div:first-child { display: grid; gap: 2px; }
+.pr-summary > div:first-child span { font-size: 13px; color: var(--text-secondary); }
+.pr-summary > div:first-child strong { font-size: 24px; }
+.pr-summary > div:first-child em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.pr-toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin: 12px 0; }
+.pr-toolbar-end { display: flex; flex-wrap: wrap; gap: 8px; }
+.pr-toolbar-end button, .pr-toolbar > button { min-height: 44px; }
+.pr-note { font-size: 13px; color: var(--text-secondary); margin: 4px 0 10px; }
+.pr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pr-card { width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name due" "facts open";
+  gap: 4px 12px; text-align: start; padding: 12px 14px; border: 1px solid var(--grid); border-radius: 12px;
+  background: var(--card, transparent); color: inherit; cursor: pointer; min-height: 44px; }
+.pr-card:hover { border-color: var(--text-secondary); }
+.pr-name { grid-area: name; font-weight: 700; font-size: 15px; }
+.pr-name small { font-weight: 400; color: var(--muted); }
+.pr-facts { grid-area: facts; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--text-secondary); }
+.pr-flag { color: var(--status-bad); }
+.pr-due { grid-area: due; font-weight: 800; font-size: 17px; white-space: nowrap; }
+.pr-open { grid-area: open; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.pr-idle { margin-top: 12px; font-size: 13px; }
+.pr-idle-names { color: var(--muted); margin: 6px 0 0; }
+.pr-warn ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.pay-host { position: fixed; left: -12000px; top: 0; background: #fff; }
+
+/* ورقة الكشف: ألوانٌ ثابتة فاتحة — تُطبع بيضاء ولو كانت الشاشة داكنة */
+.pay-sheet { background: #fff; color: #111; padding: 22px 24px 28px; font-size: 12.5px; line-height: 1.55; }
+.pay-head { text-align: center; border-bottom: 2px solid #111; padding-bottom: 10px; margin-bottom: 6px; }
+.pay-brand { font-size: 13px; color: #444; }
+.pay-head h1 { font-size: 20px; margin: 2px 0 10px; color: #111; }
+.pay-meta { display: grid; gap: 3px; text-align: start; font-size: 13px; }
+.pay-meta span { display: inline-block; min-width: 92px; color: #555; }
+.pay-meta em { font-style: normal; color: #555; }
+.pay-h2 { font-size: 14px; margin: 16px 0 6px; color: #111; padding-top: 2px; }
+.pay-empty { color: #666; }
+.pay-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pay-table th, .pay-table td { border: 1px solid #c8cdd2; padding: 4px 6px; text-align: start; vertical-align: top; color: #111; background: #fff; }
+.pay-table th { background: #f1f3f5; font-weight: 700; }
+.pay-table .pay-num { width: 28px; text-align: center; color: #555; }
+.pay-table .pay-date { white-space: nowrap; width: 78px; }
+.pay-table .pay-name { font-weight: 600; }
+.pay-table .pay-amt { width: 76px; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pay-table small { color: #666; }
+.pay-procs .pay-pending { color: #777; }
+.pay-total td { background: #f1f3f5; font-weight: 700; }
+.pay-shifts td, .pay-shifts th { text-align: center; }
+.pay-calc { margin-top: 6px; border: 1.5px solid #111; border-radius: 6px; padding: 8px 12px 10px; }
+.pay-calc .pay-h2 { margin-top: 0; }
+.pay-calc dl { margin: 0; display: grid; gap: 3px; }
+.pay-calc dl > div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dotted #bbb; padding: 2px 0; }
+.pay-calc dt { color: #222; }
+.pay-calc dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.pay-due { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; font-size: 15px; }
+.pay-due strong { font-size: 20px; }
+.pay-note { margin: 6px 0 0; font-size: 11.5px; color: #555; }
+.pay-sign { margin-top: 22px; display: grid; gap: 22px; padding-top: 4px; }
+.pay-sign-row { display: flex; align-items: flex-end; gap: 8px; font-size: 13.5px; font-weight: 600; }
+.pay-sign-row i { flex: 1; border-bottom: 1.5px solid #333; height: 30px; }
+.pay-sign-wide i { height: 34px; }
+.pay-sign-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.pay-sign-date { max-width: 50%; }
+.pay-printed { margin: 4px 0 0; font-size: 10.5px; color: #777; text-align: end; font-weight: 400; }
+
+.pay-preround { margin: 2px 0 0; font-size: 11.5px; color: #555; text-align: end; }
+
+/* كشف الدكتور في الصفحة: بطاقات وجداول بسمة النظام (2026-11-18) — الورقة البيضاء للـ PDF وحده */
+.pr-stats { margin: 4px 0 14px; }
+.pr-section { margin-top: 14px; }
+.pr-section h3 { margin: 0 0 10px; }
+.pr-table { width: 100%; }
+.pr-table td.num, .pr-table th.num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pr-table tfoot .pr-sum-row td { font-weight: 700; border-top: 2px solid var(--border); }
+@media (max-width: 640px) { .pr-proc-sum { font-size: 13px; } .pr-proc-sum th, .pr-proc-sum td { padding-inline: 4px; } }
+.pr-nowrap { white-space: nowrap; }
+.pr-calc-sub dt, .pr-calc-sub dd { color: var(--text-secondary); font-weight: 400; }
+.pr-calc-total { border-bottom: none !important; padding-top: 12px !important; }
+.pr-calc-total dt { font-weight: 700; font-size: 15px; }
+.pr-calc-total dd { font-size: 20px; font-weight: 800; }
+/* «بلا الساعات» فوق وأبرز (يومياً)، و«مع الساعات» تحته أصغر (آخر الشهر) — طلب المستخدم 2026-11-22 */
+.pr-calc-total.pr-calc-nohours { padding-top: 10px !important; }
+.pr-calc-total.pr-calc-withhours { padding-top: 4px !important; }
+.pr-calc-total.pr-calc-withhours dt { font-size: 13.5px; font-weight: 600; color: var(--text-secondary); }
+.pr-calc-total.pr-calc-withhours dd { font-size: 16px; font-weight: 700; color: var(--text-secondary); }
+.pr-calc-total dt small { font-weight: 500; color: var(--text-secondary); font-size: 12px; }
+.pr-due-hours { display: block; font-size: 11.5px; font-weight: 500; color: var(--text-secondary); }
+
+/* الرواتب والأجور — القائمة جدولٌ مرتّب وبحث (2026-11-18: «ركّز الشكل شوي وضيف البحث») */
+.pr-summary { padding: 10px 14px; }
+.pr-sum-text { display: flex !important; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.pr-sum-text strong { font-size: 22px !important; }
+.pr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 10px; }
+.pr-search { flex: 1 1 240px; min-width: 0; min-height: 44px; }
+.pr-doctors { width: 100%; }
+.pr-doctors th { font-size: 12.5px; color: var(--text-secondary); font-weight: 600; }
+.pr-doctors td, .pr-doctors th { padding: 10px 10px; vertical-align: middle; }
+.pr-doctors td.num, .pr-doctors th.num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pr-row { cursor: pointer; }
+.pr-row:hover td { background: var(--hover, rgba(127,127,127,.08)); }
+.pr-row-name { all: unset; cursor: pointer; font-weight: 700; font-size: 14.5px; }
+.pr-row-name:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; border-radius: 4px; }
+.pr-spec { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+.pr-doctors .pr-due { font-weight: 800; font-size: 15px; }
+.pr-chev { width: 18px; color: var(--muted); font-size: 18px; text-align: center; }
+@media (max-width: 720px) { table.rtable.pr-doctors td.pr-chev { display: none !important; } }
+
+/* ═══ «أعمالي» عند الطبيب (2026-11-18): شريط الفترة المشترك (يوم/أسبوع/شهر/فترة) ═══ */
+.dw-period { margin: 4px 0 14px; }
+@media (max-width: 600px) {
+  .dw-period .dr-seg button { min-height: 44px; }
+  .dw-period .dr-step { width: 44px; height: 44px; }
+  .dw-period .dr-date { min-height: 44px; }
+}
+
+/* ═══ اللوحة اليومية (2026-11-18): تبويبات للمسؤولة، وجدول عيادات بحالةٍ واحدة ورقمين وزرّين واضحين ═══
+   للاستقبال قبل كلّ شيء: كلمةٌ ولونٌ واحد للحالة، «فتح الدور» زرٌّ مملوء، والإغلاق بإطارٍ بجانبه. */
+.cbx-tabs { margin: 18px 0 14px; }
+.cbx-card { padding-top: 6px; }
+.cbx-table td { vertical-align: middle; }
+.cbx-doc { display: flex; flex-direction: column; gap: 2px; }
+.cbx-name { font-weight: 800; font-size: 15.5px; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cbx-spec { font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+.cbx-mode { margin-top: 4px; }
+.cbx-state { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 800;
+  white-space: nowrap; border: 1px solid transparent; }
+.cbx-state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.cbx-state.is-good { color: var(--status-good); background: var(--status-good-bg, var(--primary-soft)); }
+.cbx-state.is-bad { color: var(--status-bad); background: var(--status-bad-bg); }
+.cbx-state.is-info { color: var(--accent-text); background: var(--primary-soft); }
+.cbx-state.is-muted { color: var(--text-secondary); background: transparent; border-color: var(--grid); }
+.cbx-n { font-size: 18px; font-weight: 800; }
+.cbx-row.is-closed .cbx-n, .cbx-row.is-apology .cbx-n { color: var(--text-secondary); }
+.cbx-row.is-apology { opacity: .7; }
+.cbx-actions { white-space: nowrap; }
+.cbx-actions button { min-height: 40px; padding: 0 16px; font-size: 14px; font-weight: 700; border-radius: 10px; }
+.cbx-actions .cbx-close { margin-inline-start: 8px; }
+.cbx-empty { text-align: center; }
+.cbx-gen h3 { margin-top: 0; }
+.cbx-gen .subtitle { max-width: 640px; }
+.cbx-gen-btn { margin-top: 14px; min-height: 48px; padding: 0 28px; font-size: 16px; font-weight: 800; border-radius: 12px; }
+.cbx-gen-result { margin-top: 14px; padding: 10px 14px; border-radius: 10px; background: var(--primary-soft); color: var(--text-primary); font-weight: 600; }
+.cbx-dd .rt-actions button { min-height: 36px !important; padding: 0 14px !important; font-size: 13px !important; border-radius: 9px; }
+/* اللابتوب: التبويبات بعرضها الطبيعي كصفحة الأجور («هذا الشكل بشع» حين تمدّدت على العرض كلّه — 2026-11-19).
+   الجوال وحده: تتقاسم العرض ولا تتجاوزه (~280px كان يمرّر أفقياً) */
+@media (max-width: 760px) {
+  .cbx-tabs .pcx-tab { flex: 1 1 0; min-width: 0; padding: 10px 4px; font-size: 14px; line-height: 1.3; white-space: normal; }
+  .cbx-actions { display: flex; gap: 8px; }
+  .cbx-actions button { flex: 1 1 0; min-height: 44px; }
+  .cbx-actions .cbx-close { margin: 0; }
+  .cbx-gen-btn { width: 100%; }
+}
+
+/* ═══ تفاصيل الزيارة (2026-11-18): أزرار للقوائم القصيرة، وإضافة إجراء بمنسدلة مع بحث والمواد تحتها ═══ */
+.vf-choices { display: grid; gap: 12px; margin-top: 14px; }
+.vf-field { display: grid; gap: 6px; }
+.vf-label { font-size: 12.5px; font-weight: 700; color: var(--text-secondary); }
+.vf-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.vf-seg button { min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 700;
+  background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--grid); }
+.vf-seg button:hover:not(:disabled) { border-color: var(--primary); }
+.vf-seg button.is-on { background: var(--primary); border-color: var(--primary); color: #fff; }
+:root[data-theme='dark'] .vf-seg button.is-on { color: #062a45; }
+.vf-seg button:disabled { opacity: .45; cursor: not-allowed; }
+.proc-add { display: block; }
+.proc-add .combo { width: 100%; }
+.proc-add-mats { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--grid); border-radius: 12px; border-style: solid; display: grid; gap: 10px; }
+.proc-add-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--grid); }
+.proc-add-head strong { font-size: 15px; }
+.proc-add-head span { font-weight: 700; color: var(--text-secondary); }
+.proc-add-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-top: 8px; border-top: 1px solid var(--grid); }
+.proc-add-foot strong { font-size: 17px; }
+.proc-add-foot small { color: var(--text-secondary); font-size: 12.5px; }
+.proc-add-foot button { min-height: 44px; padding: 0 22px; font-weight: 800; border-radius: 10px; }
+@media (max-width: 600px) { .proc-add-foot button { width: 100%; } .vf-seg button { flex: 1 1 auto; min-height: 44px; } }
+
+/* ═══ قلب الدور (2026-11-18): شارات بدل السطر الطويل، وجدولٌ مضغوط يُفتح سطره ═══ */
+.qx-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.qx-fact { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--surface-1); border: 1px solid var(--grid); color: var(--text-secondary); }
+.qx-fact b { color: var(--text-primary); }
+.qx-table td { vertical-align: middle; }
+.qx-who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.qx-name { font-weight: 800; font-size: 15px; }
+.qx-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--text-secondary); }
+.qx-ahead { font-size: 16px; font-weight: 800; }
+.qx-table tr.clickable { cursor: pointer; }
+.qx-actions { white-space: nowrap; }
+.qx-fee { font-size: 13px; }
+.qx-fee .fee-breakdown { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; gap: 2px 10px; text-align: start; color: var(--text-secondary); }
+.qx-fee .fee-breakdown strong { color: var(--text-primary); }
+.qx-fee .fee-action { flex-basis: 100%; color: var(--status-pending); font-weight: 700; }
+
+/* ═══ تعديل بيانات المريض شباكاً (2026-11-18) — عمودان على اللابتوب، عمودٌ على الموبايل ═══ */
+.pe-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.pe-field { display: grid; gap: 6px; align-content: start; }
+.pe-field > span, .pe-field .vf-label { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.pe-field em { font-style: normal; font-size: 11.5px; font-weight: 800; color: var(--status-pending); margin-inline-start: 4px; }
+.pe-field input { width: 100%; min-height: 44px; font-size: 15px; padding: 8px 12px; }
+.pe-field.is-missing input { border-color: var(--status-pending); box-shadow: 0 0 0 2px var(--status-pending-bg); }
+.pe-field.is-missing .vf-seg button:not(.is-on) { border-color: var(--status-pending); }
+.pe-field .combo, .pe-field .combo-trigger { width: 100%; }
+.pe-field .combo-trigger { min-height: 44px; }
+.pe-wide { grid-column: 1 / -1; }
+.pe-field .vf-field { gap: 6px; }
+.pe-field .vf-seg button { min-height: 44px; flex: 1 1 0; }
+.pe-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pe-foot > button { min-height: 46px; padding: 0 26px; font-weight: 800; border-radius: 12px; }
+.pe-hint { font-size: 13px; color: var(--text-secondary); }
+@media (max-width: 640px) { .pe-grid { grid-template-columns: minmax(0, 1fr); } .pe-foot > button { flex: 1 1 0; } }
+/* ═══ تغيير الحالة — زرٌّ واضح في الرأس وقائمةٌ بنقاطٍ ملوّنة (2026-11-18) ═══ */
+.vs-menu { position: relative; display: inline-flex; vertical-align: middle; }
+.vs-trigger { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 0 14px; padding-inline: 14px 6px;
+  border-radius: 999px; border: 1px solid var(--grid); background: var(--surface-1); color: var(--text-primary); cursor: pointer; font-size: 14px; font-weight: 800; }
+.vs-trigger:hover:not(:disabled) { border-color: var(--primary); }
+.vs-change { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; background: var(--primary-soft);
+  color: var(--accent-text); font-size: 12.5px; font-weight: 800; }
+.vs-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-secondary); flex: none; }
+.is-in_service > .vs-dot, .vs-item.is-in_service .vs-dot { background: var(--status-good); }
+.is-arrived > .vs-dot, .vs-item.is-arrived .vs-dot { background: var(--status-pending); }
+.is-waiting_return > .vs-dot { background: var(--accent-text); }
+.is-done > .vs-dot, .vs-item.is-done .vs-dot { background: var(--text-secondary); }
+.is-no_show > .vs-dot, .is-cancelled > .vs-dot, .vs-item.is-no_show .vs-dot, .vs-item.is-cancelled .vs-dot { background: var(--status-bad); }
+.vs-item.is-waiting .vs-dot { background: var(--muted); }
+.vs-backdrop { position: fixed; inset: 0; z-index: 40; }
+.vs-panel { position: absolute; top: calc(100% + 8px); inset-inline-start: 0; z-index: 41; min-width: 230px; display: grid; gap: 2px; padding: 8px;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-pop); }
+.vs-title { font-size: 12.5px; font-weight: 700; color: var(--text-secondary); padding: 4px 10px 8px; }
+.vs-item { display: flex; align-items: center; gap: 10px; text-align: start; background: none; border: 0; border-radius: 10px;
+  padding: 0 12px; min-height: 44px; font-size: 15px; font-weight: 700; color: var(--text-primary); cursor: pointer; }
+.vs-item:hover { background: var(--primary-soft); }
+.vs-item.is-on { background: var(--primary-soft); }
+.vs-now { margin-inline-start: auto; font-size: 11.5px; font-weight: 800; color: var(--accent-text); }
+.vs-item.is-no_show, .vs-item.is-cancelled { color: var(--status-bad); }
+.vs-sep { height: 1px; background: var(--grid); margin: 4px 6px; }
+.pe-field .vf-seg button { white-space: nowrap; padding: 0 10px; }
+.pe-foot > button { white-space: nowrap; }
+.visit-head .vs-trigger { min-height: 40px; padding: 0 6px 0 0; padding-inline: 14px 6px; border-radius: 999px; border: 1.5px solid var(--border);
+  background: var(--surface-2, var(--surface-1)); box-shadow: var(--shadow-card); font-size: 14px; }
+:root .visit-head .vs-trigger { border-color: color-mix(in srgb, var(--text-secondary) 35%, transparent); }
+
+/* ═══ خدمات العيادة (2026-11-19): أزرار الرأس، اختيار الخدمة، الكتالوج ═══ */
+.ir-svc-filter { max-width: 320px; margin: 4px 0 10px; }
+.iron-svc-field { max-width: 420px; }
+.iron-cash-svcs { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0 18px 6px; font-size: 13px; color: var(--text-secondary); }
+.svc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.svc-cardx {
+  display: flex; flex-direction: column; align-items: stretch; gap: 10px; text-align: start; width: 100%;
+  padding: 14px 16px; background: var(--surface-1); color: var(--text-primary);
+  border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer;
+}
+.svc-cardx:hover, .svc-cardx:focus-visible { border-color: var(--primary); }
+.svc-cardx.is-off { opacity: .65; }
+.svc-cardx-head { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.svc-cardx dl { margin: 0; display: grid; gap: 4px; font-size: 13px; }
+.svc-cardx dl > div { display: flex; justify-content: space-between; gap: 8px; }
+.svc-cardx dt { color: var(--muted); }
+.svc-cardx dd { margin: 0; font-weight: 600; }
+.svc-form { min-width: 0; }
+.svc-form > .field { margin-bottom: 12px; }
+.svc-preview { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 14px; }
+.svc-preview h4 { margin: 0 0 4px; }
+.svc-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.svc-kind { display: inline-flex; border: 1.5px solid var(--border); border-radius: 9px; overflow: hidden; }
+.svc-kind button { border: none; border-radius: 0; background: var(--surface-1); color: var(--text-secondary); padding: 6px 12px; min-width: 44px; }
+.svc-kind button.is-on { background: var(--primary-soft); color: var(--accent-text); font-weight: 700; }
+.svc-kind button + button { border-inline-start: 1px solid var(--border); }
+.svc-share-row { display: flex; gap: 6px; align-items: stretch; }
+.svc-share-row input { flex: 1; min-width: 0; }
+.svc-toggle { margin-inline-start: 8px; }
+@media (max-width: 760px) {
+}
+
+/* المواد المشمولة بسعر الخدمة (جولة 2) */
+.svc-included { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px 14px; margin: 0 0 14px; }
+.svc-included legend { font-weight: 700; padding: 0 6px; }
+.svc-included .hint { margin: 0 0 8px; display: block; }
+.svc-extras-toggle { display: flex !important; align-items: center; justify-content: flex-start; gap: 8px; font-weight: 600; margin-bottom: 6px; width: auto; }
+.svc-extras-toggle input { width: auto !important; flex: none; margin: 0; }
+.svc-inc-group { margin-top: 10px; }
+.svc-inc-group h5 { margin: 0 0 6px; font-size: 13px; color: var(--text-secondary); }
+.svc-cardx dl > div.svc-inc-row { flex-direction: column; gap: 2px; border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 2px; }
+.svc-cardx dl > div.svc-inc-row dd { font-weight: 500; }
+.svc-cardx dl > div.svc-inc-row dd span { display: block; }
+.iron-extras { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--primary-soft); font-size: 13px; }
+.iron-extras ul { margin: 4px 0 0; padding-inline-start: 18px; }
+.iron-included-hint { display: block; margin-bottom: 6px; }
+
+/* رأس كتالوج الخدمات: العنوان والزرّ في سطرٍ واحد، وفسحةٌ قبل البطاقات (ملاحظة المستخدم: الزرّ ملتصق بالبطاقات) */
+.svc-card > .earn-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.svc-card > .earn-head h3 { margin: 0; }
+.svc-card > .earn-head button { padding: 8px 18px; min-height: 0; font-size: 14px; }
+.svc-card > .earn-note { margin-top: 14px; }
+
+/* رأس «خدمات العيادة»: فسحةٌ تحت الرأس قبل التبويبات، وعلى الجوال التبويبات الثلاثة تملأ السطر بعرضٍ متساوٍ
+   (ملاحظة المستخدم 2026-11-19: زرّ «+ إضافة جلسة» ملتصقٌ بالتبويبات، والتبويبات غير متساوية) */
+.svc-head { margin-bottom: 14px; }
+@media (max-width: 639px) {
+  .svc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .svc-tabs button { width: 100%; padding-inline: 6px; }
+}
+
+.svc-fee-hint { margin: -4px 0 14px; display: block; }
+
+/* كشف الأجور: قائمة المرضى عمودان بالصفحة (طلب المستخدم 2026-11-20) — سطورٌ رفيعة بارتفاعٍ ثابت (الاسم سطرٌ واحد) */
+.pay-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; margin-bottom: 8px; }
+.pay-table.pay-mini { font-size: 11px; table-layout: fixed; }
+.pay-table.pay-mini th, .pay-table.pay-mini td { padding: 2px 5px; line-height: 1.45; vertical-align: middle; }
+/* إطارٌ يغلق الجدول بآخر كلّ صفحة (ملاحظة المستخدم 2026-11-20: «مقطوش قطش»): الحدود المنفصلة داخل الصندوق —
+   مع collapse يقع نصف الخطّ الأخير خارج الجدول فلا يرسمه html2canvas */
+.pay-table.pay-mini { border-collapse: separate; border-spacing: 0; border: 1.2px solid #7d858c; }
+.pay-table.pay-mini th, .pay-table.pay-mini td { border: 0; border-bottom: 1px solid #c8cdd2; border-inline-start: 1px solid #c8cdd2; }
+.pay-table.pay-mini tr > :first-child { border-inline-start: 0; }
+.pay-table.pay-mini tbody tr:last-child td { border-bottom: 0; }
+.pay-cols { padding-bottom: 2px; }
+.pay-table.pay-mini .pay-num { width: 26px; }
+.pay-table.pay-mini .pay-date { width: 38px; }
+.pay-table.pay-mini th { font-size: 9.5px; padding-inline: 3px; }
+.pay-table.pay-mini .pay-kind { width: 46px; white-space: nowrap; }
+.pay-table.pay-mini .pay-name { font-weight: 600; } /* بلا قصّ: html2canvas يفسد تشكيل العربية مع ellipsis، والطويل النادر يلتفّ */
+.pay-foot-note { font-size: 10.5px; color: #555; margin: 2px 0 0; }
+
+/* كلّ جداول الكشف بحدودٍ منفصلة داخل صناديقها: آخر سطرٍ في الصفحة وآخر الجدول يُرسم خطّهما (مع collapse يقع نصف
+   الخطّ خارج الجدول فلا يرسمه html2canvas) — ملاحظة المستخدم 2026-11-20 «مقطوش قطش» */
+.pay-sheet .pay-table { border-collapse: separate; border-spacing: 0; border: 1px solid #c8cdd2; }
+.pay-sheet .pay-table th, .pay-sheet .pay-table td { border: 0; border-bottom: 1px solid #c8cdd2; border-inline-start: 1px solid #c8cdd2; }
+.pay-sheet .pay-table tr > :first-child { border-inline-start: 0; }
+.pay-sheet .pay-table tbody tr:last-child td { border-bottom: 0; }
+.pay-sheet .pay-table.pay-mini { border: 1.2px solid #7d858c; }
+
+/* رأس كشف الدكتور على الشاشة: اسمه بارزاً ثمّ الاختصاص والفترة */
+.pr-doc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 4px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.pr-doc-head h3 { margin: 0; font-size: 24px; font-weight: 800; }
+.pr-doc-meta { color: var(--text-secondary); font-size: 14px; }
+
+
+/* الإجراء جنب المريض في القائمة (2026-11-20): الاسم والحصّة، والفارغ لمن لا إجراء له */
+.pay-table.pay-mini .pay-proc-col { width: 96px; }
+.pay-table.pay-mini .pay-procs { font-size: 10px; line-height: 1.35; }
+.pay-table.pay-mini .pay-proc-share { font-weight: 800; white-space: nowrap; }
+/* ملخّص الإجراءات حسب نوعها (2026-11-20): العدد × حصّة الواحد = المجموع، وسطر المجموع الكلّي بارز */
+.pay-table.pay-proc-sum { font-size: 12px; }
+.pay-table.pay-proc-sum th, .pay-table.pay-proc-sum td { padding: 3px 8px; vertical-align: middle; }
+.pay-table.pay-proc-sum .pay-cnt { width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+.pay-table.pay-proc-sum .pay-amt { width: 92px; }
+.pay-table.pay-proc-sum .pay-sum-row td { background: #f1f3f5; font-weight: 700; font-size: 13px; }
+
+/* ═══ «أرباح الشفاء من الأطباء» — ورقة PDF (2026-11-20) ═══ */
+.prf-period { font-size: 14px; font-weight: 700; color: #333; }
+.pay-table.prf-table { font-size: 13px; margin-top: 12px; }
+.pay-table.prf-table th, .pay-table.prf-table td { padding: 6px 8px; vertical-align: middle; }
+.pay-table.prf-table th small { display: block; font-weight: 400; font-size: 10px; color: #666; }
+.pay-table.prf-table .prf-amt { width: 104px; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pay-table.prf-table .prf-spec { color: #666; font-size: 11px; }
+.pay-table.prf-table .prf-profit { font-weight: 700; }
+.pay-table.prf-table .prf-cnt { width: 56px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pay-table.prf-table .prf-profit.is-loss { color: #b42318; }
+.pay-table.prf-table .prf-total td { background: #f1f3f5; font-weight: 700; font-size: 14px; border-top: 1.5px solid #7d858c; }
+/* خدمات العيادة تحت جدول الأطباء (2026-11-30): سطر المجموع الكلّي = ربح الأطباء + حصّة الشفاء من الخدمات */
+.prf-grand { margin: 12px 0 0; font-size: 14px; color: #111; }
+.prf-grand span { color: #444; }
+.prf-grand strong { font-size: 16px; }
+.prf-notes { margin-top: 10px; font-size: 11px; color: #555; }
+.prf-notes p { margin: 2px 0; }
+
+/* ═══ «مستحقات الإحالات» — ورقة PDF (2026-11-20) ═══ */
+.pay-table.ref-table { font-size: 11.5px; }
+.pay-table.ref-table th, .pay-table.ref-table td { padding: 3px 5px; vertical-align: middle; }
+.pay-table.ref-table th { font-size: 10.5px; }
+.pay-table.ref-table .ref-date { width: 40px; white-space: nowrap; }
+.pay-table.ref-table .ref-items { font-size: 10.5px; }
+.pay-table.ref-table .ref-doc { width: 64px; text-align: center; }
+.pay-table.ref-table .ref-due { font-weight: 700; }
+.pay-table :is(.ref-amt) { width: 74px; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pay-table.ref-sum { font-size: 13px; margin-top: 12px; }
+.pay-table.ref-sum th, .pay-table.ref-sum td { padding: 6px 8px; vertical-align: middle; }
+.pay-table.ref-sum .ref-amt { width: 130px; }
+.pay-table .ref-cnt { width: 70px; text-align: center; font-variant-numeric: tabular-nums; }
+.pay-table .ref-total td { background: #f1f3f5; font-weight: 700; border-top: 1.5px solid #7d858c; }
+.ref-note, .ref-notes { margin-top: 8px; font-size: 11px; color: #555; }
+.ref-notes p { margin: 2px 0; }
+
+/* ═══ أوراق الـ PDF بالأسود (طلب المستخدم 2026-11-22: «الخطوط ضلت رمادية — بدي ياها سودا، أوضح») ═══
+   لكلّ أوراق الـ PDF: كشوف الأجور، «أرباح الشفاء من الأطباء»، «مستحقات الإحالات». كانت #444 (§12-ظ٦٢) ثمّ
+   «ضلّت رمادية» ⇒ كلّ الخطوط والنصوص #000 (الصغير منها أيضاً: الملاحظات، عناوين الحقول، «أُعدّ الكشف»)،
+   إلا الخسارة بالأحمر. خلفيّة رأس الجدول وسطر المجموع تبقى رماديّةً فاتحة (تمييزٌ لا نصّ). الشاشات لا تُمسّ. */
+.pay-sheet .pay-table { border-color: #000; }
+.pay-sheet .pay-table th, .pay-sheet .pay-table td { border-bottom-color: #000; border-inline-start-color: #000; }
+.pay-sheet .pay-table.pay-mini { border: 1.2px solid #000; }
+.pay-sheet .pay-table.pay-mini th, .pay-sheet .pay-table.pay-mini td { border-bottom-color: #000; border-inline-start-color: #000; }
+.pay-sheet .pay-table.prf-table .prf-total td, .pay-sheet .pay-table .ref-total td { border-top-color: #000; }
+.pay-sheet .pay-calc dl > div { border-bottom-color: #000; }
+.pay-sheet .pay-head { border-bottom-color: #000; }
+.pay-sheet .pay-sign-row i { border-bottom-color: #000; }
+.pay-sheet, .pay-sheet *:not(.is-loss) { color: #000 !important; }
+
+/* ═══ تصحيح انصراف الطبيب (2026-11-22): خياران واضحان — إلغاؤه أو وقتٌ آخر — ثمّ سببٌ اختياريّ ═══ */
+.dep-fix { display: grid; gap: 14px; }
+.dep-fix-opt { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2, var(--surface-1)); }
+.dep-fix-opt .field { margin: 0; }
+.dep-fix-opt > button { justify-self: start; }
+
+/* ═══ PDF الإحالات بنوعه — قائمةٌ منسدلة (2026-11-22) ═══ */
+.refx-pdf { position: relative; }
+.refx-pdf-backdrop { position: fixed; inset: 0; z-index: 40; }
+.refx-pdf-menu { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 41; list-style: none; margin: 0; padding: 6px;
+  min-width: 250px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.14); }
+.refx-pdf-menu button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: none; border: 0;
+  color: var(--text-primary); padding: 9px 10px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; text-align: start; }
+.refx-pdf-menu button:hover:not(:disabled) { background: var(--primary-soft); }
+.refx-pdf-menu button:disabled { opacity: .45; cursor: default; }
+.refx-pdf-menu li:last-child { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
+.refx-pdf-amt { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+
+/* ═══ الآيفون (2026-11-22، جوال الدكتورة Pro Max): «الشاشة انمدّت والدروب داون نطّت لفوق» ═══
+   ١) Safari الآيفون يكبّر الصفحة كلّها حين يُلمس حقلٌ خطّه دون 16px، ولا يُرجعها بعد الخروج منه —
+      فتصير الصفحة أعرض من الشاشة وتتحرّك يميناً ويساراً. قاعدة الـ16px العامّة للجوال كانت تغلبها
+      قواعد أخصّ (بحث المواد 13px). الآن: كلّ حقل كتابة 16px على الأقلّ على الجوال واللمس، بـ:where
+      (وزنه صفر) فتبقى الحقول المكبّرة عمداً بـ!important (عدّاد المواد 17–20px) كما هي.
+   ٢) القائمة المنسدلة على الجوال داخل الصفحة تحت الحقل (Combobox.jsx: InlinePanel). */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'])),
+  :where(select, textarea) { font-size: 16px !important; }
+}
+.combo-panel.is-inline {
+  position: static; margin-top: 6px; width: 100%; box-sizing: border-box;
+  max-height: min(300px, 46vh); max-height: min(300px, 46dvh);
+}
+.combo-panel.is-inline .combo-list { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.combo-panel.is-inline .combo-meta { white-space: normal; }
+.combo :is(input, .combo-trigger) { scroll-margin-top: 8px; }
+/* ٣) الورقة بطول المنطقة المرئية (BottomSheet.jsx يضع الخلفية عليها): مع الكيبورد تقصر الورقة ويبقى
+      زرّ «إضافة» والمجموع ظاهرين فوقه، والتمرير داخل الورقة لا يسحب الصفحة تحتها. */
+.bs-card { max-height: min(88vh, calc(100% - 12px)); }
+.bs-body { overscroll-behavior: contain; min-height: 0; flex: 1 1 auto; }
+.bs-grab, .bs-foot { flex: none; }
+.bs-foot { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+@media (min-width: 640px) {
+  .bs-card { max-height: min(86vh, 760px, calc(100% - 48px)); }
+}
+/* «+ المواد» بجانب الأجرة عند الطبيب (2026-11-22): الأجرة ليست سعر الإجراء على المريض */
+.dk-plus-mats { font-weight: 700; color: var(--accent-text); }
+.dk-sel-price small.dk-plus-mats { color: var(--accent-text); }
+.dk-fee-who { font-weight: 500; }
+.dk-total { align-items: center; }
+.dk-total > span:first-child { font-size: 15px; font-weight: 700; }
+.dk-total > span:first-child strong { font-size: 20px; color: var(--accent-text); }
+
+/* ═══ كشف الأجور: لا ملفّ قبل انصراف الطبيب (2026-11-22) — أحمر، لأنّه يمنع لا ينبّه ═══ */
+.pr-open {
+  margin: 0 0 12px; padding: 12px 16px; border-radius: 10px;
+  background: var(--status-bad-bg); border: 1px solid var(--status-bad); color: var(--status-bad);
+  font-size: 14px; line-height: 1.7;
+}
+.pr-open ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.pr-open li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--text-primary); }
+.pr-open-btn { padding: 6px 14px; font-size: 13px; }
+.pr-open-who { color: var(--text-secondary); font-size: 13px; }
+.pr-open strong { display: block; white-space: normal; overflow-wrap: anywhere; }
+
+/* ═══ رسالة واتساب «لم يحضر» + شارة «غاب سابقاً» (2026-11-23) ═══ */
+.nsw-body { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.nsw-row { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--page); }
+.nsw-who { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.nsw-who b { font-size: 15px; }
+.nsw-mobile { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+.nsw-text { margin: 0; white-space: pre-wrap; font-family: inherit; font-size: 13.5px; line-height: 1.85;
+  color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px; max-height: 46vh; overflow-y: auto; }
+a.nsw-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; align-self: flex-start;
+  min-height: 42px; padding: 0 18px; border-radius: 10px; background: #1fa855; color: #fff; font-weight: 800;
+  font-size: 14px; text-decoration: none; }
+a.nsw-btn:hover { filter: brightness(1.06); }
+a.nsw-btn.is-opened { background: transparent; color: #15803d; border: 1.5px solid #1fa855; }
+.nsw-unavailable { margin: 0; font-size: 13px; color: var(--status-bad); font-weight: 700; }
+.nsw-preview summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--accent-text); }
+.nsw-preview .nsw-text { margin-top: 8px; }
+.nsw-actions { display: flex; justify-content: flex-end; }
+.nsw-badge { margin-inline-start: 4px; }
+.nsw-picked-warn { margin-top: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  font-size: 13px; font-weight: 700; color: var(--status-bad); }
+.nsw-picked-warn .nsw-badge { margin: 0; }
+button.nsw-open { color: #15803d; border-color: #1fa855; }
+@media (max-width: 640px) { a.nsw-btn { align-self: stretch; } }
+
+/* ═══ الحجز أونلاين عند الاستقبال (فرع online-booking) ═══ */
+.ob-badge { background: #e6eff5; color: #0a5f9e; margin-inline-start: 4px; }
+.ob-badge.verify { background: #fdf3e4; color: #b45309; }
+.ob-cap-line { margin: 2px 0 8px; font-size: 12.5px; color: var(--text-secondary); }
+.ob-cap-line b { color: var(--text-primary); }
+.ob-cap-line.is-full b { color: var(--status-bad); }
+.ob-cap-full { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 700;
+  color: var(--status-bad); background: var(--status-bad-bg); }
+.cbx-cap-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.cbx-cap-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* ═══ خانة «العدد» في «الدكاترة والاعتذارات» (CapCell) ═══
+   الرقم الكلّي كبيراً، وشريطٌ رفيع بما حُجز، وسطرٌ صغير بالمحجوز؛ و«بلا حدّ» شارةٌ هادئة */
+.dd-cap { white-space: nowrap; }
+.capx { display: inline-flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 104px; text-align: center; vertical-align: middle; }
+.capx-total { display: flex; align-items: baseline; justify-content: center; gap: 4px; line-height: 1.1; }
+.capx-total b { font-size: 19px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.capx-total span { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.capx-free {
+  align-self: center; font-size: 12.5px; font-weight: 700; line-height: 1.6;
+  color: var(--text-secondary); background: var(--status-neutral-bg); border-radius: 999px; padding: 0 12px;
+}
+.capx-bar { height: 5px; border-radius: 999px; background: var(--grid); overflow: hidden; }
+.capx-bar i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 0.4s ease; }
+.capx-meta { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; font-weight: 700; color: var(--primary); }
+.capx-meta.is-none { color: var(--muted); font-weight: 600; }
+.capx.is-full .capx-bar i { background: var(--status-bad); }
+.capx.is-full .capx-meta { color: var(--status-bad); }
+.capx-web { font-weight: 700; color: var(--accent-text); background: var(--primary-soft); border-radius: 6px; padding: 0 6px; }
+.capx-edit { display: block; margin: 4px auto 0; font-size: 11.5px; padding: 0; }
+
+/* ═══ تعديل هذا اليوم لطبيب — الوقت والعدد (فرع online-booking، 2026-11-25) ═══ */
+.dd-was { display: block; white-space: nowrap; font-size: 11.5px; color: var(--status-warn, #9a6b00); font-weight: 700; margin-top: 2px; }
+.dd-ov, .cbx-ov { display: inline-block; margin-inline-start: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  background: var(--status-warn-bg, #fdf1dc); color: var(--status-warn, #9a6b00); }
+.cbx-ov { display: block; width: fit-content; white-space: nowrap; margin: 4px 0 0; }
+.dd-edit-btn { padding: 3px 10px; font-size: 11.5px; margin-inline-end: 6px; }
+.cbx-dd td.rt-actions { white-space: nowrap; }
+.cbx-dd td.num { white-space: nowrap; }
+.dde-form { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.dde-sec { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; }
+.dde-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
+.dde-sec-head .muted { font-size: 12.5px; }
+.dde-nudges { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.dde-nudges button { padding: 3px 10px; font-size: 12px; }
+.dde-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dde-row .field { margin: 0; }
+.dde-row input[type='time'] { text-align: center; }
+.dde-note { margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--text-secondary); }
+.dde-note.is-info { color: var(--status-warn, #9a6b00); font-weight: 600; }
+.dde-orig { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+.dde-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dde-grow { flex: 1; }
+.dde-reset { color: var(--status-bad); }
+@media (max-width: 520px) { .dde-row { grid-template-columns: 1fr; } }
+
+/* تنبيه الاستقبال: تغيّر وقت الطبيب اليوم ⇒ من يُبلَّغ */
+.tc-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; font-weight: 600;
+  background: var(--status-warn-bg, #fdf1dc); color: var(--status-warn, #9a6b00); }
+.tc-banner b { color: inherit; }
+.tc-banner button { padding: 5px 12px; font-size: 12.5px; }
+
+/* ═══ «الأسعار» — حاسبة الطبيب (2026-11-28): كروت «مرضاي» نفسها، والحاسبة ورقةٌ بالمجموع العريض أسفلها ═══ */
+.pr-card-price { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.pr-calc { display: flex; flex-direction: column; gap: 14px; }
+.pr-fee-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0;
+  font-size: 15px; color: var(--text-secondary); }
+.pr-fee-line strong { font-size: 17px; color: var(--text-primary); }
+.pr-section h4 { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--text-secondary); }
+button.pr-reset { align-self: flex-start; }
+.pr-total { width: 100%; display: flex; flex-direction: column; gap: 2px; }
+.pr-total-main { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 700; }
+.pr-total-main strong { font-size: 24px; color: var(--accent-text); }
+.pr-total-parts { font-size: 13px; color: var(--text-secondary); }
+.pr-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+/* العدد بسؤالٍ واضح (2026-11-28): «كم مرّة تكرّر الإجراء؟» ومثالٌ تحته ما دام 1 */
+.qty-label { font-weight: 600; }
+.qty-hint { flex-basis: 100%; font-size: 12px; color: var(--muted); line-height: 1.6; }
+/* أسماء المستهلكات من المخزون تحت العدّاد (2026-11-28) */
+.cons-hint .cons-names { color: var(--text-secondary); font-weight: 600; }
+/* إجراءٌ أُضيف قبل الحضور (2026-11-28): يُقبض مع الكشفية عند «حضر» — لونٌ هادئ لا «بانتظار المحاسبة» */
+.pay-badge.is-pending-arrival { color: var(--text-secondary); background: var(--surface-1); border: 1px dashed var(--grid); }
+
+/* ═══ يوم «إجراءات فقط» (2026-11-30): أزرق «المراجعة» — معلومةٌ لا إنذار ═══ */
+.dd-po, .pr-po-tag { display: inline-block; margin-inline-start: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px;
+  font-weight: 700; color: var(--status-review); background: var(--status-review-bg); }
+.dd-po-btn { padding: 3px 10px; font-size: 11.5px; margin-inline-end: 6px; }
+.pr-po-note { display: block; font-size: 11.5px; font-weight: 600; color: var(--status-review); margin-top: 2px; }
+.pdd-form { display: grid; gap: 12px; }
+.pdd-effects { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.pdd-effects li { padding-inline-start: 22px; position: relative; }
+.pdd-effects li::before { position: absolute; inset-inline-start: 0; font-weight: 800; }
+.pdd-effects .is-off::before { content: '✕'; color: var(--status-bad); }
+.pdd-effects .is-on::before { content: '✓'; color: var(--status-good); }
+.pdd-effects .is-same::before { content: '='; color: var(--muted); }
+.pdd-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.pn-cell.is-procday { background: var(--status-review); border-color: var(--status-review); color: #fff; }
+:root[data-theme='dark'] .pn-cell.is-procday { color: #0b1a2a; }
+.pn-legend i.is-procday { background: var(--status-review); }
+.pn-log-po, .dd-day-po { display: inline-block; font-size: 12px; font-weight: 700; color: var(--status-review); }
+.pn-log-po { margin-inline-start: 8px; }
+.dd-po-wrap { display: block; margin-top: 4px; }
+.dd-po-why { margin-inline-start: 6px; font-size: 12px; }
 
 /* ═══ الجهات الخارجية لطلبات المساعدة (ap) — فرع aid-external-parties ═══
    بطاقات محايدة بلا ألوان (كالإحالات والمخزون): الرقم الكبير هو المقرَّر للجهة في السنة. */

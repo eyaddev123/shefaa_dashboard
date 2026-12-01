@@ -35,7 +35,7 @@ let pass = 0
 const failures = []
 const ok = (cond, label) => { if (cond) { pass++; return true } failures.push(label); console.log(`  ✖ ${label}`); return false }
 const digits = (t) => Number(String(t).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٬/g, '').replace(/[^\d-]/g, ''))
-const words = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('ar-SY', { day: 'numeric', month: 'long' })
+const words = (d) => { const [y, m, dd] = d.split('-').map(Number); return `${dd}/${m}` }   // «28/10» كالواجهة (fmtDay بلا سنة)
 
 const UNPAID = { today: '2026-10-29', total: 1500, lines: [
   { id: 901, appointment_id: 77, name: 'ضماد صغير', patient_name: 'هند سمير', doctor_name: 'د. علي', price: 1000, session_date: '2026-10-28', added_at: '2026-10-28T09:00:00Z' },
@@ -62,11 +62,12 @@ async function mockApi(page, { role, today, unpaid = UNPAID, empty = EMPTY_VISIT
         return route.fulfill({ status: 200, body: Buffer.from('PK-fake'),
           headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition': "attachment; filename=\"earnings.xlsx\"; filename*=UTF-8''%D9%85.xlsx" } })
+      // 2026-11-18: شريط الفترة المشترك (يوم/شهر/فترة) يرسل من–إلى دائماً — يُطابَق بالتجهيزات بتاريخ البداية
       const q = url.searchParams
-      const per = q.get('period')
-      if (per === 'today') return json(FX[today])
-      if (per) return json(FX[per])
-      return json(q.get('from') === '2020-01-01' ? FX.empty : FX.custom)
+      const from = q.get('from'), to = q.get('to')
+      if (from === '2020-01-01') return json(FX.empty)
+      if (from === to) return json(from === FX.yesterday.from ? FX.yesterday : FX[today])
+      return json(from === FX.month.from ? FX.month : from === FX.week.from ? FX.week : FX.custom)
     }
     if (p === '/clinic/procedures/unpaid') return json(state.unpaid)
     if (/\/mark-paid$/.test(p)) {
@@ -114,7 +115,7 @@ const summaryRows = (page) => page.$$eval('.pex-doc', (rs) => rs.map((r) => ({
   cols: [...r.querySelectorAll('.pex-doc-col')].map((c) => c.childNodes[1]?.textContent ?? ''),
   badges: [...r.querySelectorAll('.badge')].map((b) => b.textContent),
 })))
-const countIn = (meta, n) => (n === 1 ? meta.includes('إجراء واحد') : n === 2 ? meta.includes('إجراءان') : meta.includes(Number(n).toLocaleString('ar-SY')))
+const countIn = (meta, n) => (n === 1 ? meta.includes('إجراء واحد') : n === 2 ? meta.includes('إجراءان') : meta.includes(Number(n).toLocaleString('ar-SY-u-nu-latn')))
 
 const run = async () => {
   const vite = spawn('npx', ['vite', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
@@ -130,7 +131,7 @@ const run = async () => {
   const browser = await chromium.launch()
 
   // ═══ ١ و٢) الملخّص والتفصيل × المقاسات × الثيمات ═══
-  console.log('\n── ١) الملخّص والتفصيل × المقاسات × الثيمات ──')
+  console.log('\n── 1) الملخّص والتفصيل × المقاسات × الثيمات ──')
   for (const [w, h] of [[1366, 800], [390, 844]]) for (const theme of ['light', 'dark']) {
     const tag = `${w}-${theme}`
     const { ctx, page, errors } = await open(browser, { w, h, theme })
@@ -147,8 +148,8 @@ const run = async () => {
     const big = await page.$$eval('.pex-totals .pex-big-value', (t) => t.map((x) => x.textContent))
     ok(big.map(digits).join('/') === [T.doctor, T.shifa, T.materials].join('/'), `[${tag}] ★ الأرقام الكبيرة: للدكاترة، للشفاء، المواد (${big})`)
     const sentence = await page.$eval('.pex-sentence', (x) => x.textContent)
-    ok(sentence.includes(Number(T.price).toLocaleString('ar-SY')), `[${tag}] الجملة بالقيمة الكاملة (${sentence.slice(0, 40)})`)
-    ok(await page.$eval('.earn-periods [aria-pressed=true]', (b) => b.textContent) === 'اليوم', `[${tag}] «اليوم» افتراضاً`)
+    ok(sentence.includes(Number(T.price).toLocaleString('ar-SY-u-nu-latn')), `[${tag}] الجملة بالقيمة الكاملة (${sentence.slice(0, 40)})`)
+    ok(await page.$eval('.dr-seg [aria-pressed=true]', (b) => b.textContent) === 'يوم', `[${tag}] «يوم» افتراضاً`)
     let L = await layout(page)
     ok(!L.hscroll, `[${tag}] ★ الملخّص بلا تمرير أفقي`)
     if (w === 390) ok(L.small.length === 0, `[${tag}] ★ كل الأزرار ≥ 44px (${L.small})`)
@@ -167,10 +168,10 @@ const run = async () => {
     ok(lines.length === A.lines.length, `[${tag}] ★ إجراء إجراء (${lines.length})`)
     for (const l of A.lines) {
       const x = lines.find((y) => y.proc === l.procedure && y.text.includes(l.patient))
-      const want = l.rule.replace(/[\d,]+/g, (n) => Number(n.replace(/,/g, '')).toLocaleString('ar-SY')).replace('%', '٪')
+      const want = l.rule.replace(/[\d,]+/g, (n) => Number(n.replace(/,/g, '')).toLocaleString('ar-SY-u-nu-latn')).replace('%', '%')
       ok(x && x.rule === want && digits(x.doc) === l.doctor, `[${tag}] ${l.procedure}: ${want} ⇒ ${l.doctor} (${x?.rule} ${x?.doc})`)
     }
-    ok(lines.some((x) => x.text.includes('جبس ×٢')), `[${tag}] المواد بأسمائها وكمّياتها`)
+    ok(lines.some((x) => x.text.includes('جبس ×2')), `[${tag}] المواد بأسمائها وكمّياتها`)
     ok(lines.some((x) => x.text.includes('بلا مواد')), `[${tag}] «بلا مواد» لإجراءٍ بلا مواد`)
     L = await layout(page)
     ok(!L.hscroll, `[${tag}] ★ التفصيل بلا تمرير أفقي`)
@@ -184,40 +185,50 @@ const run = async () => {
     await page.waitForSelector('.pex-line')
     await page.goBack()
     await page.waitForSelector('.pex-doc')
-    ok(new URL(page.url()).searchParams.get('tab') === 'earnings', `[${tag}] ★ زرّ رجوع المتصفّح يعود من التفصيل إلى الملخّص`)
+    ok(new URL(page.url()).searchParams.get('tab') === 'procedures' && new URL(page.url()).pathname === '/clinic/payroll', `[${tag}] ★ زرّ رجوع المتصفّح يعود من التفصيل إلى الملخّص`)
     ok(errors.length === 0, `[${tag}] بلا أخطاء (${errors})`)
     await ctx.close()
   }
 
-  // ═══ ٣) الفترات ═══
-  console.log('\n── ٣) الفترات ──')
+  // ═══ ٣) الفترات — شريط «كشوف الأجور» نفسه: يوم ثمّ شهر ثمّ فترة (2026-11-18) ═══
+  console.log('\n── 3) الفترات ──')
   {
-    const { ctx, page, calls } = await open(browser)
+    const d = new Date(), pad = (n) => String(n).padStart(2, '0')
+    const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+    let { ctx, page, calls } = await open(browser)
     await page.waitForSelector('.pex-doc')
-    ok(calls.some((c) => c === '/clinic/procedures/earnings?period=today'), '★ اليوم يُطلب باسمه (الخادم يحلّه بتوقيت دمشق)')
-    for (const [label, key] of [['أمس', 'yesterday'], ['هذا الأسبوع', 'week'], ['هذا الشهر', 'month']]) {
-      await page.click(`.earn-periods >> text=${label}`)
-      await page.waitForSelector('.pex-doc')
-      ok(calls.includes(`/clinic/procedures/earnings?period=${key}`), `★ «${label}» ⇒ period=${key}`)
-      const range = await page.$eval('.pex-range', (x) => x.textContent)
-      ok(range.includes(words(FX[key].from)) && range.includes(words(FX[key].to)), `«${label}»: الفترة المحلولة ظاهرة (${range})`)
-      ok(new URL(page.url()).searchParams.get('period') === key, `«${label}» في الرابط`)
-      ok(calls.some((c) => c.startsWith(`/clinic/procedures/empty-visits?from=${FX[key].from}&to=${FX[key].to}`)), `«${label}»: «إجراء فقط» بلا إجراء بمدى الفترة`)
-    }
+    ok(JSON.stringify(await page.$$eval('.dr-seg button', (bs) => bs.map((b) => b.textContent))) === JSON.stringify(['يوم', 'شهر', 'فترة']), '★ الترتيب: يوم، شهر، فترة')
+    ok(calls.some((c) => c === `/clinic/procedures/earnings?from=${today}&to=${today}`), `★ الافتراضيّ اليوم: من اليوم إليه (${calls.filter((c) => c.includes('earnings?'))})`)
+    await page.click('.dr-seg >> text=شهر')
+    await page.waitForTimeout(300)
+    const ym = today.slice(0, 7), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+    ok(calls.includes(`/clinic/procedures/earnings?from=${ym}-01&to=${ym}-${pad(last)}`), '★ «شهر» ⇒ من أوّل الشهر إلى آخره')
+    ok(new URL(page.url()).searchParams.get('month') === ym, '«شهر» في الرابط')
+    await ctx.close()
+    ;({ ctx, page, calls } = await open(browser, { path: `${PATH}&day=${FX.yesterday.from}` }))
+    await page.waitForSelector('.pex-doc')
+    ok(calls.includes(`/clinic/procedures/earnings?from=${FX.yesterday.from}&to=${FX.yesterday.from}`), '★ يومٌ من الرابط')
+    ok((await page.$eval('.pex-range', (x) => x.textContent)).includes(words(FX.yesterday.from)), 'اليوم المحلول ظاهر')
+    await ctx.close()
+    ;({ ctx, page, calls } = await open(browser, { path: `${PATH}&month=2026-10` }))
+    await page.waitForSelector('.pex-doc')
+    ok(calls.includes('/clinic/procedures/earnings?from=2026-10-01&to=2026-10-31'), '★ شهرٌ من الرابط ⇒ 1 إلى 31')
+    ok(calls.some((c) => c.startsWith(`/clinic/procedures/empty-visits?from=${FX.month.from}&to=${FX.month.to}`)), '«إجراء فقط» بلا إجراء بمدى الفترة')
     // تفصيلٌ بفترةٍ متعدّدة الأيام: الأيام عناوين
     const M = FX.month.doctors[0]
     await page.click(`.pex-doc:has-text("${M.doctor}")`)
     await page.waitForSelector('.pex-line')
-    ok(await page.$$eval('.pex-day', (d) => d.length) === new Set(M.lines.map((l) => l.date)).size, 'بفترة أيام: يومٌ لكلّ تاريخ')
-    await page.click('.earn-periods >> text=من — إلى')
-    await page.waitForSelector('#earn-from')
-    ok(!new URL(page.url()).searchParams.get('doctor'), 'تغيير الفترة يُغلق التفصيل')
-    await page.fill('#earn-from', FX.custom.from)
-    await page.fill('#earn-to', FX.custom.to)
+    ok(await page.$$eval('.pex-day', (x) => x.length) === new Set(M.lines.map((l) => l.date)).size, 'بفترة أيام: يومٌ لكلّ تاريخ')
+    await page.click('.dr-seg >> text=يوم')
     await page.waitForTimeout(300)
-    ok(calls.some((c) => c === `/clinic/procedures/earnings?from=${FX.custom.from}&to=${FX.custom.to}`), '★ «من — إلى» يُرسل التاريخين')
-    await page.fill('#earn-from', '2020-01-01')
-    await page.fill('#earn-to', '2020-01-01')
+    ok(!new URL(page.url()).searchParams.get('doctor'), 'تغيير الفترة يُغلق التفصيل')
+    await ctx.close()
+    ;({ ctx, page, calls } = await open(browser, { path: `${PATH}&from=${FX.custom.from}&to=${FX.custom.to}` }))
+    await page.waitForSelector('.pex-doc')
+    ok(calls.some((c) => c === `/clinic/procedures/earnings?from=${FX.custom.from}&to=${FX.custom.to}`), '★ «فترة» يُرسل التاريخين')
+    ok(await page.$eval('.dr-seg [aria-pressed=true]', (b) => b.textContent) === 'فترة', '«فترة» مختارة')
+    await ctx.close()
+    ;({ ctx, page, calls } = await open(browser, { path: `${PATH}&from=2020-01-01&to=2020-01-01` }))
     await page.waitForSelector('text=لا إجراءات مقبوضة')
     ok(await page.$('.pex-doc') === null, 'فترةٌ بلا إجراءات: رسالةٌ لا جدولٌ فارغ')
     ok(await page.$eval('.pex-export', (b) => b.disabled), 'والإكسل معطَّل')
@@ -225,7 +236,7 @@ const run = async () => {
   }
 
   // ═══ ٤) التحذيرات ═══
-  console.log('\n── ٤) بلا قاعدة والشفاء سالبة ──')
+  console.log('\n── 4) بلا قاعدة والشفاء سالبة ──')
   for (const [w, theme] of [[1366, 'light'], [390, 'dark'], [390, 'light'], [1366, 'dark']]) {
     const { ctx, page } = await open(browser, { w, h: w === 390 ? 844 : 800, theme, today: 'rich' })
     await page.waitForSelector('.pex-doc')
@@ -251,12 +262,12 @@ const run = async () => {
   }
 
   // ═══ ٥) يحتاج انتباهك ═══
-  console.log('\n── ٥) بانتظار المحاسبة و«إجراء فقط» بلا إجراء ──')
+  console.log('\n── 5) بانتظار المحاسبة و«إجراء فقط» بلا إجراء ──')
   {
     const { ctx, page, calls, errors } = await open(browser)
     await page.waitForSelector('.pex-chip')
     const chips = await page.$$eval('.pex-chip', (c) => c.map((x) => x.textContent))
-    ok(chips.some((c) => c.includes('بانتظار المحاسبة') && c.includes('٢') && c.includes('١٬٥٠٠')), `★ بانتظار المحاسبة بعدده ومبلغه (${chips})`)
+    ok(chips.some((c) => c.includes('بانتظار المحاسبة') && c.includes('2') && c.includes('1,500')), `★ بانتظار المحاسبة بعدده ومبلغه (${chips})`)
     ok(chips.some((c) => c.includes('بلا إجراء')), '★ و«إجراء فقط» بلا إجراء')
     await page.click('.pex-chip:has-text("بانتظار المحاسبة")')
     await page.waitForSelector('.pex-attn-body .pay-btn')
@@ -289,7 +300,7 @@ const run = async () => {
   }
 
   // ═══ ٦) تصحيح المواد والأثر ═══
-  console.log('\n── ٦) تصحيح المواد والأثر ──')
+  console.log('\n── 6) تصحيح المواد والأثر ──')
   {
     const { ctx, page, calls } = await open(browser)
     const A = FX.today.doctors[0]
@@ -316,7 +327,7 @@ const run = async () => {
   }
 
   // ═══ ٧) الصلاحيات ═══
-  console.log('\n── ٧) الصلاحيات ──')
+  console.log('\n── 7) الصلاحيات ──')
   for (const role of ['mgr', 'sup']) {
     const { ctx, page } = await open(browser, { role })
     await page.waitForSelector('.pex-doc')
@@ -326,9 +337,11 @@ const run = async () => {
   {
     const { ctx, page } = await open(browser, { path: '/clinic/procedures?tab=review' })
     await page.waitForSelector('.pex-doc')
+    // 2026-11-18: «المستحقات» خرجت إلى «الرواتب والأجور» — الرابط القديم يُحوَّل إلى تبويب «تفصيل الإجراءات» فيها
     const tabs = await page.$$eval('.pcx-tabs [role=tab]', (t) => t.map((x) => x.childNodes[0].textContent))
-    ok(tabs.join('|') === 'الإجراءات|المستحقات', `★ تبويبان لا ثلاثة — «المراجعة» أُزيل (${tabs})`)
-    ok(await page.$eval('.pcx-tab.is-on', (t) => t.textContent) === 'المستحقات', '★ ?tab=review القديم يفتح المستحقات')
+    ok(tabs.join('|') === 'كشوف الأجور|تفصيل الإجراءات', `★ صفحة الرواتب والأجور بتبويبيها (${tabs})`)
+    ok(await page.$eval('.pcx-tab.is-on', (t) => t.textContent) === 'تفصيل الإجراءات', '★ ?tab=review القديم يفتح «تفصيل الإجراءات»')
+    ok(new URL(page.url()).pathname === '/clinic/payroll', `★ والعنوان صار /clinic/payroll (${page.url()})`)
     await ctx.close()
   }
   {
@@ -348,18 +361,18 @@ const run = async () => {
   }
 
   // ═══ ٨) الإكسل ═══
-  console.log('\n── ٨) الإكسل ──')
+  console.log('\n── 8) الإكسل ──')
   {
-    const { ctx, page, calls } = await open(browser, { path: `${PATH}&period=week` })
+    const { ctx, page, calls } = await open(browser, { path: `${PATH}&from=${FX.week.from}&to=${FX.week.to}` })
     await page.waitForSelector('.pex-doc')
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('.pex-export')])
     ok(!!dl, '★ زرّ الإكسل يُنزّل ملفّاً')
-    ok(calls.includes('/clinic/procedures/earnings/export?period=week'), '★ بالفترة نفسها')
+    ok(calls.includes(`/clinic/procedures/earnings/export?from=${FX.week.from}&to=${FX.week.to}`), '★ بالفترة نفسها')
     await page.click(`.pex-doc:has-text("${FX.week.doctors[0].doctor}")`)
     await page.waitForSelector('.pex-line')
     ok(await page.$eval('.pex-export', (b) => b.textContent) === 'إكسل هذا الدكتور', 'من التفصيل: «إكسل هذا الدكتور»')
     await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('.pex-export')])
-    ok(calls.includes(`/clinic/procedures/earnings/export?period=week&doctor_id=${FX.week.doctors[0].doctorId}`), '★ وبالدكتور')
+    ok(calls.includes(`/clinic/procedures/earnings/export?from=${FX.week.from}&to=${FX.week.to}&doctor_id=${FX.week.doctors[0].doctorId}`), '★ وبالدكتور')
     await ctx.close()
   }
 
