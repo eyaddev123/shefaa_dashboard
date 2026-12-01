@@ -121,36 +121,59 @@ function listKeys(e, { list, active, setActive, onPick, onClose }) {
   else if (e.key === 'Tab') onClose()
 }
 
-export default function Combobox({ id, options, value, onChange, placeholder, emptyText = 'لا خيارات', invalid, describedBy }) {
+// search: حقل فلترة أعلى القائمة (القوائم الطويلة). القصيرة (search={false}) تُفتح وتُختار بلا حقل.
+// custom: نصّ خانةٍ أسفل القائمة لقيمةٍ ليست فيها («اكتبي نوعاً آخر…») — Enter أو «+ «…»» يختارها،
+//         والقيمة الحرّة تظهر بالزرّ كما كُتبت. (بديل datalist — قائمة المتصفح رُفضت شكلاً.)
+export default function Combobox({ id, options, value, onChange, placeholder, emptyText = 'لا خيارات', invalid, describedBy,
+  search = true, custom }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const triggerRef = useRef(null)
-  const list = filterOptions(options, query)
-  const current = options.find((o) => o.value === value)
+  const typed = query.trim()
+  // مع custom بلا search الخانة للكتابة الحرّة وحدها: القائمة لا تُفلتَر
+  const base = search ? filterOptions(options, query) : options
+  const match = typed && options.find((o) => o.label === typed)
+  const list = custom && typed && !match ? [...base, { value: typed, label: `+ إضافة «${typed}»`, isNew: true }] : base
+  const current = options.find((o) => o.value === value) || (custom && value ? { value, label: value } : null)
   const listId = `${id}-list`
 
   const show = () => { setQuery(''); setActive(Math.max(options.findIndex((o) => o.value === value), 0)); setOpen(true) }
   const close = () => { setOpen(false); triggerRef.current?.focus() }
   const pick = (o) => { onChange(o.value); close() }
+  const keys = (e) => {
+    // كتابة حرّة ثمّ Enter: القيمة المكتوبة (أو الخيار المطابق لها) لا العنصر المضاء
+    if (custom && !search && e.key === 'Enter' && typed) { e.preventDefault(); pick(match || { value: typed }); return }
+    listKeys(e, { list, active, setActive, onPick: pick, onClose: close })
+  }
+  const filterInput = (
+    <input className={`combo-filter${custom && !search ? ' is-custom' : ''}`} autoFocus autoComplete="off" value={query}
+      placeholder={search ? 'اكتب للفلترة…' : custom}
+      aria-label={search ? 'فلترة القائمة' : custom} aria-controls={listId}
+      aria-activedescendant={list[active] ? `${listId}-${active}` : undefined}
+      onChange={(e) => { setQuery(e.target.value); if (search) setActive(0) }}
+      onKeyDown={keys} />
+  )
 
   return (
     <div className="combo">
       <button type="button" id={id} ref={triggerRef} className="combo-trigger" role="combobox" aria-haspopup="listbox"
         aria-expanded={open} aria-controls={listId} aria-invalid={invalid || undefined} aria-describedby={describedBy}
+        aria-activedescendant={open && !search && !custom && list[active] ? `${listId}-${active}` : undefined}
         onClick={() => (open ? close() : show())}
-        onKeyDown={(e) => { if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); show() } }}>
+        onKeyDown={(e) => {
+          if (open) { if (!search && !custom) keys(e); return }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); show() }
+        }}>
         <span className={`combo-value${current ? '' : ' is-empty'}`}>{current ? current.label : placeholder}</span>
         <span className="combo-chevron" aria-hidden="true" />
       </button>
       {open && (
         <ComboPanel anchorRef={triggerRef} onClose={() => setOpen(false)}>
-          <input className="combo-filter" autoFocus autoComplete="off" value={query} placeholder="اكتب للفلترة…"
-            aria-label="فلترة القائمة" aria-controls={listId} aria-activedescendant={list[active] ? `${listId}-${active}` : undefined}
-            onChange={(e) => { setQuery(e.target.value); setActive(0) }}
-            onKeyDown={(e) => listKeys(e, { list, active, setActive, onPick: pick, onClose: close })} />
+          {search && filterInput}
           <ComboList id={listId} options={list} active={active} selected={value} setActive={setActive} onPick={pick}
             emptyText={options.length === 0 ? emptyText : 'لا نتيجة بهذا الاسم'} />
+          {custom && !search && filterInput}
         </ComboPanel>
       )}
     </div>

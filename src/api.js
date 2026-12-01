@@ -140,6 +140,26 @@ export const api = {
   addVoucher: (requestId, body) =>
     http(`/requests/${requestId}/vouchers`, { method: 'POST', body: JSON.stringify(body) }),
   addFamily: (body) => http('/families', { method: 'POST', body: JSON.stringify(body) }),
+  // ملف العائلة (family-file): الرقم المقترح، الاسم المشابه، تعديل الرأس، الموارد، الدراسة
+  familyNextNumber: () => http('/families/next-number'),
+  familySimilar: (name, exclude) =>
+    http(`/families/similar?name=${encodeURIComponent(name)}${exclude ? `&exclude=${exclude}` : ''}`),
+  updateFamily: (id, body) => http(`/families/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  addFamilyResource: (familyId, body) =>
+    http(`/families/${familyId}/resources`, { method: 'POST', body: JSON.stringify(body) }),
+  updateFamilyResource: (id, body) => http(`/family-resources/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteFamilyResource: (id) => http(`/family-resources/${id}`, { method: 'DELETE' }),
+  addFamilyProperty: (familyId, body) =>
+    http(`/families/${familyId}/properties`, { method: 'POST', body: JSON.stringify(body) }),
+  updateFamilyProperty: (id, body) => http(`/family-properties/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteFamilyProperty: (id) => http(`/family-properties/${id}`, { method: 'DELETE' }),
+  propertyKinds: () => http('/property-kinds'),
+  deletePerson: (id, reason) => http(`/persons/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
+  deleteSocialStudy: (id, reason) => http(`/social-studies/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
+  socialStudy: (id) => http(`/social-studies/${id}`),
+  addSocialStudy: (familyId, body) =>
+    http(`/families/${familyId}/social-studies`, { method: 'POST', body: JSON.stringify(body) }),
+  updateSocialStudy: (id, body) => http(`/social-studies/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   addPerson: (familyId, body) =>
     http(`/families/${familyId}/persons`, { method: 'POST', body: JSON.stringify(body) }),
   addRequest: async (body, files = []) => {
@@ -695,6 +715,8 @@ export const RELATIONS = {
   head: 'رب العائلة',
   wife_1: 'الزوجة الأولى',
   wife_2: 'الزوجة الثانية',
+  wife_3: 'الزوجة الثالثة',
+  wife_4: 'الزوجة الرابعة',
   son: 'ابن',
   daughter: 'ابنة',
   father: 'أب',
