@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api, AID_TYPES, STATUSES, fmtDate, fmtMoney } from '../api.js'
+import { api, AID_TYPES, STATUSES, awaitingReferral, fmtDate, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import { isReadOnly } from '../permissions.js'
 
@@ -49,7 +49,9 @@ export default function Requests() {
   const setStatus = (v) => { const n = new URLSearchParams(params); v ? n.set('status', v) : n.delete('status'); setParams(n, { replace: true }) }
 
   // فلتر الحالة يُطبَّق على نتائج البحث (بالواجهة — لا يحتاج جولة خادم)
-  const visible = statusFilter ? rows.filter((r) => r.status === statusFilter) : rows
+  // «بانتظار التوجيه» ليس حالةً في القاعدة بل وصف: قرار صرف بلا جهة مثبَّتة
+  const visible = statusFilter === 'to_refer' ? rows.filter(awaitingReferral)
+    : statusFilter ? rows.filter((r) => r.status === statusFilter) : rows
 
   return (
     <>
@@ -87,6 +89,7 @@ export default function Requests() {
         <div className="table-filter" style={{ gap: 8 }}>
           <select value={statusFilter} onChange={(e) => setStatus(e.target.value)}>
             <option value="">كل الحالات</option>
+            <option value="to_refer">بانتظار التوجيه لجهة</option>
             {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <span className="count">{loading ? 'جارٍ البحث…' : `${visible.length} نتيجة`}</span>
@@ -95,7 +98,7 @@ export default function Requests() {
         <table>
           <thead>
             <tr>
-              <th>الملف</th><th>رب العائلة</th><th>المستفيدون</th><th>النوع</th>
+              <th>الملف</th><th>رب العائلة</th><th>المستفيدون</th><th>النوع</th><th>الجهة</th>
               <th>تاريخ الطلب</th><th>مراجعات المجلس</th><th>الحالة</th><th>المصروف</th>
             </tr>
           </thead>
@@ -106,13 +109,17 @@ export default function Requests() {
                 <td>{r.head_name}</td>
                 <td>{r.beneficiaries.map((b) => b.name).join('، ')}</td>
                 <td>{AID_TYPES[r.aid_type]}</td>
+                <td>
+                  {r.party_name || <span style={{ color: 'var(--muted)' }}>—</span>}
+                  {awaitingReferral(r) && <div style={{ fontSize: 12, color: 'var(--status-pending)', fontWeight: 700 }}>بانتظار التوجيه</div>}
+                </td>
                 <td>{fmtDate(r.requested_at)}</td>
                 <td className="num">{r.reviews_count} / 5 <span style={{ color: 'var(--muted)' }}>({r.approvals_count} موافقة)</span></td>
                 <td>{statusBadge(r.status)}</td>
                 <td className="num">{fmtMoney(r.disbursed_total)}</td>
               </tr>
             ))}
-            {!loading && visible.length === 0 && <tr><td colSpan={8} className="empty">لا نتائج مطابقة</td></tr>}
+            {!loading && visible.length === 0 && <tr><td colSpan={9} className="empty">لا نتائج مطابقة</td></tr>}
           </tbody>
         </table>
       </div>

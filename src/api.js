@@ -177,6 +177,15 @@ export const api = {
     return data
   },
   notify: (requestId) => http(`/requests/${requestId}/notify`, { method: 'POST' }),
+  // الجهات الخارجية: القائمة بإحصاء سنتها، والجهة بطلباتها، والتوجيه وكتاب التحويل
+  parties: (year) => http('/parties' + (year ? `?year=${year}` : '')),
+  party: (id, year) => http(`/parties/${id}` + (year ? `?year=${year}` : '')),
+  addParty: (body) => http('/parties', { method: 'POST', body: JSON.stringify(body) }),
+  updateParty: (id, body) => http(`/parties/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteParty: (id) => http(`/parties/${id}`, { method: 'DELETE' }),
+  referRequest: (id, partyId) =>
+    http(`/requests/${id}/refer`, { method: 'POST', body: JSON.stringify({ party_id: partyId }) }),
+  letterPrinted: (id) => http(`/requests/${id}/letter-printed`, { method: 'POST' }),
   treasury: () => http('/treasury'),
   income: () => http('/income'),
   addIncome: (body) => http('/income', { method: 'POST', body: JSON.stringify(body) }),
@@ -710,6 +719,18 @@ export const DECISION_TYPES = {
   rejected: 'رفض',
   postponed: 'تأجيل',
 }
+
+// أنواع الجهات الخارجية — مرآة PARTY_KINDS في server/src/aid-parties.js
+export const PARTY_KINDS = {
+  hospital: 'مشفى', pharmacy: 'صيدلية', lab: 'مخبر', imaging: 'مركز أشعة',
+  doctor: 'عيادة طبيب', center: 'مركز طبي', other: 'أخرى',
+}
+// القرارات التي فيها مال لجهة — تُوجَّه ويُطبع لها كتاب تحويل (مرآة REFERABLE_DECISIONS)
+export const REFERABLE_DECISIONS = ['full_approval', 'percentage', 'fixed_amount']
+// «بانتظار التوجيه»: قرار صرف صدر ولم تُثبَّت جهته بعد، ولم يُصرف عليه شيء
+// (ما صُرف عليه قبل وجود الجهات تجاوز هذه الخطوة — نفس شرط لوحة موظف الإدخال في الخادم)
+export const awaitingReferral = (r) => REFERABLE_DECISIONS.includes(r.decision_type) && !r.referred_at
+  && !(Number(r.disbursed_total) > 0)
 
 export const RELATIONS = {
   head: 'رب العائلة',

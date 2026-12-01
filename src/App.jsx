@@ -28,6 +28,8 @@ import Vouchers from './pages/Vouchers.jsx'
 import Reconciliation from './pages/Reconciliation.jsx'
 import Treasury from './pages/Treasury.jsx'
 import Catalog from './pages/Catalog.jsx'
+import Parties from './pages/Parties.jsx'
+import PartyDetail from './pages/PartyDetail.jsx'
 import ClinicDoctors from './pages/ClinicDoctors.jsx'
 import DoctorProfile from './pages/DoctorProfile.jsx'
 import DataQuality from './pages/DataQuality.jsx'
@@ -66,6 +68,7 @@ const I = {
   search: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>,
   treasury: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M12 12v4M10 14h4"/></svg>,
   catalog: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 7v6M9 10h6"/></svg>,
+  parties: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M12 9v4M10 11h4"/><path d="M9 21v-4h6v4"/></svg>,
   clinic: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="10"/></svg>,
   users: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>,
   quality: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>,
@@ -139,6 +142,7 @@ function Sidebar({ onNavigate }) {
         {!canSeeDoctorScreen(clinicRole) && <NavLink to="/" end>{I.home} لوحة القيادة</NavLink>}
         {aid && <div className="nav-section">طلبات المساعدة</div>}
         {aid && <NavLink to="/requests">{I.requests} الطلبات</NavLink>}
+        {aid && <NavLink to="/parties">{I.parties} الجهات الخارجية</NavLink>}
         {aid && <NavLink to="/families">{I.families} العائلات (الملفات)</NavLink>}
         {aid && <NavLink to="/data-quality">{I.quality} مراجعة البيانات</NavLink>}
         {aid && <NavLink to="/vouchers">{I.vouchers} سندات الصرف</NavLink>}
@@ -247,6 +251,8 @@ function Shell() {
           <Route path="/requests" element={aid(<Requests />)} />
           <Route path="/requests/new" element={aid(<NewRequest />)} />
           <Route path="/requests/:id" element={aid(<RequestDetail />)} />
+          <Route path="/parties" element={aid(<Parties />)} />
+          <Route path="/parties/:id" element={aid(<PartyDetail />)} />
           <Route path="/families" element={aid(<Families />)} />
           <Route path="/families/new" element={aid(<NewFamily />)} />
           <Route path="/families/:id" element={aid(<FamilyDetail />)} />

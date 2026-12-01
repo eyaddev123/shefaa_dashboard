@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, AID_TYPES, INCOME_KINDS, ROLE_LABELS, SESSION_STATUSES, STATUSES, fmtDate, fmtMoney, fmtTime } from '../api.js'
+import { api, AID_TYPES, DECISION_TYPES, INCOME_KINDS, REFERABLE_DECISIONS, ROLE_LABELS, SESSION_STATUSES, STATUSES, fmtDate, fmtMoney, fmtTime } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import FinanceBar from '../components/FinanceBar.jsx'
 import ClinicCommand from '../components/ClinicCommand.jsx'
@@ -78,6 +78,46 @@ function RequestRows({ rows, extra }) {
   )
 }
 
+// ═══ «القرار رجع لعندي» — لموظف الإدخال ═══
+// قرار صرف لم تُثبَّت جهته، أو رفض/تأجيل لم يُبلَّغ صاحبه. السطر يفتح الطلب حيث بطاقة التوجيه.
+function DecisionsInbox({ rows }) {
+  const navigate = useNavigate()
+  const decisionText = (r) => DECISION_TYPES[r.decision_type] + (r.decision_value != null && r.decision_type !== 'full_approval'
+    ? ` ${r.decision_type === 'percentage' ? Number(r.decision_value).toLocaleString('ar-SY-u-nu-latn') + '%' : fmtMoney(r.decision_value)}` : '')
+  return (
+    <div className="card ap-inbox">
+      <h3>قرارات صدرت — بانتظارك <span className="ap-inbox-n">{rows.length.toLocaleString('ar-SY-u-nu-latn')}</span></h3>
+      <p className="subtitle" style={{ marginTop: -4, marginBottom: 10 }}>
+        وجّه كلّ طلبٍ موافَقٍ عليه إلى جهته واطبع له كتاب التحويل، وأبلغ أصحاب الطلبات المرفوضة أو المؤجّلة.
+      </p>
+      {rows.length === 0 ? <p className="empty">لا شيء ينتظرك — كلّ القرارات وُجّهت أو أُبلغت.</p> : (
+        <ul className="ap-inbox-list">
+          {rows.map((r) => {
+            const refer = REFERABLE_DECISIONS.includes(r.decision_type)
+            return (
+              <li key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
+                <div className="ap-inbox-who">
+                  <strong>{r.beneficiaries.join('، ') || r.head_name}</strong>
+                  <span>ملف {r.file_number} / طلب {r.request_no} · {AID_TYPES[r.aid_type]}</span>
+                </div>
+                <div className="ap-inbox-dec">
+                  {decisionText(r)}
+                  <span>{fmtDate(r.decided_at)}</span>
+                </div>
+                <div className="ap-inbox-todo">
+                  {refer
+                    ? (r.party_name ? <>ثبّت التوجيه إلى <strong>{r.party_name}</strong></> : 'اختر الجهة ووجّه')
+                    : 'أبلغ صاحب الطلب'}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function AidDashboard() {
   const [d, setD] = useState(null)
   const [err, setErr] = useState(null)
@@ -94,6 +134,7 @@ function AidDashboard() {
       <>
         <h2>لوحة القيادة — موظف الإدخال</h2>
         <p className="subtitle">أهلاً {user.display_name}</p>
+        <DecisionsInbox rows={d.decisionsInbox || []} />
         <Tiles d={d} />
         <div className="tiles">
           <div className="tile alert">
