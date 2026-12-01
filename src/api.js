@@ -145,6 +145,8 @@ export const api = {
   familySimilar: (name, exclude) =>
     http(`/families/similar?name=${encodeURIComponent(name)}${exclude ? `&exclude=${exclude}` : ''}`),
   updateFamily: (id, body) => http(`/families/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  // ملاحظات الأرشيف: «تمّ» تُغلق ملاحظةً بلا تعديل (family-issues)
+  closeFamilyIssue: (familyId, body) => http(`/families/${familyId}/issues/close`, { method: 'POST', body: JSON.stringify(body) }),
   addFamilyResource: (familyId, body) =>
     http(`/families/${familyId}/resources`, { method: 'POST', body: JSON.stringify(body) }),
   updateFamilyResource: (id, body) => http(`/family-resources/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),

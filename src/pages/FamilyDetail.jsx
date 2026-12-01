@@ -5,6 +5,7 @@ import { api, AID_TYPES, DECISION_TYPES, RELATIONS, STATUSES, MARITAL_STATUS, fm
 import MemberFields, { memberPayload } from '../components/family/MemberFields.jsx'
 import { CoverCard, NumbersCard } from '../components/family/FamilyAside.jsx'
 import PropertyFields from '../components/family/PropertyFields.jsx'
+import ArchiveIssues from '../components/family/ArchiveIssues.jsx'
 import Combobox from '../components/Combobox.jsx'
 import { CHILD_RELATIONS, HOUSING_OWNERSHIP, RESOURCE_KINDS, PROPERTY_OWNERSHIP, DEFAULT_PROPERTY_KINDS, CONDITIONS, EMPLOYMENT,
   coverFrom, familyNumbers, firstName, fmtAmount, fmtYmd, parseAmount, isFemale, isWife, nextWife, workText } from '../family-file.js'
@@ -348,6 +349,7 @@ const FIELD_LABEL = {
   workplace: 'مكان العمل', national_id: 'الرقم الوطني', daughters_count: 'عدد البنات', sons_count: 'عدد الصبيان',
   lives_separately: 'ساكن لحاله', employment_status: 'الشغل', previous_occupation: 'كان يعمل',
   not_working_reason: 'سبب عدم العمل', pension_amount: 'الراتب التقاعدي',
+  data_issue: 'ملاحظة الأرشيف',
 }
 const fieldLabel = (f) => {
   if (!f) return ''
@@ -387,6 +389,7 @@ function HistoryCard({ history }) {
                 {x.action === 'update' && <>
                   {x.subject && <b>{x.subject} · </b>}{x.entity === 'family' && <b>بيانات الملف · </b>}
                   {fieldLabel(x.field)}: <span className="ff-old">{showVal(x.field, x.old_value)}</span> ← <b>{showVal(x.field, x.new_value)}</b>
+                  {x.field === 'data_issue' && x.reason && <> — {x.reason}</>}
                 </>}
               </span>
             </li>
@@ -481,6 +484,8 @@ export default function FamilyDetail() {
 
       <div className="ff-layout">
       <div className="ff-main">
+
+      <ArchiveIssues h={h} canEdit={canEdit} onChanged={load} />
 
       <div className="tiles">
         <div className="tile"><div className="label">أفراد العائلة</div><div className="value">{h.members.length}</div></div>

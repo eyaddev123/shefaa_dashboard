@@ -6,6 +6,9 @@ import { useRole } from '../RoleContext.jsx'
 // أرباع البحث — كلٌّ على حدة كشاشة الطلبات، فلا تختلط النتائج
 const SEARCH_BY = { name: 'الاسم', phone: 'رقم الهاتف', file_no: 'رقم الملف' }
 
+// العدد بالعربية كما يُقال: مشكلة واحدة، مشكلتان، 3 مشاكل، 11 مشكلة
+const issuesText = (n) => (n === 1 ? 'مشكلة واحدة' : n === 2 ? 'مشكلتان' : n <= 10 ? `${n} مشاكل` : `${n} مشكلة`)
+
 export default function Families() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
@@ -77,7 +80,7 @@ export default function Families() {
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
             <input type="checkbox" checked={onlyIssues}
                    onChange={(e) => setIssues(e.target.checked)} />
-            تحتاج مراجعة فقط
+            تحتاج تصحيحاً فقط
           </label>
           <span className="count">{loading ? 'جارٍ البحث…' : `${visible.length} نتيجة`}</span>
         </div>
@@ -85,7 +88,7 @@ export default function Families() {
           <thead>
             <tr>
               <th>رقم الملف</th><th>رب العائلة</th><th>العنوان</th><th>الجوال</th>
-              <th>تاريخ الفتح</th><th>الأفراد</th><th>الطلبات</th><th>مراجعة</th>
+              <th>تاريخ الفتح</th><th>الأفراد</th><th>الطلبات</th><th>تصحيح</th>
             </tr>
           </thead>
           <tbody>
@@ -100,7 +103,7 @@ export default function Families() {
                 <td className="num">{h.requests_count}</td>
                 <td>
                   {h.open_issues > 0
-                    ? <span className="badge warn">{h.open_issues} مشكلة</span>
+                    ? <span className="badge warn">{issuesText(h.open_issues)}</span>
                     : <span className="subtitle">—</span>}
                 </td>
               </tr>
