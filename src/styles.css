@@ -7195,3 +7195,4 @@ button.ghost.ai-done { padding: 6px 12px; font-size: 13px; }
 .ai-check input { width: 20px; height: 20px; }
 .ai-all-actions { position: sticky; bottom: -1px; background: var(--surface-1); padding-top: 10px; align-items: center; flex-wrap: wrap; }
 @media (max-width: 640px) { .ai-all-row { grid-template-columns: minmax(0, 1fr); } }
+.ai-ref { font-weight: 700; white-space: nowrap; }

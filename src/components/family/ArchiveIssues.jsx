@@ -5,7 +5,7 @@ import { useDialogs } from '../../dialogs.jsx'
 // ═══ ملاحظات الأرشيف داخل ملف العائلة (فرع family-issues، 2026-12-01) ═══
 // ما وُجد ناقصاً أو غير صحيح في الورق عند نقله، للملف وأفراده (لا الطلبات القديمة).
 // «صحّح» يفتح الحقل المعنيّ وحده، والخادم يُغلق الملاحظة حين يتغيّر الحقل؛
-// «تمّ» يُغلقها بلا تعديل (ما لا حقل له، أو الأرشيف فيه صحيح). كلّ إغلاقٍ بسجلّ التعديلات.
+// «راجعتها» يُغلقها بلا تعديل (ما لا حقل له، أو الأرشيف فيه صحيح). كلّ إغلاقٍ بسجلّ التعديلات.
 
 const FIX = {
   mobile: { label: 'رقم الجوال', dir: 'ltr', inputMode: 'tel', hint: '10 أرقام تبدأ بـ 09.' },
@@ -35,6 +35,17 @@ const needsMarital = (m, field, value) => {
 
 // الرسالة بلا ذيل «— راجع الأصل»: العنوان يقول المشكلة، والرسالة تقول القيمة
 const shortMsg = (m) => (m || '').split(' — ')[0]
+// العنوان والشرح بكلامٍ واضح — «اضبارة مكررة أو خطأ» وحدها لم تُفهم (المستخدم 2026-12-02)
+const titleOf = (iss) => (iss.code === 'duplicate_marker' ? 'ملف مكرّر في الأرشيف الورقي' : iss.label)
+const textOf = (iss) => {
+  if (iss.code !== 'duplicate_marker') return shortMsg(iss.message)
+  if (iss.ref_file) return `مكتوبٌ في الأرشيف الورقي أنّ هذا الملف مكرّر عن ملف ${iss.ref_file}. قارِن الملفين، ثمّ أغلق الملاحظة.`
+  return `مكتوبٌ بجانبه في الأرشيف الورقي: «${iss.archive_note || '—'}». راجِعه، ثمّ أغلق الملاحظة.`
+}
+// رابط الملف الأصلي في تبويبٍ جديد — تبقى الصفحة (والنافذة) كما هي
+const RefLink = ({ iss }) => (iss.ref_family_id
+  ? <a className="ai-ref" href={`/families/${iss.ref_family_id}`} target="_blank" rel="noreferrer">افتح ملف {iss.ref_file} ↗</a>
+  : null)
 
 function FixDialog({ h, iss, onClose, onSaved }) {
   const f = FIX[iss.fix_field]
@@ -122,16 +133,16 @@ function IssueRow({ iss, canEdit, onFix, onDone, busy }) {
       <div className="ai-text">
         <span className="ai-label">
           {iss.scope === 'person' && <span className="ai-name">{iss.name} · </span>}
-          {iss.label}
+          {titleOf(iss)}
           {iss.severity === 'block' && <span className="ai-must">ضروري</span>}
         </span>
-        <span className="ai-msg">{shortMsg(iss.message)}</span>
+        <span className="ai-msg">{textOf(iss)} <RefLink iss={iss} /></span>
       </div>
       {canEdit && (
         <div className="ai-actions">
           {iss.fix_field && <button type="button" className="ff-btn-soft" onClick={onFix}>صحّح</button>}
           <button type="button" className="ghost ai-done" disabled={busy} onClick={onDone}
-                  title="إغلاق الملاحظة بلا تعديل: لا شيء يُصلَح فيها، أو الأرشيف صحيح">تمّ</button>
+                  title="إغلاق الملاحظة بلا تعديل: راجعتها ولا شيء يُصلَح فيها، أو الأرشيف صحيح">راجعتها</button>
         </div>
       )}
     </li>
@@ -285,12 +296,12 @@ function FixAllDialog({ h, onClose, onChanged }) {
               {g.others.map((iss) => (
                 <label key={ikey(iss)} className="ai-all-row ai-all-done">
                   <span className="ai-all-k">
-                    <span className="ai-label">{iss.label}</span>
-                    <span className="ai-msg">{shortMsg(iss.message)}</span>
+                    <span className="ai-label">{titleOf(iss)}</span>
+                    <span className="ai-msg">{textOf(iss)} <RefLink iss={iss} /></span>
                   </span>
                   <span className="ai-all-v ai-check">
                     <input type="checkbox" checked={!!done[ikey(iss)]} onChange={(e) => setDone((x) => ({ ...x, [ikey(iss)]: e.target.checked }))} />
-                    تمّ
+                    راجعتها، أغلق الملاحظة
                   </span>
                 </label>
               ))}
@@ -347,7 +358,7 @@ export default function ArchiveIssues({ h, canEdit, onChanged }) {
       </div>
       <p className="ff-note">
         ما وُجد ناقصاً أو غير صحيح في الورق عند نقله إلى النظام.
-        {canEdit && ' صحّح الحقل فتُغلق الملاحظة، أو اضغط «تمّ» إن لم يكن فيها ما يُصلَح.'}
+        {canEdit && ' صحّح الحقل فتُغلق الملاحظة، أو اضغط «راجعتها» إن لم يكن فيها ما يُصلَح.'}
       </p>
       {needs.length > 0 && <ul className="ai-list">{needs.map(row)}</ul>}
       {info.length > 0 && (
