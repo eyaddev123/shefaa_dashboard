@@ -6,7 +6,7 @@ import { useRole } from '../RoleContext.jsx'
 import FamilyCombobox from '../components/FamilyCombobox.jsx'
 import Combobox from '../components/Combobox.jsx'
 import { normalizeAr } from '../arabic-search.js'
-import { fmtYmd, isFemale, isWife, WIVES } from '../family-file.js'
+import { fmtYmd, isFemale, isWife, WIVES, FATHER_STATUS } from '../family-file.js'
 
 // ═══ «قارن وادمج»: دمج ملفّي عائلة (family-merge، 2026-12-03) ═══
 // من ملاحظة «ملف مكرّر في الأرشيف الورقي». الملفان جنباً إلى جنب، والموظفة تختار:
@@ -23,6 +23,7 @@ const FIELDS = [
   ['applicant_name', 'مقدّم الطلب'], ['applicant_phone', 'هاتف مقدّم الطلب'],
   ['family_card_no', 'رقم البطاقة العائلية'], ['family_card_date', 'تاريخ البطاقة', 'family_card_ymd'],
   ['civil_registry', 'مكان ورقم القيد'], ['notes', 'ملاحظات'],
+  ['father_status', 'وضع الأب'], ['father_status_year', 'من سنة (الأب)'], ['father_status_notes', 'ملاحظة عن الأب'],
 ]
 const LTR = new Set(['mobile', 'phone', 'applicant_phone', 'family_card_no'])
 // عدد بكلمته: «طلب» للواحد و«طلبات» لغيره (لا «1 طلبات»)
@@ -37,7 +38,8 @@ const candWhy = (c) => [
   c.same_card && 'نفس دفتر العائلة',
 ].filter(Boolean).join(' · ')
 const valOf = (f, key, ymdKey) => (ymdKey ? f[ymdKey] : f[key])
-const show = (key, v) => (isEmpty(v) ? '—' : (/_at$|_date$/.test(key) ? fmtYmd(v) : v))
+const show = (key, v) => (isEmpty(v) ? '—' : key === 'father_status' ? (FATHER_STATUS[v] || v)
+  : (/_at$|_date$/.test(key) ? fmtYmd(v) : v))
 const personLine = (p) => [RELATIONS[p.relation] || p.relation, p.birth_year && `${p.birth_year}`,
   p.marital_status && (MARITAL_STATUS[p.marital_status]?.[isFemale(p.relation) ? 'f' : 'm'])].filter(Boolean).join(' · ')
 
@@ -73,7 +75,7 @@ function FileBox({ f, role, onSwap }) {
       <div className="fm-file-head">{isPlaceholder(f.head_name) ? <span className="muted">بلا اسم (سطر فارغ بالأرشيف)</span> : f.head_name}</div>
       <div className="fm-file-meta">
         فُتح {f.opened_ymd ? fmtYmd(f.opened_ymd) : '—'} · {cnt(f.members.length, 'فرد', 'أفراد')} · {cnt(f.requests.length, 'طلب', 'طلبات')}
-        {f.studies?.length > 0 && ` · ${cnt(f.studies.length, 'دراسة', 'دراسات')}`}
+        {f.studies?.length > 0 && ` · ${f.studies.length === 1 ? 'دراسة واحدة' : `${f.studies.length} دراسات`}`}
       </div>
       {onSwap && <button type="button" className="ghost fm-swap" onClick={onSwap}>خلّي هاد هو اللي بيبقى</button>}
     </div>
@@ -345,9 +347,7 @@ export default function FamilyMerge() {
               {src.requests.length > 0 && (
                 <li><b>{cnt(src.requests.length, 'طلب', 'طلبات')}</b> بأرقام جديدة:{' '}
                   {src.requests.map((r, i) => `طلب ${r.request_no} ← ${nextNo + i + 1}`).join('، ')}</li>)}
-              {src.resources?.length > 0 && <li><b>{cnt(src.resources.length, 'مورد', 'موارد')}</b></li>}
-              {src.properties?.length > 0 && <li><b>{cnt(src.properties.length, 'ملك', 'أملاك')}</b></li>}
-              {src.studies?.length > 0 && <li><b>{cnt(src.studies.length, 'دراسة اجتماعية', 'دراسات اجتماعية')}</b></li>}
+              {src.studies?.length > 0 && <li><b>{src.studies.length === 1 ? 'دراسة اجتماعية واحدة' : `${src.studies.length} دراسات اجتماعية`}</b> بمساعداتها وأملاكها</li>}
               <li>سجل تعديلات الملف المكرّر</li>
             </ul>
             <div className="field fm-reason">

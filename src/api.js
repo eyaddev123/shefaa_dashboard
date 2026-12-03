@@ -122,6 +122,7 @@ export const api = {
   // قائمة الطلبات مع بحث خادمي محدَّد بربع: by=name|phone|request_no
   requests: (by, q) => http('/requests' + (by && q ? `?by=${by}&q=${encodeURIComponent(q)}` : '')),
   request: (id) => http(`/requests/${id}`),
+  boardQueue: () => http('/board-queue'),
   vouchers: () => http('/vouchers'),
   boardMembers: () => http('/board-members'),
   addBoardMember: (body) => http('/board-members', { method: 'POST', body: JSON.stringify(body) }),
@@ -149,14 +150,6 @@ export const api = {
   mergeCandidates: (familyId) => http(`/families/${familyId}/merge-candidates`),
   mergeFamily: (familyId, body) => http(`/families/${familyId}/merge`, { method: 'POST', body: JSON.stringify(body) }),
   closeFamilyIssue: (familyId, body) => http(`/families/${familyId}/issues/close`, { method: 'POST', body: JSON.stringify(body) }),
-  addFamilyResource: (familyId, body) =>
-    http(`/families/${familyId}/resources`, { method: 'POST', body: JSON.stringify(body) }),
-  updateFamilyResource: (id, body) => http(`/family-resources/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
-  deleteFamilyResource: (id) => http(`/family-resources/${id}`, { method: 'DELETE' }),
-  addFamilyProperty: (familyId, body) =>
-    http(`/families/${familyId}/properties`, { method: 'POST', body: JSON.stringify(body) }),
-  updateFamilyProperty: (id, body) => http(`/family-properties/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
-  deleteFamilyProperty: (id) => http(`/family-properties/${id}`, { method: 'DELETE' }),
   propertyKinds: () => http('/property-kinds'),
   deletePerson: (id, reason) => http(`/persons/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
   deleteSocialStudy: (id, reason) => http(`/social-studies/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
@@ -867,14 +860,29 @@ export const mobileError = (v) => {
 
 export const fmtTime = (t) => (t ? t.slice(0, 5) : '—')
 
-// الالتزام المتوقع الناتج عن قرار على طلب — نفس معادلة السيرفر
-export const committedFromDecision = (decisionType, decisionValue, expectedCost) => {
+// الالتزام المتوقع الناتج عن قرار على طلب — نفس معادلة السيرفر (COMMITTED_EXPR).
+// حسم الطبيب لا تدفعه الجمعية ولا المريض:
+//   basis 'full' (الافتراضي): النسبة من الكلفة الكاملة والحسم من ضمنها ⇒ max(كلفة×نسبة − حسم, 0)
+//   basis 'net': النسبة من المبلغ بعد الحسم ⇒ (كلفة − حسم) × نسبة
+export const committedFromDecision = (decisionType, decisionValue, expectedCost, discount = 0, basis = 'full') => {
   const cost = Number(expectedCost) || 0
   const val = Number(decisionValue) || 0
-  if (decisionType === 'full_approval') return cost
-  if (decisionType === 'percentage') return (cost * val) / 100
+  const disc = Math.min(Number(discount) || 0, cost)
+  if (decisionType === 'full_approval') return cost - disc
+  if (decisionType === 'percentage')
+    return basis === 'net' ? ((cost - disc) * val) / 100 : Math.max((cost * val) / 100 - disc, 0)
   if (decisionType === 'fixed_amount') return val
   return 0
+}
+
+// تقسيم الكلفة الكاملة: الطبيب (حسمه) + الجمعية + المريض — للأشرطة الملوّنة وكتاب التحويل.
+// null إذا ما في كلفة أو القرار ما فيه دفع.
+export const costSplit = (decisionType, decisionValue, expectedCost, discount = 0, basis = 'full') => {
+  const cost = Number(expectedCost) || 0
+  if (cost <= 0 || !['full_approval', 'percentage', 'fixed_amount'].includes(decisionType)) return null
+  const doctor = Math.min(Number(discount) || 0, cost)
+  const charity = Math.min(committedFromDecision(decisionType, decisionValue, cost, doctor, basis), cost - doctor)
+  return { cost, doctor, charity, patient: Math.max(cost - doctor - charity, 0) }
 }
 
 // ═══ الأرقام في كل النظام لاتينية (قرار المستخدم 2026-11-16) ═══

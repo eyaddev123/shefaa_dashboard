@@ -20,7 +20,6 @@ import FamilyDetail from './pages/FamilyDetail.jsx'
 import NewFamily from './pages/NewFamily.jsx'
 import PersonDetail from './pages/PersonDetail.jsx'
 import SocialStudy from './pages/SocialStudy.jsx'
-import FamilyCoverPrint from './pages/FamilyCoverPrint.jsx'
 import FamilyMerge from './pages/FamilyMerge.jsx'
 import Requests from './pages/Requests.jsx'
 import NewRequest from './pages/NewRequest.jsx'
@@ -258,7 +257,6 @@ function Shell() {
           <Route path="/families/new" element={aid(<NewFamily />)} />
           <Route path="/families/:id" element={aid(<FamilyDetail />)} />
           <Route path="/families/:id/study/new" element={aid(<SocialStudy />)} />
-          <Route path="/families/:id/cover" element={aid(<FamilyCoverPrint />)} />
           <Route path="/families/:id/merge" element={aid(<FamilyMerge />)} />
           <Route path="/social-studies/:sid" element={aid(<SocialStudy />)} />
           <Route path="/persons/:id" element={aid(<PersonDetail />)} />
