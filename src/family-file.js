@@ -13,6 +13,27 @@ export const CONDITIONS = { good: 'جيدة', fair: 'وسط', poor: 'سيئة' }
 export const FURNITURE = { good: 'جيد', fair: 'وسط', poor: 'سيئ' }
 export const RESOURCE_KINDS = { charity: 'جمعية', person: 'شخص' }
 
+// ═══ الصحة والدراسة ووضع الأب (case-details) ═══
+// الدراسة: none = ما بيدرس، graduated = متخرّج، والباقي = بيدرس هلّق
+export const EDUCATION_LEVELS = { none: 'ما بيدرس', primary: 'ابتدائي', middle: 'إعدادي', secondary: 'ثانوي',
+  institute: 'معهد', university: 'جامعة', graduated: 'متخرّج' }
+export const STUDYING_LEVELS = new Set(['primary', 'middle', 'secondary', 'institute', 'university'])
+export const isStudying = (m) => STUDYING_LEVELS.has(m?.education_level)
+// «جامعة — هندسة سنة تانية» · «متخرّج — معهد تمريض» · null
+export const educationText = (m) => {
+  if (!m?.education_level || m.education_level === 'none') return null
+  return [EDUCATION_LEVELS[m.education_level], m.education_notes].filter(Boolean).join(' — ')
+}
+// وضع الأب على العائلة — الأب غالباً مو مسجّل بالأفراد
+export const FATHER_STATUS = { present: 'موجود', deceased: 'متوفّى', traveling: 'مسافر', prisoner: 'سجين',
+  missing: 'مفقود', left: 'تارك العيلة' }
+// «الأب متوفّى من 2021 — بحادث» · null لـ«موجود» أو غير محدّد
+export const fatherText = (h) => {
+  if (!h?.father_status || h.father_status === 'present') return null
+  const since = h.father_status_year ? ` من ${h.father_status_year}` : ''
+  return `الأب ${FATHER_STATUS[h.father_status]}${since}${h.father_status_notes ? ` — ${h.father_status_notes}` : ''}`
+}
+
 export const CHILD_RELATIONS = new Set(['son', 'daughter'])
 // حتى أربع زوجات — الترتيب يُعطى تلقائياً بزرّ «+ زوجة» واحد
 export const WIVES = ['wife_1', 'wife_2', 'wife_3', 'wife_4']
@@ -75,19 +96,14 @@ export function workText(m) {
   return m.occupation || (m.employment_status === 'working' ? 'يعمل' : '—')
 }
 
-// ═══ الغلاف من الأفراد ═══
-export function coverFrom({ members = [], file_number, serial_no, opened_at }) {
-  const by = (rel) => members.find((m) => m.relation === rel)?.name || ''
-  // الأولى والثانية دائماً (سطرا الورقة)، والثالثة والرابعة إن وُجدتا
-  const wives = WIVES.map((w) => ({ relation: w, name: by(w) }))
-    .filter((w, i) => i < 2 || w.name)
-  return {
-    husband: by('head'),
-    wives,
-    file_number, serial_no,
-    year: String(opened_at || todayLocal()).slice(0, 4),
-    opened_at,
-  }
+// ═══ أرقام العائلة من ملفها (GET /families/:id): الأفراد + مساعدات وأملاك وإيجار آخر دراسة ═══
+// تُعرض بصفحة الطلب وحدها (قرار المستخدم 2026-12-03: لا بالملف ولا بالدراسة)
+export function numbersFromFamily(h) {
+  const latest = h.studies?.[0]
+  return familyNumbers({
+    members: h.members || [], resources: h.resources || [], properties: h.properties || [],
+    study: latest ? { members: [{ monthly_support: latest.members_support }], housing_ownership: latest.housing_ownership, rent_amount: latest.rent_amount } : null,
+  })
 }
 
 // «2026-11-30» ⇒ «30/11/2026» — عرضٌ لتاريخ نصّي بلا مرور بـ Date (لا انزياح يوم)

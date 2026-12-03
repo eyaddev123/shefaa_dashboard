@@ -1,4 +1,4 @@
-import { ageOf, CHILD_RELATIONS, MINOR_AGE, WITH_CHILDREN, isFemale, EMPLOYMENT, NOT_WORKING_REASONS } from '../../family-file.js'
+import { ageOf, CHILD_RELATIONS, MINOR_AGE, WITH_CHILDREN, isFemale, EMPLOYMENT, NOT_WORKING_REASONS, EDUCATION_LEVELS } from '../../family-file.js'
 import { RELATIONS } from '../../api.js'
 import Combobox from '../Combobox.jsx'
 
@@ -141,9 +141,78 @@ export default function MemberFields({ m, idx, auto = {}, onChange, onRemove, er
           </label>
         </div>
       )}
+      <CaseDetailFields m={m} id={id} onChange={onChange} />
       {error && <div className="ff-row-error" role="alert">{error}</div>}
     </div>
   )
+}
+
+// ═══ الدراسة والصحة (case-details) — سطر تحت الشغل، والوصف بيطلع لمّا تنعلَّم الخانة ═══
+// مشتركة بين فتح الملف وإضافة فرد وتعديله (PersonDetail)
+export function CaseDetailFields({ m, id, onChange }) {
+  const set = (k) => (e) => onChange(k, e.target.value)
+  const toggle = (k) => onChange(k, !m[k])
+  const studies = m.education_level && m.education_level !== 'none'
+  return (
+    <>
+      <div className="ff-l4">
+        <div className="ff-l4-h">الدراسة والصحة</div>
+        <div className="field">
+          <label htmlFor={id('edu')}>الدراسة</label>
+          <Combobox id={id('edu')} search={false} placeholder="— مو محدّد —" value={m.education_level || ''}
+                    onChange={(v) => onChange('education_level', v)}
+                    options={Object.entries(EDUCATION_LEVELS).map(([k, v]) => ({ value: k, label: v }))} />
+        </div>
+        <div className="field">
+          <label htmlFor={id('edun')}>{studies ? 'وين / شو بيدرس' : 'تفاصيل الدراسة'}</label>
+          <input id={id('edun')} value={m.education_notes || ''} onChange={set('education_notes')} disabled={!studies}
+                 placeholder={studies ? 'مثلاً: هندسة سنة تانية' : ''} />
+        </div>
+        <div className="field">
+          <span className="ff-lbl" id={id('h-l')}>الصحة</span>
+          <div className="ff-seg ff-seg-sm" role="group" aria-labelledby={id('h-l')}>
+            <button type="button" aria-pressed={!!m.has_chronic} className={m.has_chronic ? 'on' : ''} onClick={() => toggle('has_chronic')}>مرض مزمن</button>
+            <button type="button" aria-pressed={!!m.has_disability} className={m.has_disability ? 'on' : ''} onClick={() => toggle('has_disability')}>إعاقة</button>
+          </div>
+        </div>
+      </div>
+      {(m.has_chronic || m.has_disability) && (
+        <div className="ff-l5">
+          <span className="ff-spacer" />
+          {m.has_chronic && <>
+            <div className="field">
+              <label htmlFor={id('chn')}>شو المرض</label>
+              <input id={id('chn')} value={m.chronic_notes || ''} onChange={set('chronic_notes')} placeholder="مثلاً: سكري وضغط" maxLength={300} />
+            </div>
+            <div className="field">
+              <label htmlFor={id('med')}>كلفة الدوا بالشهر</label>
+              <input id={id('med')} value={m.medication_cost ?? ''} onChange={set('medication_cost')} inputMode="numeric" dir="ltr" placeholder="إذا معروفة" />
+            </div>
+          </>}
+          {m.has_disability && (
+            <div className="field">
+              <label htmlFor={id('dis')}>شو الإعاقة</label>
+              <input id={id('dis')} value={m.disability_notes || ''} onChange={set('disability_notes')} placeholder="مثلاً: شلل نصفي" maxLength={300} />
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+// قيم الدراسة والصحة المرسلة للخادم
+export function caseDetailPayload(m) {
+  const num = (v) => (v == null || v === '' ? null : Number(String(v).replace(/[,\s]/g, '')))
+  return {
+    education_level: m.education_level || null,
+    education_notes: m.education_notes || null,
+    has_chronic: !!m.has_chronic,
+    chronic_notes: m.chronic_notes || null,
+    medication_cost: num(m.medication_cost),
+    has_disability: !!m.has_disability,
+    disability_notes: m.disability_notes || null,
+  }
 }
 
 // القيم المرسلة للخادم من سطر — أرقام لا نصوص، والفارغ null
@@ -166,5 +235,6 @@ export function memberPayload(m) {
     not_working_reason: m.not_working_reason || null,
     pension_amount: num(m.pension_amount),
     lives_separately: !!m.lives_separately,
+    ...caseDetailPayload(m),
   }
 }

@@ -3,12 +3,11 @@ import { useDialogs } from '../dialogs.jsx'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, RELATIONS, STATUSES, MARITAL_STATUS, fmtDate, fmtDateTime, fmtMoney, todayLocal, cleanMobile } from '../api.js'
 import MemberFields, { memberPayload } from '../components/family/MemberFields.jsx'
-import { CoverCard, NumbersCard } from '../components/family/FamilyAside.jsx'
-import PropertyFields from '../components/family/PropertyFields.jsx'
+import { AssetsTables } from '../components/family/StudyAssets.jsx'
 import ArchiveIssues from '../components/family/ArchiveIssues.jsx'
+import { CHILD_RELATIONS, HOUSING_OWNERSHIP, RESOURCE_KINDS, PROPERTY_OWNERSHIP, CONDITIONS, EMPLOYMENT,
+  firstName, fmtAmount, fmtYmd, isFemale, isWife, nextWife, workText, FATHER_STATUS, EDUCATION_LEVELS, educationText } from '../family-file.js'
 import Combobox from '../components/Combobox.jsx'
-import { CHILD_RELATIONS, HOUSING_OWNERSHIP, RESOURCE_KINDS, PROPERTY_OWNERSHIP, DEFAULT_PROPERTY_KINDS, CONDITIONS, EMPLOYMENT,
-  coverFrom, familyNumbers, firstName, fmtAmount, fmtYmd, parseAmount, isFemale, isWife, nextWife, workText } from '../family-file.js'
 import { useRole } from '../RoleContext.jsx'
 
 function statusBadge(status) {
@@ -89,8 +88,11 @@ const HEADER_FIELDS = [
   ['current_address', 'العنوان الحالي', { wide: true }], ['previous_address', 'العنوان في داريا سابقاً', { wide: true }],
   ['mobile', 'الجوال (واتساب)', { dir: 'ltr' }], ['phone', 'هاتف أرضي', { dir: 'ltr' }],
   ['applicant_name', 'مقدّم الطلب', {}], ['applicant_phone', 'هاتف مقدّم الطلب', { dir: 'ltr' }],
+  ['father_status', 'وضع الأب', { type: 'father' }], ['father_status_year', 'من سنة', { dir: 'ltr' }],
+  ['father_status_notes', 'ملاحظة عن الأب', { wide: true }],
   ['notes', 'ملاحظات', { wide: true }],
 ]
+const isFatherDetail = (k) => k === 'father_status_year' || k === 'father_status_notes'
 const headerValue = (h, k) => (k === 'opened_at' ? h.opened_ymd : k === 'family_card_date' ? h.family_card_ymd : h[k]) ?? ''
 
 function HeaderCard({ h, canEdit, onSaved }) {
@@ -115,6 +117,7 @@ function HeaderCard({ h, canEdit, onSaved }) {
     const v = headerValue(h, k)
     if (!v) return <span className="ff-muted">—</span>
     if (k === 'opened_at' || k === 'family_card_date') return <span dir="ltr">{fmtYmd(v)}</span>
+    if (k === 'father_status') return <span className={v !== 'present' ? 'ff-father' : undefined}>{FATHER_STATUS[v] || v}</span>
     return <span dir={['mobile', 'phone', 'applicant_phone', 'file_number', 'serial_no', 'family_card_no'].includes(k) ? 'ltr' : undefined}>{v}</span>
   }
   return (
@@ -124,7 +127,7 @@ function HeaderCard({ h, canEdit, onSaved }) {
         {canEdit && <button type="button" className="ff-btn-soft" onClick={open}>تعديل</button>}
       </div>
       <dl className="ff-info">
-        {HEADER_FIELDS.filter(([k]) => k !== 'notes' || h.notes).map(([k, label, o]) => (
+        {HEADER_FIELDS.filter(([k]) => (k !== 'notes' || h.notes) && (!isFatherDetail(k) || h[k])).map(([k, label, o]) => (
           <div key={k} className={o.wide ? 'ff-span2' : ''}><dt>{label}</dt><dd>{show(k)}</dd></div>
         ))}
       </dl>
@@ -134,11 +137,15 @@ function HeaderCard({ h, canEdit, onSaved }) {
             <h3 id="ff-edit-h">تعديل بيانات الملف</h3>
             <p className="ff-note">اسم رب الأسرة بيتعدّل من سطره بالأفراد، ورأس الملف بيتبعه.</p>
             <div className="ff-grid2">
-              {HEADER_FIELDS.map(([k, label, o]) => (
+              {HEADER_FIELDS.filter(([k]) => !isFatherDetail(k) || (editing.father_status && editing.father_status !== 'present')).map(([k, label, o]) => (
                 <div key={k} className={`field${o.wide ? ' ff-span2' : ''}`}>
                   <label htmlFor={`fe-${k}`}>{label}</label>
-                  <input id={`fe-${k}`} type={o.type || 'text'} dir={o.dir} max={o.type === 'date' ? todayLocal() : undefined}
-                         value={editing[k] ?? ''} onChange={(e) => setEditing((x) => ({ ...x, [k]: e.target.value }))} />
+                  {o.type === 'father'
+                    ? <Combobox id={`fe-${k}`} search={false} placeholder="— مو محدّد —" value={editing[k] ?? ''}
+                                onChange={(v) => setEditing((x) => ({ ...x, [k]: v }))}
+                                options={Object.entries(FATHER_STATUS).map(([v, t]) => ({ value: v, label: t }))} />
+                    : <input id={`fe-${k}`} type={o.type || 'text'} dir={o.dir} max={o.type === 'date' ? todayLocal() : undefined}
+                             value={editing[k] ?? ''} onChange={(e) => setEditing((x) => ({ ...x, [k]: e.target.value }))} />}
                 </div>
               ))}
             </div>
@@ -155,81 +162,23 @@ function HeaderCard({ h, canEdit, onSaved }) {
 }
 
 // ═══ موارد الأسرة — عرض، وإضافة وتعديل وحذف للموظفة ═══
-function ResourcesCard({ familyId, resources, canEdit, onChanged }) {
-  const dlg = useDialogs()
-  const [editing, setEditing] = useState(null)   // { id|null, ...الحقول }
-  const [err, setErr] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const total = resources.reduce((s, r) => s + (Number(r.monthly_amount) || 0), 0)
-  const save = async () => {
-    setErr(null); setBusy(true)
-    const body = { source_kind: editing.source_kind, name: editing.name, relation: editing.relation,
-      monthly_amount: parseAmount(editing.monthly_amount), notes: editing.notes }
-    try {
-      if (editing.id) await api.updateFamilyResource(editing.id, body)
-      else await api.addFamilyResource(familyId, body)
-      setEditing(null); onChanged()
-    } catch (e) { setErr(e.message) } finally { setBusy(false) }
-  }
-  const remove = async (r) => {
-    if (!await dlg.confirm({ title: 'حذف مورد', body: `حذف «${r.name}» من موارد الأسرة؟`, confirmLabel: 'حذف', danger: true })) return
-    try { await api.deleteFamilyResource(r.id); onChanged() } catch (e) { await dlg.alert({ title: 'تعذّر الحذف', body: e.message }) }
-  }
-  const setF = (k) => (e) => setEditing((x) => ({ ...x, [k]: e.target.value }))
+// ═══ المساعدات والأملاك — من آخر دراسة، للقراءة (study-assets: تُكتب بالدراسة) ═══
+function AssetsCard({ familyId, resources, properties, latest, canEdit }) {
   return (
-    <section className="card" aria-labelledby="ff-res-h">
+    <section className="card" aria-labelledby="ff-assets-h">
       <div className="ff-sec-row">
-        <h3 id="ff-res-h" className="ff-sec-h" style={{ margin: 0 }}>موارد الأسرة</h3>
-        {canEdit && !editing && (
-          <button type="button" className="ff-btn-soft"
-                  onClick={() => { setErr(null); setEditing({ id: null, source_kind: 'charity', name: '', relation: '', monthly_amount: '', notes: '' }) }}>+ مورد</button>
-        )}
+        <h3 id="ff-assets-h" className="ff-sec-h" style={{ margin: 0 }}>المساعدات والأملاك</h3>
+        {latest
+          ? <span className="ff-note">حسب آخر دراسة: <Link to={`/social-studies/${latest.id}`}>{fmtYmd(latest.study_ymd)}</Link></span>
+          : canEdit && <Link className="ff-btn-soft" to={`/families/${familyId}/study/new`}>+ دراسة جديدة</Link>}
       </div>
-      {resources.length === 0 && !editing && <p className="ff-empty">ما في مساعدات ثابتة مسجّلة من جمعيات أو أقارب.</p>}
-      {resources.length > 0 && (
-        <table className="rtable" style={{ marginTop: 10 }}>
-          <thead><tr><th>من</th><th>الاسم</th><th>القرابة</th><th>بالشهر</th><th>ملاحظات</th>{canEdit && <th aria-label="إجراءات" />}</tr></thead>
-          <tbody>
-            {resources.map((r) => (
-              <tr key={r.id}>
-                <td data-label="من">{RESOURCE_KINDS[r.source_kind]}</td>
-                <td data-label="الاسم">{r.name}</td>
-                <td data-label="القرابة">{r.relation || '—'}</td>
-                <td data-label="بالشهر" className="num">{fmtAmount(r.monthly_amount)}</td>
-                <td data-label="ملاحظات">{r.notes || '—'}</td>
-                {canEdit && (
-                  <td className="ff-row-actions">
-                    <button type="button" className="ghost" onClick={() => { setErr(null); setEditing({ ...r, monthly_amount: r.monthly_amount == null ? '' : String(Number(r.monthly_amount)), relation: r.relation || '', notes: r.notes || '' }) }}>تعديل</button>
-                    <button type="button" className="ghost" onClick={() => remove(r)}>حذف</button>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot><tr><td colSpan={3}>المجموع</td><td className="num"><b>{fmtAmount(total)}</b></td><td colSpan={canEdit ? 2 : 1} /></tr></tfoot>
-        </table>
-      )}
-      {editing && (
-        <div className="ff-res-row" style={{ marginTop: 12 }}>
-          <div className="field">
-            <label htmlFor="re-k">من</label>
-            <Combobox id="re-k" search={false} value={editing.source_kind} onChange={(v) => setEditing((x) => ({ ...x, source_kind: v }))}
-                      options={Object.entries(RESOURCE_KINDS).map(([value, label]) => ({ value, label }))} />
-          </div>
-          <div className="field"><label htmlFor="re-n">الاسم</label><input id="re-n" value={editing.name} onChange={setF('name')} autoFocus /></div>
-          <div className="field">
-            <label htmlFor="re-r">القرابة</label>
-            <input id="re-r" value={editing.source_kind === 'person' ? editing.relation : ''} disabled={editing.source_kind !== 'person'} onChange={setF('relation')} />
-          </div>
-          <div className="field"><label htmlFor="re-a">المبلغ الشهري</label><input id="re-a" value={editing.monthly_amount} onChange={setF('monthly_amount')} dir="ltr" inputMode="numeric" /></div>
-          <div className="field"><label htmlFor="re-x">ملاحظات</label><input id="re-x" value={editing.notes} onChange={setF('notes')} /></div>
-          <span />
-          <div className="ff-add-row ff-span-all">
-            <button type="button" disabled={busy || !editing.name.trim()} onClick={save}>{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
-            <button type="button" className="ghost" onClick={() => setEditing(null)}>إلغاء</button>
-            {err && <span className="error" role="alert" style={{ margin: 0 }}>{err}</span>}
-          </div>
-        </div>
+      {latest ? (
+        <>
+          <AssetsTables resources={resources} properties={properties} />
+          {canEdit && <p className="ff-note" style={{ marginTop: 12 }}>لتعديلها اعملي <b>دراسة جديدة</b> — بتطلع فيها هالقوائم جاهزة، وبتعدّلي اللي تغيّر.</p>}
+        </>
+      ) : (
+        <p className="ff-empty">ما في دراسة لهالعائلة بعد. المساعدات والأملاك بتنكتب بالدراسة الاجتماعية لما ترجع ورقة اللجنة.</p>
       )}
     </section>
   )
@@ -247,87 +196,17 @@ function StudiesCard({ familyId, studies, canEdit }) {
         ? <p className="ff-empty">ما في دراسة اجتماعية لهالعائلة بعد.{canEdit ? ' ضيفيها لما ترجع ورقة اللجنة.' : ''}</p>
         : (
           <table className="rtable" style={{ marginTop: 10 }}>
-            <thead><tr><th>التاريخ</th><th>السكن</th><th>المريض بحاجة إلى</th><th>اقتراح اللجنة</th><th>النسبة</th></tr></thead>
+            <thead><tr><th>التاريخ</th><th>السكن</th><th>مساعدة الأبناء الساكنين لحالهم</th></tr></thead>
             <tbody>
               {studies.map((s, i) => (
                 <tr key={s.id}>
                   <td data-label="التاريخ"><Link to={`/social-studies/${s.id}`}>{fmtYmd(s.study_ymd)}</Link>{i === 0 && <span className="badge blue" style={{ marginInlineStart: 6 }}>الأحدث</span>}{s.locked_at && <span className="badge" style={{ marginInlineStart: 6 }}>مقفلة</span>}</td>
                   <td data-label="السكن">{HOUSING_OWNERSHIP[s.housing_ownership] || '—'}{s.rent_amount != null && ` · ${fmtAmount(s.rent_amount)}`}</td>
-                  <td data-label="بحاجة إلى">{s.patient_needs || '—'}</td>
-                  <td data-label="الاقتراح">{s.committee_proposal || '—'}</td>
-                  <td data-label="النسبة" className="num">{s.proposed_percentage != null ? <b>{Number(s.proposed_percentage)}%</b> : '—'}</td>
+                  <td data-label="مساعدة الأبناء" className="num">{Number(s.members_support) > 0 ? fmtAmount(s.members_support) : '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>)}
-    </section>
-  )
-}
-
-// ═══ الأملاك — نمط الموارد: إضافة وتعديل وحذف، وكل تغيير بأثر ═══
-function PropertiesCard({ familyId, properties, canEdit, onChanged }) {
-  const dlg = useDialogs()
-  const [editing, setEditing] = useState(null)
-  const [err, setErr] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [kinds, setKinds] = useState(DEFAULT_PROPERTY_KINDS)
-  useEffect(() => { if (editing) api.propertyKinds().then((r) => setKinds(r.kinds)).catch(() => {}) }, [editing])
-  const rentTotal = properties.reduce((s, p) => s + (Number(p.monthly_rent) || 0), 0)
-  const save = async () => {
-    setErr(null); setBusy(true)
-    const body = { kind: editing.kind, ownership: editing.ownership, monthly_rent: parseAmount(editing.monthly_rent), notes: editing.notes }
-    try {
-      if (editing.id) await api.updateFamilyProperty(editing.id, body)
-      else await api.addFamilyProperty(familyId, body)
-      setEditing(null); onChanged()
-    } catch (e) { setErr(e.message) } finally { setBusy(false) }
-  }
-  const remove = async (p) => {
-    if (!await dlg.confirm({ title: 'حذف ملك', body: `حذف «${p.kind}» من أملاك العائلة؟ بيضل مسجّل بسجل التعديلات.`, confirmLabel: 'حذف', danger: true })) return
-    try { await api.deleteFamilyProperty(p.id); onChanged() } catch (e) { await dlg.alert({ title: 'تعذّر الحذف', body: e.message }) }
-  }
-  return (
-    <section className="card" aria-labelledby="ff-prop-h">
-      <div className="ff-sec-row">
-        <h3 id="ff-prop-h" className="ff-sec-h" style={{ margin: 0 }}>الأملاك</h3>
-        {canEdit && !editing && (
-          <button type="button" className="ff-btn-soft"
-                  onClick={() => { setErr(null); setEditing({ id: null, kind: '', ownership: 'owned', monthly_rent: '', notes: '' }) }}>+ ملك</button>
-        )}
-      </div>
-      {properties.length === 0 && !editing && <p className="ff-empty">ما في أملاك مسجّلة.</p>}
-      {properties.length > 0 && (
-        <table className="rtable" style={{ marginTop: 10 }}>
-          <thead><tr><th>النوع</th><th>الملكية</th><th>مأجّر بالشهر</th><th>ملاحظة</th>{canEdit && <th aria-label="إجراءات" />}</tr></thead>
-          <tbody>
-            {properties.map((p) => (
-              <tr key={p.id}>
-                <td data-label="النوع"><b>{p.kind}</b></td>
-                <td data-label="الملكية">{PROPERTY_OWNERSHIP[p.ownership]}</td>
-                <td data-label="مأجّر" className="num">{p.monthly_rent != null ? fmtAmount(p.monthly_rent) : '—'}</td>
-                <td data-label="ملاحظة">{p.notes || '—'}</td>
-                {canEdit && (
-                  <td className="ff-row-actions">
-                    <button type="button" className="ghost" onClick={() => { setErr(null); setEditing({ ...p, monthly_rent: p.monthly_rent == null ? '' : String(Number(p.monthly_rent)), notes: p.notes || '' }) }}>تعديل</button>
-                    <button type="button" className="ghost" onClick={() => remove(p)}>حذف</button>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-          {rentTotal > 0 && <tfoot><tr><td colSpan={2}>إيجار الأملاك (داخل بالدخل)</td><td className="num"><b>{fmtAmount(rentTotal)}</b></td><td colSpan={canEdit ? 2 : 1} /></tr></tfoot>}
-        </table>
-      )}
-      {editing && (
-        <div style={{ marginTop: 12 }}>
-          <PropertyFields idx="e" p={editing} kinds={kinds} set={(k) => (v) => setEditing((x) => ({ ...x, [k]: v?.target ? v.target.value : v }))} />
-          <div className="ff-add-row" style={{ marginTop: 10 }}>
-            <button type="button" disabled={busy || !editing.kind.trim()} onClick={save}>{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
-            <button type="button" className="ghost" onClick={() => setEditing(null)}>إلغاء</button>
-            {err && <span className="error" role="alert" style={{ margin: 0 }}>{err}</span>}
-          </div>
-        </div>
-      )}
     </section>
   )
 }
@@ -339,6 +218,9 @@ const FIELD_LABEL = {
   applicant_phone: 'هاتف مقدّم الطلب', current_address: 'العنوان الحالي', previous_address: 'العنوان السابق',
   phone: 'الهاتف', mobile: 'الجوال', family_card_no: 'رقم البطاقة', family_card_date: 'تاريخ البطاقة',
   civil_registry: 'مكان ورقم القيد', notes: 'ملاحظات',
+  father_status: 'وضع الأب', father_status_year: 'سنة وضع الأب', father_status_notes: 'ملاحظة عن الأب',
+  has_chronic: 'مرض مزمن', chronic_notes: 'وصف المرض', medication_cost: 'كلفة الدوا', has_disability: 'إعاقة',
+  disability_notes: 'وصف الإعاقة', education_level: 'الدراسة', education_notes: 'تفاصيل الدراسة',
   source_kind: 'من', name: 'الاسم', relation: 'القرابة', monthly_amount: 'المبلغ', kind: 'النوع', ownership: 'الملكية',
   monthly_rent: 'الإيجار', study_date: 'تاريخ الدراسة', housing_ownership: 'السكن', rent_amount: 'الإيجار',
   rooms_count: 'الغرف', families_count: 'العائلات بالبيت', house_condition: 'حالة البيت', facilities_condition: 'المنتفعات',
@@ -363,7 +245,8 @@ const showVal = (field, v) => {
   if (v === 'true') return k === 'lives_separately' ? 'منفصل' : 'نعم'
   if (v === 'false') return k === 'lives_separately' ? 'معهم' : 'لا'
   const maps = { housing_ownership: HOUSING_OWNERSHIP, ownership: PROPERTY_OWNERSHIP, source_kind: RESOURCE_KINDS,
-    employment_status: EMPLOYMENT, relation: RELATIONS, house_condition: CONDITIONS, facilities_condition: CONDITIONS,
+    employment_status: EMPLOYMENT, relation: RELATIONS, father_status: FATHER_STATUS, education_level: EDUCATION_LEVELS,
+    has_chronic: { true: 'نعم', false: 'لا' }, has_disability: { true: 'نعم', false: 'لا' }, house_condition: CONDITIONS, facilities_condition: CONDITIONS,
     furniture_condition: CONDITIONS }
   if (maps[k]?.[v]) return maps[k][v]
   if (k === 'marital_status') return MARITAL_STATUS[v]?.m || v
@@ -462,12 +345,6 @@ export default function FamilyDetail() {
   }
 
   const canEdit = role === 'officer'
-  const latest = h.studies?.[0]
-  const numbers = familyNumbers({
-    members: h.members, resources: h.resources || [], properties: h.properties || [],
-    study: latest ? { members: [{ monthly_support: latest.members_support }], housing_ownership: latest.housing_ownership, rent_amount: latest.rent_amount } : null,
-  })
-  const cover = coverFrom({ members: h.members, file_number: h.file_number, serial_no: h.serial_no, opened_at: h.opened_ymd })
 
   return (
     <div className="ff-page">
@@ -592,6 +469,9 @@ export default function FamilyDetail() {
                 <td data-label="الوضع">
                   {maritalOf(m) || '—'}
                   {m.lives_separately && <span className="badge" style={{ marginInlineStart: 6 }}>ساكن لحاله</span>}
+                  {m.has_chronic && <span className="badge warn" style={{ marginInlineStart: 6 }} title={m.chronic_notes || ''}>مرض مزمن</span>}
+                  {m.has_disability && <span className="badge warn" style={{ marginInlineStart: 6 }} title={m.disability_notes || ''}>إعاقة</span>}
+                  {educationText(m) && <div className="ff-note">🎓 {educationText(m)}</div>}
                 </td>
                 <td data-label="الشغل">{workText(m)}</td>
                 <td data-label="الدخل" className="num">
@@ -611,8 +491,7 @@ export default function FamilyDetail() {
         {canEdit && <AddMember familyId={id} members={h.members} onCreated={load} />}
       </div>
 
-      <ResourcesCard familyId={id} resources={h.resources || []} canEdit={canEdit} onChanged={load} />
-      <PropertiesCard familyId={id} properties={h.properties || []} canEdit={canEdit} onChanged={load} />
+      <AssetsCard familyId={id} resources={h.resources || []} properties={h.properties || []} latest={h.studies?.[0]} canEdit={canEdit} />
       <StudiesCard familyId={id} studies={h.studies || []} canEdit={canEdit} />
       <HistoryCard history={h.history || []} />
 
@@ -654,16 +533,6 @@ export default function FamilyDetail() {
       </div>
       </div>
 
-      <aside className="ff-aside" aria-label="ملخص الملف">
-        <CoverCard cover={cover} printTo={`/families/${id}/cover`} />
-        <NumbersCard n={numbers} withRent
-          note={latest ? `حسب أحدث دراسة (${fmtYmd(latest.study_ymd)}): مساعدة الأبناء الساكنين لحالهم والإيجار` : 'بلا دراسة اجتماعية بعد — بدون إيجار ولا مساعدة الأبناء'} />
-        {latest?.proposed_percentage != null && (
-          <div className="card ff-side-card ff-good">
-            <span>النسبة المقترحة بالدراسة</span><b>{Number(latest.proposed_percentage)}%</b>
-          </div>
-        )}
-      </aside>
       </div>
     </div>
   )

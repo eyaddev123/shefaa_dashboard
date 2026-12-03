@@ -3,10 +3,10 @@ import { useDialogs } from '../dialogs.jsx'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, todayLocal, RELATIONS } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
-import { NumbersCard } from '../components/family/FamilyAside.jsx'
+import StudyAssets, { toBody, toDraft } from '../components/family/StudyAssets.jsx'
 import {
-  HOUSING_OWNERSHIP, CONDITIONS, FURNITURE, CHILD_RELATIONS, RESOURCE_KINDS, PROPERTY_OWNERSHIP,
-  ageOf, familyNumbers, fmtAmount, fmtYmd, parseAmount, workText,
+  HOUSING_OWNERSHIP, CONDITIONS, FURNITURE, CHILD_RELATIONS,
+  ageOf, fmtAmount, fmtYmd, parseAmount, workText,
 } from '../family-file.js'
 
 // ═══ الدراسة الاجتماعية — من ورقة لجنة الدراسة ═══
@@ -14,7 +14,6 @@ import {
 // والموظفة تكتب الجديد فقط. كل دراسة لقطةٌ بتاريخها؛ الجديدة لا تمسح القديمة.
 // /families/:id/study/new  ⇒ دراسة جديدة · /social-studies/:sid ⇒ عرض وتعديل
 
-const PCTS = [25, 40, 50, 60, 75, 100]
 // NUMERIC من pg يصل «300000.00» — في الخانة يظهر 300000
 const asField = (v) => (v == null ? '' : /^\d+\.0+$/.test(String(v)) ? String(Number(v)) : String(v))
 const blankStudy = () => ({
@@ -52,6 +51,10 @@ export default function SocialStudy() {
   const [form, setForm] = useState(blankStudy)
   const [people, setPeople] = useState({})          // person_id ⇒ { lives_separately, monthly_support }
   const [smokers, setSmokers] = useState([])
+  // المساعدات والأملاك (study-assets): سطور هالدراسة، وسطور الماضية للمقارنة
+  const [lists, setLists] = useState({ resources: [], properties: [] })
+  const [base, setBase] = useState({ resources: [], properties: [] })
+  const [baseLabel, setBaseLabel] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   const [loadErr, setLoadErr] = useState(null)
@@ -72,9 +75,18 @@ export default function SocialStudy() {
             lives_separately: m.lives_separately, monthly_support: m.monthly_support == null ? '' : String(Number(m.monthly_support)),
           }])))
           setSmokers(s.smoker_ids || [])
+          setLists({ resources: s.resources.map((r) => toDraft(r, 'resource')), properties: s.properties.map((r) => toDraft(r, 'property')) })
+          setBase({ resources: s.base_resources, properties: s.base_properties })
+          const i = (f.studies || []).findIndex((x) => String(x.id) === String(s.id))
+          setBaseLabel(i >= 0 ? f.studies[i + 1]?.study_ymd || null : null)
         } else {
           const f = await api.family(familyParam)
           setFamily(f)
+          // نسخة عن مساعدات وأملاك آخر دراسة — الموظفة تعدّل ما تغيّر
+          setLists({ resources: (f.resources || []).map((r) => toDraft(r, 'resource', { copy: true })),
+            properties: (f.properties || []).map((r) => toDraft(r, 'property', { copy: true })) })
+          setBase({ resources: f.resources || [], properties: f.properties || [] })
+          setBaseLabel(f.studies?.[0]?.study_ymd || null)
           setPeople(Object.fromEntries(f.members.filter(isProductive).map((m) => [String(m.id), {
             lives_separately: !!m.lives_separately, monthly_support: '',
           }])))
@@ -112,15 +124,6 @@ export default function SocialStudy() {
     : family.members.filter(isProductive).map((m) => ({ ...m, id: String(m.id) }))
   const rentApplies = form.housing_ownership === 'rent'
 
-  // الأرقام كما سيراها المجلس: «ساكن لحاله» و«مساعدته» من الدراسة نفسها
-  const membersNow = family.members.map((m) => (people[String(m.id)]
-    ? { ...m, lives_separately: people[String(m.id)].lives_separately } : m))
-  const supportList = Object.values(people).map((p) => ({ monthly_support: p.monthly_support }))
-  const n = familyNumbers({
-    members: membersNow, resources: family.resources || [], properties: family.properties || [],
-    study: { members: supportList, housing_ownership: form.housing_ownership, rent_amount: form.rent_amount },
-  })
-
   const save = async () => {
     setErr(null); setBusy(true)
     const body = {
@@ -132,6 +135,8 @@ export default function SocialStudy() {
         monthly_support: parseAmount(people[m.id]?.monthly_support),
       })),
       smoker_ids: smokers,
+      resources: lists.resources.map((r) => toBody(r, 'resource')),
+      properties: lists.properties.map((r) => toBody(r, 'property')),
     }
     try {
       if (study) await api.updateSocialStudy(study.id, { ...body, version: study.version })
@@ -254,36 +259,12 @@ export default function SocialStudy() {
 
           <section className="card" aria-labelledby="st-3">
             <h3 id="st-3" className="ff-sec-h"><span className="ff-num">3</span>المساعدات والأملاك</h3>
-            <p className="ff-sec-sub">المساعدات والأملاك من ملف العائلة، وما بتنكتب مرّة تانية — بتتعدّل من صفحة الملف</p>
-            <div className="ff-auto-box ff-list">
-              {(family.resources || []).map((r) => (
-                <div key={r.id} className="ff-row-between">
-                  <span>{r.name}{r.relation ? ` — ${r.relation}` : ''} <span className="ff-note">({RESOURCE_KINDS[r.source_kind]})</span></span>
-                  <b dir="ltr">{fmtAmount(r.monthly_amount)}</b>
-                </div>
-              ))}
-              {productive.filter((m) => people[m.id]?.lives_separately && parseAmount(people[m.id]?.monthly_support)).map((m) => (
-                <div key={m.id} className="ff-row-between">
-                  <span>{m.name} — {RELATIONS[m.relation]} (من فوق)</span>
-                  <b dir="ltr">{fmtAmount(parseAmount(people[m.id].monthly_support))}</b>
-                </div>
-              ))}
-              {!(family.resources || []).length && !productive.some((m) => people[m.id]?.lives_separately) &&
-                <span className="ff-note">ما في موارد بالملف</span>}
-            </div>
-            <div className="ff-grid2" style={{ marginTop: 14 }}>
-              <div className="field">
-                <span className="ff-lbl">الأملاك والعقارات</span>
-                <div className="ff-auto-box ff-list">
-                  {(family.properties || []).length === 0 && <span className="ff-note">ما في أملاك بالملف</span>}
-                  {(family.properties || []).map((p) => (
-                    <div key={p.id} className="ff-row-between">
-                      <span><b>{p.kind}</b> — {PROPERTY_OWNERSHIP[p.ownership]}{p.notes ? ` · ${p.notes}` : ''}</span>
-                      {p.monthly_rent != null && <span dir="ltr">مأجّر {fmtAmount(p.monthly_rent)}</span>}
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <p className="ff-sec-sub">
+              بتنكتب هون بالدراسة.{baseLabel && !study && <> <b>جبنالك اللي كان بدراسة {fmtYmd(baseLabel)}</b> — عدّلي اللي تغيّر بس.</>}
+              {baseLabel && study && <> العلامات بالمقارنة مع دراسة {fmtYmd(baseLabel)}.</>}
+            </p>
+            <StudyAssets lists={lists} setLists={setLists} base={base} baseLabel={baseLabel} canEdit={canEdit} />
+            <div className="ff-grid2" style={{ marginTop: 18 }}>
               <div className="field">
                 <span className="ff-lbl" id="st-smk">المدخّنون بالعائلة</span>
                 <div className="ff-seg ff-seg-wrap" role="group" aria-labelledby="st-smk">
@@ -300,47 +281,13 @@ export default function SocialStudy() {
           </section>
 
           <section className="card" aria-labelledby="st-4">
-            <h3 id="st-4" className="ff-sec-h"><span className="ff-num">4</span>رأي لجنة الدراسة</h3>
-            <p className="ff-sec-sub">هاد اللي بيشوفه المجلس جنب الطلب</p>
+            <h3 id="st-4" className="ff-sec-h"><span className="ff-num">4</span>ملاحظات</h3>
             <div className="ff-stack">
-              <div className="field">
-                <label htmlFor="st-need">المريض بحاجة إلى</label>
-                <input id="st-need" value={form.patient_needs} onChange={set('patient_needs')} />
-              </div>
               <div className="field">
                 <label htmlFor="st-more">إضافات أخرى</label>
                 <textarea id="st-more" rows={2} value={form.other_notes} onChange={set('other_notes')} placeholder="أي شي شافته اللجنة وما إله خانة" />
               </div>
-              <div className="field">
-                <label htmlFor="st-prop2">اقتراح اللجنة</label>
-                <textarea id="st-prop2" rows={2} value={form.committee_proposal} onChange={set('committee_proposal')} />
-              </div>
-              <div className="field">
-                <span className="ff-lbl" id="st-pct">النسبة المقترحة</span>
-                <div className="ff-pct">
-                  <div className="ff-seg" role="group" aria-labelledby="st-pct">
-                    {PCTS.map((p) => (
-                      <button key={p} type="button" aria-pressed={form.proposed_percentage === String(p)}
-                              className={form.proposed_percentage === String(p) ? 'on' : ''}
-                              onClick={() => setVal('proposed_percentage')(form.proposed_percentage === String(p) ? '' : String(p))}>{p}%</button>
-                    ))}
-                  </div>
-                  <label className="ff-pct-other">
-                    <span>أو</span>
-                    <input value={PCTS.map(String).includes(form.proposed_percentage) ? '' : form.proposed_percentage}
-                           onChange={set('proposed_percentage')} dir="ltr" inputMode="numeric" aria-label="نسبة أخرى" placeholder="%" />
-                  </label>
-                </div>
-              </div>
               <div className="ff-grid3">
-                <div className="field">
-                  <label htmlFor="st-c1">عضو اللجنة</label>
-                  <input id="st-c1" value={form.committee_member_1} onChange={set('committee_member_1')} />
-                </div>
-                <div className="field">
-                  <label htmlFor="st-c2">عضو اللجنة</label>
-                  <input id="st-c2" value={form.committee_member_2} onChange={set('committee_member_2')} />
-                </div>
                 <div className="field">
                   <label htmlFor="st-date">تاريخ الدراسة</label>
                   <input id="st-date" type="date" value={form.study_date} max={todayLocal()} onChange={set('study_date')} />
@@ -350,14 +297,7 @@ export default function SocialStudy() {
           </section>
         </fieldset>
 
-        <aside className="ff-aside" aria-label="ملخص للمجلس">
-          <NumbersCard n={n} title="ملخص للمجلس" withRent
-            note={`السكن: ${[HOUSING_OWNERSHIP[form.housing_ownership], form.rooms_count && `${form.rooms_count} غرف`, CONDITIONS[form.house_condition] && `حالة ${CONDITIONS[form.house_condition]}`].filter(Boolean).join(' · ') || '—'}`} />
-          {form.proposed_percentage !== '' && (
-            <div className="card ff-side-card ff-good">
-              <span>النسبة المقترحة</span><b>{form.proposed_percentage}%</b>
-            </div>
-          )}
+        <aside className="ff-aside" aria-label="الدراسات السابقة">
           <div className="card ff-side-card">
             <h3>الدراسات السابقة</h3>
             {(family.studies || []).filter((s) => String(s.id) !== String(study?.id)).length === 0
@@ -365,7 +305,7 @@ export default function SocialStudy() {
               : (family.studies || []).filter((s) => String(s.id) !== String(study?.id)).map((s) => (
                 <div key={s.id} className="ff-row-between">
                   <Link to={`/social-studies/${s.id}`}>{fmtYmd(s.study_ymd)}</Link>
-                  <span>{s.proposed_percentage != null ? `${Number(s.proposed_percentage)}%` : '—'}</span>
+                  <span>{HOUSING_OWNERSHIP[s.housing_ownership] || '—'}</span>
                 </div>
               ))}
             {study && <p className="ff-note" style={{ marginTop: 8 }}>أدخلها {study.created_by_name || '—'}{study.updated_by_name ? ` · آخر تعديل ${study.updated_by_name}` : ''}</p>}

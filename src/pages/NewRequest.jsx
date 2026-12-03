@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, AID_TYPES, PARTY_KINDS, RELATIONS, SERVICE_UNITS, fmtMoney } from '../api.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
+import DiscountInput from '../components/DiscountInput.jsx'
 import { useRole } from '../RoleContext.jsx'
 import useDraft, { fmtDraftTime } from '../useDraft.js'
 
@@ -30,6 +31,8 @@ export default function NewRequest() {
   const [quantity, setQuantity] = useState(1)
   const [expectedCost, setExpectedCost] = useState('')
   const [costTouched, setCostTouched] = useState(false)
+  // حسم الطبيب (اختياري): من ورقة التسعيرة — المجلس يقدر يضيفه أو يعدّله عند القرار
+  const [discount, setDiscount] = useState('')
   // الجهة المقترحة: المريض غالباً جاء من المشفى ومعه السعر — تُثبَّت بعد القرار
   const [parties, setParties] = useState([])
   const [partyId, setPartyId] = useState('')
@@ -49,8 +52,8 @@ export default function NewRequest() {
 
   // حفظ تلقائي للمسودة (الملفات لا تُحفظ — يعاد إرفاقها عند الاستعادة)
   const draftState = useMemo(
-    () => ({ familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched, partyId }),
-    [familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched, partyId])
+    () => ({ familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched, partyId, discount }),
+    [familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched, partyId, discount])
   const { savedAt, restored, clearDraft } = useDraft(
     'draft:new-request',
     draftState,
@@ -65,6 +68,7 @@ export default function NewRequest() {
       setExpectedCost(d.expectedCost || '')
       setCostTouched(d.costTouched || false)
       setPartyId(d.partyId || '')
+      setDiscount(d.discount || '')
     },
     (s) => !s.familyId && !s.description.trim() && s.selected.length === 0,
   )
@@ -121,6 +125,7 @@ export default function NewRequest() {
         quantity: Number(quantity) || 1,
         ...(expectedCost ? { expected_cost: Number(expectedCost) } : {}),
         ...(partyId ? { party_id: Number(partyId) } : {}),
+        ...(Number(discount) > 0 ? { provider_discount: Number(discount) } : {}),
       }, files)
       clearDraft()
       navigate(`/requests/${created.id}`)
@@ -243,6 +248,9 @@ export default function NewRequest() {
             </div>
             {expectedCost && <span className="badge blue" style={{ marginBottom: 8 }}>≈ {fmtMoney(expectedCost)}</span>}
           </div>
+          {/* حسم الطبيب: الكلفة فوق هي الكاملة قبل الحسم */}
+          <DiscountInput id="np-disc" cost={expectedCost} value={discount} onChange={setDiscount}
+            hint="إذا الطبيب أو المشفى حسم شي للجمعية، اكتبيه هون. إذا ما بتعرفي، اتركيه — المجلس بيقدر يضيفه." />
         </div>
 
         {/* 4 — المرفقات */}
@@ -267,7 +275,7 @@ export default function NewRequest() {
 
         {/* التقديم */}
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 30 }}>
-          <button type="submit" disabled={busy || !familyId || selected.length === 0} style={{ padding: '12px 32px', fontSize: 15 }}>
+          <button type="submit" disabled={busy || !familyId || selected.length === 0 || (Number(discount) > 0 && !(Number(discount) <= Number(expectedCost)))} style={{ padding: '12px 32px', fontSize: 15 }}>
             {busy ? 'جارٍ التقديم…' : '✓ تقديم الطلب'}
           </button>
           <button type="button" className="ghost" onClick={() => navigate('/requests')}>إلغاء</button>

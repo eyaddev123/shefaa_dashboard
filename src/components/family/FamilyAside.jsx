@@ -1,49 +1,30 @@
-import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { fmtAmount, fmtYmd } from '../../family-file.js'
-import { RELATIONS } from '../../api.js'
 
-// ═══ الغلاف — يتركّب من الأفراد ولا يُكتب ═══
-export function CoverCard({ cover, printTo }) {
+// ═══ وضع العائلة بالأرقام — شريط بصفحة الطلب (حسب آخر دراسة) ═══
+export function FamilyNumbersStrip({ n, study, familyId }) {
+  const items = [
+    ['عدد الأفراد', n.total], ['ساكنين بالبيت', n.living],
+    ['دخل الأسرة الشهري', fmtAmount(n.income)], ['مساعدات من برّا', fmtAmount(n.outside)],
+    ...(n.rent > 0 ? [['الإيجار (بينطرح)', fmtAmount(n.rent)]] : []),
+  ]
   return (
-    <section className="card ff-side-card" aria-labelledby="ff-cover-h">
-      <div className="ff-side-head">
-        <h3 id="ff-cover-h">الغلاف</h3>
-        <span className="ff-tag">يتركّب لحاله</span>
+    <section className="card fns" aria-labelledby="fns-h">
+      <div className="fns-head">
+        <h3 id="fns-h">وضع العائلة بالأرقام</h3>
+        <span className="ff-note">
+          {study
+            ? <>حسب دراسة <Link to={`/social-studies/${study.id}`}>{fmtYmd(study.study_ymd)}</Link></>
+            : <>ما في دراسة بعد — الأرقام من أفراد <Link to={`/families/${familyId}`}>الملف</Link> بس، بلا مساعدات ولا إيجار</>}
+        </span>
       </div>
-      <div className="ff-cover">
-        <div className="ff-cover-top">
-          <span>المسلسل {cover.serial_no || '—'}</span>
-          <span>ملف {cover.file_number || '—'} لعام {cover.year}</span>
+      <div className="fns-row">
+        {items.map(([k, v]) => <div key={k} className="fns-item"><span>{k}</span><b dir="ltr">{v}</b></div>)}
+        <div className="fns-item fns-main">
+          <span>{n.rent > 0 ? 'يبقى للفرد بالشهر' : 'للفرد بالشهر'}</span>
+          <b dir="ltr">{n.perPerson == null ? '—' : fmtAmount(n.perPerson)}</b>
         </div>
-        <dl className="ff-cover-grid">
-          <dt>اسم الزوج</dt><dd>{cover.husband || '—'}</dd>
-          {cover.wives.map((w) => (
-            <Fragment key={w.relation}><dt>{RELATIONS[w.relation]}</dt><dd>{w.name || '—'}</dd></Fragment>
-          ))}
-          <dt>تاريخ الفتح</dt><dd dir="ltr">{fmtYmd(cover.opened_at)}</dd>
-        </dl>
       </div>
-      {printTo && <Link className="ff-btn-ghost" to={printTo} target="_blank" rel="noopener">طباعة الغلاف</Link>}
-    </section>
-  )
-}
-
-// ═══ العائلة بالأرقام ═══
-export function NumbersCard({ n, title = 'العائلة بالأرقام', note, withRent = false }) {
-  return (
-    <section className="card ff-side-card" aria-labelledby="ff-num-h">
-      <h3 id="ff-num-h">{title}</h3>
-      <div className="ff-stat"><span>عدد الأفراد</span><b>{n.total}</b></div>
-      <div className="ff-stat"><span>ساكنين بالبيت</span><b>{n.living}</b></div>
-      <div className="ff-stat"><span>دخل الأسرة الشهري</span><b dir="ltr">{fmtAmount(n.income)}</b></div>
-      <div className="ff-stat"><span>مساعدات من برّا</span><b dir="ltr">{fmtAmount(n.outside)}</b></div>
-      {withRent && n.rent > 0 && <div className="ff-stat"><span>الإيجار</span><b dir="ltr">− {fmtAmount(n.rent)}</b></div>}
-      <div className="ff-stat ff-stat-last">
-        <span>{withRent && n.rent > 0 ? 'يبقى للفرد بالشهر' : 'للفرد بالشهر'}</span>
-        <b dir="ltr" className="ff-accent">{n.perPerson == null ? '—' : fmtAmount(n.perPerson)}</b>
-      </div>
-      {note && <p className="ff-note">{note}</p>}
     </section>
   )
 }

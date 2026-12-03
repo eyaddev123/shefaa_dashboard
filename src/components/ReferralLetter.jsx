@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { PARTY_KINDS, RELATIONS, fmtDate, fmtMoney } from '../api.js'
+import { PARTY_KINDS, RELATIONS, fmtDate, fmtMoney, costSplit } from '../api.js'
 
 // ═══ كتاب التحويل — ورقة A4 يحملها المستفيد إلى الجهة ═══
 // يُرسم دائماً في document.body مخفيّاً، ولا يظهر إلا عند الطباعة: printLetter() تضع على body
@@ -20,6 +20,15 @@ export function printLetter() {
 function coverText(r) {
   const cost = r.expected_cost != null ? fmtMoney(r.expected_cost) : null
   const v = Number(r.decision_value)
+  // حسم الطبيب: الكتاب يذكر الكلفة، والحسم، والمبلغ بعده، وحصّة كلٍّ من الجمعية والمريض
+  const disc = Math.min(Number(r.provider_discount) || 0, Number(r.expected_cost) || 0)
+  if (disc > 0 && cost && ['full_approval', 'percentage', 'fixed_amount'].includes(r.decision_type)) {
+    const sp = costSplit(r.decision_type, r.decision_value, r.expected_cost, disc, r.percentage_basis)
+    return `الكلفة ${cost}، وحسم الطبيب للجمعية ${fmtMoney(disc)}، فيصبح المبلغ ${fmtMoney(sp.cost - disc)}. ` +
+      (sp.patient > 0
+        ? `تتحمّل الجمعية منه ${fmtMoney(sp.charity)}، ويدفع المريض ${fmtMoney(sp.patient)}.`
+        : `تتحمّل الجمعية كامله ${fmtMoney(sp.charity)}.`)
+  }
   if (r.decision_type === 'full_approval')
     return cost ? `تتحمّل الجمعية كامل الكلفة البالغة ${cost}.` : 'تتحمّل الجمعية كامل الكلفة.'
   if (r.decision_type === 'percentage')

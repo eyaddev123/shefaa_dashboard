@@ -4,13 +4,12 @@ import { api, todayLocal, mobileError, cleanMobile } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import useDraft, { fmtDraftTime } from '../useDraft.js'
 import MemberFields, { memberPayload } from '../components/family/MemberFields.jsx'
-import { CoverCard, NumbersCard, SimilarCard } from '../components/family/FamilyAside.jsx'
-import PropertyFields from '../components/family/PropertyFields.jsx'
+import { SimilarCard } from '../components/family/FamilyAside.jsx'
 import Combobox from '../components/Combobox.jsx'
-import { CHILD_RELATIONS, RESOURCE_KINDS, PROPERTY_OWNERSHIP, DEFAULT_PROPERTY_KINDS, ageOf, coverFrom, familyNumbers, firstName, isWife, nextWife, renumberWives } from '../family-file.js'
+import { CHILD_RELATIONS, ageOf, firstName, isWife, nextWife, renumberWives, FATHER_STATUS } from '../family-file.js'
 
 // ═══ فتح ملف عائلة جديد — كل معلومة مرّة واحدة ═══
-// الغلاف ومجاميع الدخل يتركّبان بالجنب؛ اسم الأب والأم للأولاد من الزوج والزوجة؛
+// اسم الأب والأم للأولاد من الزوج والزوجة (الغلاف والمجاميع أُزيلا — study-assets)؛
 // رقم الملف مقترح (التالي) والمسلسل يتبعه ما لم يُغيَّر.
 
 let seq = 0
@@ -23,22 +22,19 @@ const blankMember = (relation) => ({
   employment_status: null, previous_occupation: '', not_working_reason: '', pension_amount: '',
   lives_separately: false, fatherEdited: false, motherEdited: false,
 })
-const blankResource = () => ({ key: key(), source_kind: 'charity', name: '', relation: '', monthly_amount: '', notes: '' })
-const blankProperty = () => ({ key: key(), kind: '', ownership: 'owned', monthly_rent: '', notes: '' })
 const BLANK = () => ({
   form: {
     file_number: '', serial_no: '', serialEdited: false, opened_at: todayLocal(),
     family_card_no: '', family_card_date: '', civil_registry: '',
     current_address: '', previous_address: '', mobile: '', phone: '',
     applicant: 'head', applicant_other: '', applicant_phone: '', notes: '',
+    father_status: '', father_status_year: '', father_status_notes: '',
   },
   members: [blankMember('head'), blankMember('wife_1')],
-  resources: [],
-  properties: [],
 })
 // المسودة «فارغة» ما دام ما في شي كتبته الموظفة (الرقم المقترح والتاريخ لا يُحسبان)
 const isEmptyDraft = (s) =>
-  s.members.every((m) => !m.name.trim()) && s.resources.length === 0 && !(s.properties || []).length &&
+  s.members.every((m) => !m.name.trim()) &&
   !['current_address', 'previous_address', 'mobile', 'phone', 'family_card_no', 'civil_registry', 'notes']
     .some((k) => String(s.form[k] || '').trim())
 
@@ -57,10 +53,8 @@ export default function NewFamily() {
   const [err, setErr] = useState(null)            // { message, field, index }
   const [similar, setSimilar] = useState([])
   const errRef = useRef(null)
-  const { form, members, resources } = state
-  const properties = state.properties || []
-  const [kinds, setKinds] = useState(DEFAULT_PROPERTY_KINDS)
-  useEffect(() => { api.propertyKinds().then((r) => setKinds(r.kinds)).catch(() => {}) }, [])
+  // المساعدات والأملاك صارت بالدراسة (study-assets) — فتح الملف بلاها
+  const { form, members } = state
 
   const { savedAt, restored, clearDraft } = useDraft('draft:new-family-v2', state,
     (d) => setState({ ...BLANK(), ...d }), isEmptyDraft)
@@ -101,8 +95,6 @@ export default function NewFamily() {
     mother_name: m.motherEdited ? m.mother_name : autoMother,
   })
   const effMembers = members.map(effective)
-  const numbers = familyNumbers({ members: effMembers.filter((m) => m.name.trim()), resources, properties })
-  const cover = coverFrom({ members: effMembers, ...form })
 
   const setForm = (k) => (e) => {
     const v = e.target.value
@@ -134,17 +126,6 @@ export default function NewFamily() {
     return { ...s, members: [...s.members.slice(0, at), blankMember(rel), ...s.members.slice(at)] }
   })
   const removeMember = (k) => setState((s) => ({ ...s, members: renumberWives(s.members.filter((m) => m.key !== k)) }))
-  const setResource = (k, field) => (e) => setState((s) => ({
-    ...s, resources: s.resources.map((r) => (r.key === k ? { ...r, [field]: e.target.value } : r)),
-  }))
-  const addResource = () => setState((s) => ({ ...s, resources: [...s.resources, blankResource()] }))
-  const removeResource = (k) => setState((s) => ({ ...s, resources: s.resources.filter((r) => r.key !== k) }))
-  const setProperty = (k, field) => (v) => setState((s) => ({
-    ...s, properties: (s.properties || []).map((p) => (p.key === k ? { ...p, [field]: v?.target ? v.target.value : v } : p)),
-  }))
-  const addProperty = () => setState((s) => ({ ...s, properties: [...(s.properties || []), blankProperty()] }))
-  const removeProperty = (k) => setState((s) => ({ ...s, properties: (s.properties || []).filter((p) => p.key !== k) }))
-
   const canAddWife = !!nextWife(members)
   const wifeNames = effMembers.filter((m) => isWife(m.relation) && m.name.trim()).map((m) => firstName(m.name))
   const applicantOptions = effMembers.filter((m) => m.name.trim() && isAdult(m))
@@ -172,13 +153,10 @@ export default function NewFamily() {
         current_address: form.current_address, previous_address: form.previous_address,
         mobile: cleanMobile(form.mobile), phone: form.phone,
         applicant_name: applicantName || null, applicant_phone: form.applicant_phone, notes: form.notes,
+        father_status: form.father_status || null,
+        father_status_year: form.father_status && form.father_status !== 'present' && form.father_status_year ? Number(form.father_status_year) : null,
+        father_status_notes: form.father_status && form.father_status !== 'present' ? form.father_status_notes || null : null,
         members: rows.map(memberPayload),
-        resources: resources.filter((r) => r.name.trim()).map((r) => ({
-          source_kind: r.source_kind, name: r.name, relation: r.relation, monthly_amount: r.monthly_amount, notes: r.notes,
-        })),
-        properties: properties.filter((p) => p.kind.trim()).map((p) => ({
-          kind: p.kind, ownership: p.ownership, monthly_rent: p.monthly_rent, notes: p.notes,
-        })),
       }
       const created = await api.addFamily(body)
       clearDraft()
@@ -203,7 +181,7 @@ export default function NewFamily() {
           <p className="subtitle" style={{ margin: 0 }}><Link className="plain" to="/families">ملفات العائلات</Link> ‹ ملف جديد</p>
           <h2 style={{ margin: '2px 0 0' }}>فتح ملف عائلة جديد</h2>
           <p className="subtitle" style={{ margin: 0 }}>
-            اكتبي كل معلومة مرّة وحدة — الغلاف والمجاميع بيطلعوا لحالهم
+            اكتبي كل معلومة مرّة وحدة
             {savedAt && !restored && <span className="draft-saved" style={{ marginInlineStart: 10 }}>يُحفظ تلقائياً ✓ {fmtDraftTime(savedAt)}</span>}
           </p>
         </div>
@@ -251,6 +229,23 @@ export default function NewFamily() {
                 <label htmlFor="ff-reg">مكان ورقم القيد</label>
                 <input id="ff-reg" value={form.civil_registry} onChange={setForm('civil_registry')} placeholder="مثال: داريا — 1245" />
               </div>
+              {/* وضع الأب: على العائلة — بأغلب حالات الوفاة أو الغياب الأب مو مسجّل بالأفراد */}
+              <div className={`field ${fieldErr('father_status')}`}>
+                <label htmlFor="ff-fst">وضع الأب</label>
+                <Combobox id="ff-fst" search={false} placeholder="— مو محدّد —" value={form.father_status}
+                          onChange={(v) => setForm('father_status')({ target: { value: v } })}
+                          options={Object.entries(FATHER_STATUS).map(([v, t]) => ({ value: v, label: t }))} />
+              </div>
+              {form.father_status && form.father_status !== 'present' && <>
+                <div className={`field ${fieldErr('father_status_year')}`}>
+                  <label htmlFor="ff-fsy">من سنة</label>
+                  <input id="ff-fsy" value={form.father_status_year} onChange={setForm('father_status_year')} dir="ltr" inputMode="numeric" maxLength={4} />
+                </div>
+                <div className="field ff-span2">
+                  <label htmlFor="ff-fsn">ملاحظة عن الأب</label>
+                  <input id="ff-fsn" value={form.father_status_notes} onChange={setForm('father_status_notes')} placeholder="مثلاً: توفّي بحادث" maxLength={300} />
+                </div>
+              </>}
             </div>
           </section>
 
@@ -324,24 +319,10 @@ export default function NewFamily() {
             </div>
           </section>
 
-          <section className="card" aria-labelledby="ff-s4">
-            <h3 id="ff-s4" className="ff-sec-h"><span className="ff-num">4</span>موارد الأسرة</h3>
-            <p className="ff-sec-sub">أي مساعدة ثابتة بتجي العائلة من جمعية أو من قريب — بتنحسب بالمجموع وبتطلع بالدراسة لحالها</p>
-            <ResourcesEditor resources={resources} onChange={setResource} onRemove={removeResource} />
-            <button type="button" className="ff-btn-soft" onClick={addResource}>+ مورد</button>
-          </section>
-
-          <section className="card" aria-labelledby="ff-s4b">
-            <h3 id="ff-s4b" className="ff-sec-h"><span className="ff-num">5</span>الأملاك</h3>
-            <p className="ff-sec-sub">بيت، محل، أرض… ملك إله أو لسا مع الورثة. وإذا مأجّر، إيجاره بيدخل بدخل العائلة</p>
-            <PropertiesEditor properties={properties} kinds={kinds} onChange={setProperty} onRemove={removeProperty} />
-            <button type="button" className="ff-btn-soft" onClick={addProperty}>+ ملك</button>
-          </section>
-
           <section className="card ff-cta" aria-labelledby="ff-s5">
             <div>
-              <h3 id="ff-s5" className="ff-sec-h"><span className="ff-num">6</span>الدراسة الاجتماعية</h3>
-              <p className="ff-sec-sub" style={{ margin: 0 }}>السكن، الأولاد المنتجون، الأملاك، واقتراح لجنة الدراسة. تنضاف هلق أو بعدين من صفحة الملف</p>
+              <h3 id="ff-s5" className="ff-sec-h"><span className="ff-num">4</span>الدراسة الاجتماعية</h3>
+              <p className="ff-sec-sub" style={{ margin: 0 }}>السكن، الأولاد المنتجون، المساعدات والأملاك، واقتراح لجنة الدراسة. تنضاف هلق أو بعدين من صفحة الملف</p>
             </div>
             <button type="button" disabled={busy} onClick={() => submit(true)}>حفظ ومتابعة للدراسة ←</button>
           </section>
@@ -351,66 +332,12 @@ export default function NewFamily() {
           </div>
         </div>
 
-        <aside className="ff-aside" aria-label="ملخص الملف">
-          <CoverCard cover={cover} />
-          <NumbersCard n={numbers}
-            note={[numbers.pensions > 0 && 'الدخل فيه رواتب تقاعدية', numbers.propertyRent > 0 && 'وإيجار أملاك',
-              members.some((m) => m.lives_separately) && 'الساكن لحاله ما بينحسب أجره — بتحدّد الدراسة قدّيش بيساعد']
-              .filter(Boolean).join(' · ') || null} />
-          <SimilarCard items={similar} />
-        </aside>
+        {similar.length > 0 && (
+          <aside className="ff-aside" aria-label="تنبيه">
+            <SimilarCard items={similar} />
+          </aside>
+        )}
       </div>
     </div>
   )
 }
-
-// موارد قابلة للتعديل — للفتح (حالة محلّية)
-export function ResourcesEditor({ resources, onChange, onRemove }) {
-  if (resources.length === 0) return <p className="ff-empty">ما في موارد — اضغطي «+ مورد» إذا العائلة بتاخد مساعدة ثابتة</p>
-  return (
-    <div className="ff-resources">
-      {resources.map((r, i) => (
-        <div key={r.key} className="ff-res-row">
-          <div className="field">
-            <label htmlFor={`r${i}-k`}>من</label>
-            <Combobox id={`r${i}-k`} search={false} value={r.source_kind} onChange={(v) => onChange(r.key, 'source_kind')({ target: { value: v } })}
-                      options={Object.entries(RESOURCE_KINDS).map(([value, label]) => ({ value, label }))} />
-          </div>
-          <div className="field">
-            <label htmlFor={`r${i}-n`}>الاسم</label>
-            <input id={`r${i}-n`} value={r.name} onChange={onChange(r.key, 'name')} />
-          </div>
-          <div className="field">
-            <label htmlFor={`r${i}-r`}>القرابة</label>
-            <input id={`r${i}-r`} value={r.source_kind === 'person' ? r.relation || '' : ''} disabled={r.source_kind !== 'person'}
-                   onChange={onChange(r.key, 'relation')} placeholder={r.source_kind === 'person' ? 'أخو الزوج…' : '—'} />
-          </div>
-          <div className="field">
-            <label htmlFor={`r${i}-a`}>المبلغ الشهري</label>
-            <input id={`r${i}-a`} value={r.monthly_amount ?? ''} onChange={onChange(r.key, 'monthly_amount')} dir="ltr" inputMode="numeric" />
-          </div>
-          <div className="field">
-            <label htmlFor={`r${i}-x`}>ملاحظات</label>
-            <input id={`r${i}-x`} value={r.notes || ''} onChange={onChange(r.key, 'notes')} />
-          </div>
-          <button type="button" className="ff-icon-btn" onClick={() => onRemove(r.key)} aria-label="حذف المورد">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
-          </button>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-// الأملاك قابلة للتعديل — للفتح (حالة محلّية). النوع والملكية قائمتان، و«نوع آخر…» أسفل قائمة النوع
-export function PropertiesEditor({ properties, kinds, onChange, onRemove }) {
-  if (properties.length === 0) return <p className="ff-empty">ما في أملاك — اضغطي «+ ملك» إذا العائلة بتملك بيت أو محل أو أرض</p>
-  return (
-    <div className="ff-resources">
-      {properties.map((p, i) => (
-        <PropertyFields key={p.key} idx={i} p={p} kinds={kinds} set={(field) => onChange(p.key, field)} onRemove={() => onRemove(p.key)} />
-      ))}
-    </div>
-  )
-}
-

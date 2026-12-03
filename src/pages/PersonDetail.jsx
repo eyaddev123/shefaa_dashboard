@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, RELATIONS, STATUSES, MARITAL_STATUS, maritalLabel, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import { isReadOnly } from '../permissions.js'
-import { EMPLOYMENT, NOT_WORKING_REASONS, workText, fmtAmount } from '../family-file.js'
+import { EMPLOYMENT, NOT_WORKING_REASONS, workText, fmtAmount, EDUCATION_LEVELS, educationText } from '../family-file.js'
+import { CaseDetailFields, caseDetailPayload } from '../components/family/MemberFields.jsx'
 import Combobox from '../components/Combobox.jsx'
 
 function statusBadge(status) {
@@ -31,6 +32,10 @@ function EditForm({ person, onSaved, onCancel }) {
     employment_status: person.employment_status || null, previous_occupation: person.previous_occupation || '',
     not_working_reason: person.not_working_reason || '',
     pension_amount: person.pension_amount == null ? '' : String(Number(person.pension_amount)),
+    education_level: person.education_level || '', education_notes: person.education_notes || '',
+    has_chronic: !!person.has_chronic, chronic_notes: person.chronic_notes || '',
+    medication_cost: person.medication_cost == null ? '' : String(Number(person.medication_cost)),
+    has_disability: !!person.has_disability, disability_notes: person.disability_notes || '',
   }
   const [form, setForm] = useState(blank)
   const [err, setErr] = useState(null)
@@ -61,6 +66,7 @@ function EditForm({ person, onSaved, onCancel }) {
         not_working_reason: form.not_working_reason || null,
         pension_amount: form.pension_amount !== '' ? Number(String(form.pension_amount).replace(/[,\s]/g, '')) : null,
         lives_separately: child ? !!form.lives_separately : false,
+        ...caseDetailPayload(form),
       }
       const updated = await api.updatePerson(person.id, body)
       onSaved(updated)
@@ -135,6 +141,9 @@ function EditForm({ person, onSaved, onCancel }) {
         )}
         <div className="field"><label htmlFor="pe-pen">راتب تقاعدي / معونة</label><input id="pe-pen" value={form.pension_amount} onChange={set('pension_amount')} dir="ltr" inputMode="numeric" /></div>
         <div className="field"><label>الرقم الوطني</label><input value={form.national_id} onChange={set('national_id')} dir="ltr" /></div>
+      </div>
+      <div className="pe-case">
+        <CaseDetailFields m={form} id={(k) => `pe-${k}`} onChange={(k, v) => setForm((f) => ({ ...f, [k]: v }))} />
       </div>
       {child && (
         <label className="ff-check" style={{ marginBottom: 8 }}>
@@ -213,6 +222,13 @@ export default function PersonDetail() {
         )}
         {p.is_head && <> · <span className="badge blue">رب العائلة</span></>}
       </p>
+      {(p.has_chronic || p.has_disability || educationText(p)) && (
+        <p className="pe-facts">
+          {p.has_chronic && <span className="badge warn">مرض مزمن{p.chronic_notes && `: ${p.chronic_notes}`}{Number(p.medication_cost) > 0 && ` · دوا ${fmtAmount(p.medication_cost)} بالشهر`}</span>}
+          {p.has_disability && <span className="badge warn">إعاقة{p.disability_notes && `: ${p.disability_notes}`}</span>}
+          {educationText(p) && <span className="badge">🎓 {educationText(p)}</span>}
+        </p>
+      )}
       {p.notes && <p className="note-line">📝 {p.notes}</p>}
 
       {editing && (
@@ -292,8 +308,8 @@ export default function PersonDetail() {
               {p.edit_history.map((h) => (
                 <tr key={h.id}>
                   <td>{FIELD_LABELS[h.field] || h.field}</td>
-                  <td className="muted">{h.old_value ?? '—'}</td>
-                  <td>{h.new_value ?? '—'}</td>
+                  <td className="muted">{histVal(h.field, h.old_value)}</td>
+                  <td>{histVal(h.field, h.new_value)}</td>
                   <td>{h.changed_by_name || '—'}</td>
                   <td>{fmtDateTime(h.changed_at)}</td>
                 </tr>
@@ -314,4 +330,13 @@ const FIELD_LABELS = {
   national_id: 'الرقم الوطني', notes: 'ملاحظات',
   workplace: 'مكان العمل', lives_separately: 'ساكن لحاله', employment_status: 'الشغل',
   previous_occupation: 'كان يعمل', not_working_reason: 'سبب عدم العمل', pension_amount: 'الراتب التقاعدي',
+  has_chronic: 'مرض مزمن', chronic_notes: 'وصف المرض', medication_cost: 'كلفة الدوا', has_disability: 'إعاقة',
+  disability_notes: 'وصف الإعاقة', education_level: 'الدراسة', education_notes: 'تفاصيل الدراسة',
+}
+const histVal = (f, v) => {
+  if (v == null || v === '') return '—'
+  if (f === 'education_level') return EDUCATION_LEVELS[v] || v
+  if (v === 'true') return 'نعم'
+  if (v === 'false') return 'لا'
+  return v
 }
