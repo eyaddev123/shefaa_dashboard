@@ -93,9 +93,10 @@ export default function Families() {
           </thead>
           <tbody>
             {visible.map((h) => (
-              <tr key={h.id} className="clickable" onClick={() => navigate(`/families/${h.id}`)}>
+              <tr key={h.id} className="clickable" onClick={() => navigate(`/families/${h.merged_into || h.id}`)}>
                 <td className="num">{h.file_number}</td>
-                <td>{h.head_name}</td>
+                {/* المدموج يظهر بالبحث برقمه وحده (family-merge) ويوصل للملف الباقي */}
+                <td>{h.merged_into ? <span className="badge">مدموج في ملف {h.merged_into_file}</span> : h.head_name}</td>
                 <td>{h.current_address || '—'}</td>
                 <td className="num" dir="ltr">{h.mobile || '—'}</td>
                 <td>{fmtDate(h.opened_at)}</td>

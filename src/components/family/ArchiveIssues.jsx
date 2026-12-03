@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, todayLocal, MARITAL_STATUS } from '../../api.js'
 import { useDialogs } from '../../dialogs.jsx'
 
 // ═══ ملاحظات الأرشيف داخل ملف العائلة (فرع family-issues، 2026-12-01) ═══
 // ما وُجد ناقصاً أو غير صحيح في الورق عند نقله، للملف وأفراده (لا الطلبات القديمة).
 // «صحّح» يفتح الحقل المعنيّ وحده، والخادم يُغلق الملاحظة حين يتغيّر الحقل؛
-// «راجعتها» يُغلقها بلا تعديل (ما لا حقل له، أو الأرشيف فيه صحيح). كلّ إغلاقٍ بسجلّ التعديلات.
+// «ما في شي يتصحّح» يُغلقها بلا تعديل (ما لا حقل له، أو الأرشيف فيه صحيح). كلّ إغلاقٍ بسجلّ التعديلات.
+// «ملف مكرّر»: «قارن وادمج» يفتح شاشة الدمج (FamilyMerge.jsx)، و«مو مكرّر» يُغلقها (2026-12-03:
+// «شو يعني راجعتها؟ خليه يفتح واجهة مراجعة ويدمج»).
 
 const FIX = {
   mobile: { label: 'رقم الجوال', dir: 'ltr', inputMode: 'tel', hint: '10 أرقام تبدأ بـ 09.' },
@@ -39,9 +42,13 @@ const shortMsg = (m) => (m || '').split(' — ')[0]
 const titleOf = (iss) => (iss.code === 'duplicate_marker' ? 'ملف مكرّر في الأرشيف الورقي' : iss.label)
 const textOf = (iss) => {
   if (iss.code !== 'duplicate_marker') return shortMsg(iss.message)
-  if (iss.ref_file) return `مكتوبٌ في الأرشيف الورقي أنّ هذا الملف مكرّر عن ملف ${iss.ref_file}. قارِن الملفين، ثمّ أغلق الملاحظة.`
-  return `مكتوبٌ بجانبه في الأرشيف الورقي: «${iss.archive_note || '—'}». راجِعه، ثمّ أغلق الملاحظة.`
+  if (iss.ref_file) return `مكتوبٌ في الأرشيف الورقي أنّ هذا الملف مكرّر عن ملف ${iss.ref_file}. قارِن الملفين وادمجهما.`
+  return `مكتوبٌ بجانبه في الأرشيف الورقي: «${iss.archive_note || '—'}». ابحث عن الملف الأصلي وادمجهما.`
 }
+const isDup = (iss) => iss.code === 'duplicate_marker'
+// شاشة الدمج — بالملف الأصلي إن كان رقمه معروفاً
+export const mergeHref = (familyId, iss) => `/families/${familyId}/merge${iss.ref_family_id ? `?with=${iss.ref_family_id}` : ''}`
+const DONE_LABEL = 'ما في شي يتصحّح'
 // رابط الملف الأصلي في تبويبٍ جديد — تبقى الصفحة (والنافذة) كما هي
 const RefLink = ({ iss }) => (iss.ref_family_id
   ? <a className="ai-ref" href={`/families/${iss.ref_family_id}`} target="_blank" rel="noreferrer">افتح ملف {iss.ref_file} ↗</a>
@@ -127,7 +134,7 @@ function FixDialog({ h, iss, onClose, onSaved }) {
   )
 }
 
-function IssueRow({ iss, canEdit, onFix, onDone, busy }) {
+function IssueRow({ iss, familyId, canEdit, onFix, onDone, busy }) {
   return (
     <li className="ai-row">
       <div className="ai-text">
@@ -141,8 +148,11 @@ function IssueRow({ iss, canEdit, onFix, onDone, busy }) {
       {canEdit && (
         <div className="ai-actions">
           {iss.fix_field && <button type="button" className="ff-btn-soft" onClick={onFix}>صحّح</button>}
+          {isDup(iss) && <Link className="ff-btn-primary ai-merge" to={mergeHref(familyId, iss)}>قارن وادمج</Link>}
           <button type="button" className="ghost ai-done" disabled={busy} onClick={onDone}
-                  title="إغلاق الملاحظة بلا تعديل: راجعتها ولا شيء يُصلَح فيها، أو الأرشيف صحيح">راجعتها</button>
+                  title={isDup(iss) ? 'قارنتِ الملفين وطلع مو مكرّر: أغلقي الملاحظة بلا دمج' : 'إغلاق الملاحظة بلا تعديل: ما فيها شي يتصحّح، أو الأرشيف صحيح'}>
+            {isDup(iss) ? 'مو مكرّر' : DONE_LABEL}
+          </button>
         </div>
       )}
     </li>
@@ -297,11 +307,12 @@ function FixAllDialog({ h, onClose, onChanged }) {
                 <label key={ikey(iss)} className="ai-all-row ai-all-done">
                   <span className="ai-all-k">
                     <span className="ai-label">{titleOf(iss)}</span>
-                    <span className="ai-msg">{textOf(iss)} <RefLink iss={iss} /></span>
+                    <span className="ai-msg">{textOf(iss)} <RefLink iss={iss} />
+                      {isDup(iss) && <> <Link className="ai-ref" to={mergeHref(h.id, iss)}>قارن وادمج ←</Link></>}</span>
                   </span>
                   <span className="ai-all-v ai-check">
                     <input type="checkbox" checked={!!done[ikey(iss)]} onChange={(e) => setDone((x) => ({ ...x, [ikey(iss)]: e.target.checked }))} />
-                    راجعتها، أغلق الملاحظة
+                    {isDup(iss) ? 'مو مكرّر، أغلق الملاحظة' : `${DONE_LABEL}، أغلق الملاحظة`}
                   </span>
                 </label>
               ))}
@@ -344,7 +355,7 @@ export default function ArchiveIssues({ h, canEdit, onChanged }) {
     finally { setBusyKey(null) }
   }
   const row = (iss) => (
-    <IssueRow key={key(iss)} iss={iss} canEdit={canEdit} busy={busyKey === key(iss)}
+    <IssueRow key={key(iss)} iss={iss} familyId={h.id} canEdit={canEdit} busy={busyKey === key(iss)}
               onFix={() => setFixing(iss)} onDone={() => done(iss)} />
   )
 
@@ -358,7 +369,7 @@ export default function ArchiveIssues({ h, canEdit, onChanged }) {
       </div>
       <p className="ff-note">
         ما وُجد ناقصاً أو غير صحيح في الورق عند نقله إلى النظام.
-        {canEdit && ' صحّح الحقل فتُغلق الملاحظة، أو اضغط «راجعتها» إن لم يكن فيها ما يُصلَح.'}
+        {canEdit && ' صحّح الحقل فتُغلق الملاحظة، أو اضغط «ما في شي يتصحّح» إن لم يكن فيها ما يُصلَح. والملف المكرّر: «قارن وادمج».'}
       </p>
       {needs.length > 0 && <ul className="ai-list">{needs.map(row)}</ul>}
       {info.length > 0 && (

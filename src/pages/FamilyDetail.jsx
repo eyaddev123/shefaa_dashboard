@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, RELATIONS, STATUSES, MARITAL_STATUS, fmtDate, fmtDateTime, fmtMoney, todayLocal, cleanMobile } from '../api.js'
 import MemberFields, { memberPayload } from '../components/family/MemberFields.jsx'
 import { CoverCard, NumbersCard } from '../components/family/FamilyAside.jsx'
@@ -389,7 +389,17 @@ function HistoryCard({ history }) {
                 {x.action === 'update' && <>
                   {x.subject && <b>{x.subject} · </b>}{x.entity === 'family' && <b>بيانات الملف · </b>}
                   {fieldLabel(x.field)}: <span className="ff-old">{showVal(x.field, x.old_value)}</span> ← <b>{showVal(x.field, x.new_value)}</b>
-                  {x.field === 'data_issue' && x.reason && <> — {x.reason}</>}
+                  {x.reason && <> — {x.reason}</>}
+                </>}
+                {x.action === 'merge' && <>
+                  <b className="fm-hist">دمج</b>{' '}
+                  {x.entity === 'person'
+                    ? <>{x.subject}{x.field === 'relation'
+                        ? <> نُقل: <span className="ff-old">{showVal('relation', x.old_value)}</span> ← <b>{showVal('relation', x.new_value)}</b></>
+                        : <>: <span className="ff-old">{x.old_value}</span> ← <b>{x.new_value}</b></>}</>
+                    : x.field === 'request_no'
+                      ? <><span className="ff-old">{x.old_value}</span> ← <b>{x.new_value}</b></>
+                      : <>{x.subject}: {x.new_value}{x.reason && <> — السبب: {x.reason}</>}</>}
                 </>}
               </span>
             </li>
@@ -414,6 +424,7 @@ export default function FamilyDetail() {
   const [revoking, setRevoking] = useState(null)
   const [confirming, setConfirming] = useState(false)
 
+  const [params] = useSearchParams()
   const load = useCallback(() => api.family(id).then(setH), [id])
   const loadStanding = useCallback(
     () => api.standingApprovals(id).then((r) => {
@@ -422,7 +433,11 @@ export default function FamilyDetail() {
     }).catch(() => {}), [id])
   useEffect(() => { load(); loadStanding() }, [load, loadStanding])
 
-  if (!h) return <p className="empty">جارٍ التحميل…</p>
+  // ملفٌ مدموج: يحوّل إلى الملف الباقي، ويقول من أين جاء (family-merge)
+  useEffect(() => {
+    if (h?.merged_into) navigate(`/families/${h.merged_into}?from=${encodeURIComponent(h.file_number)}`, { replace: true })
+  }, [h?.merged_into]) // eslint-disable-line
+  if (!h || h.merged_into) return <p className="empty">جارٍ التحميل…</p>
 
   // الاعتماد الفعّال واحد بحكم الفهرس الفريد الجزئي؛ الباقي تاريخ.
   // المعلّق فعّال لكنه ينتظر تأكيد المدير المسؤول.
@@ -484,6 +499,11 @@ export default function FamilyDetail() {
 
       <div className="ff-layout">
       <div className="ff-main">
+
+      {params.get('merged') && (
+        <p className="fm-banner" role="status">✓ اندمج ملف {params.get('merged')} بهاد الملف. رقمه صار يوصل لهون.</p>)}
+      {params.get('from') && (
+        <p className="fm-banner" role="status">ملف {params.get('from')} مدموج بهاد الملف — وصلتِ لهون منه.</p>)}
 
       <ArchiveIssues h={h} canEdit={canEdit} onChanged={load} />
 
@@ -614,6 +634,16 @@ export default function FamilyDetail() {
       <ResourcesCard familyId={id} resources={h.resources || []} canEdit={canEdit} onChanged={load} />
       <PropertiesCard familyId={id} properties={h.properties || []} canEdit={canEdit} onChanged={load} />
       <StudiesCard familyId={id} studies={h.studies || []} canEdit={canEdit} />
+      {h.merged_from?.length > 0 && (
+        <section className="card" aria-labelledby="fm-from-h">
+          <h3 id="fm-from-h" className="ff-sec-h">ملفات مدموجة بهاد الملف</h3>
+          <ul className="fm-from">
+            {h.merged_from.map((m) => (
+              <li key={m.id}><b>ملف {m.file_number}</b> · {fmtDateTime(m.merged_at)} · {m.merged_by_name || '—'}
+                {m.reason && <span className="ff-note"> — {m.reason}</span>}</li>
+            ))}
+          </ul>
+        </section>)}
       <HistoryCard history={h.history || []} />
 
       <div className="card">

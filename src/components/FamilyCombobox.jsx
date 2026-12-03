@@ -8,7 +8,7 @@ import { api } from '../api.js'
 // تُجلب عند بلوغ آخرها (تمريراً أو بالسهم) أو بزرّ «عرض ٢٠ أخرى».
 // value = { id, file_number, head_name } أو null. onChange يستقبل نفس الشكل.
 
-export default function FamilyCombobox({ value, onChange, autoFocus }) {
+export default function FamilyCombobox({ value, onChange, autoFocus, excludeId, placeholder }) {
   const [text, setText] = useState('')
   const [results, setResults] = useState([])
   const [hasMore, setHasMore] = useState(false)
@@ -117,18 +117,21 @@ export default function FamilyCombobox({ value, onChange, autoFocus }) {
     setOpen(false); setActive(-1)
   }
 
+  // excludeId: ملفٌ لا يُعرض (شاشة الدمج لا تعرض الملف نفسه)
+  const shown = excludeId == null ? results : results.filter((f) => String(f.id) !== String(excludeId))
+
   const onKey = (e) => {
-    if (!open || results.length === 0) return
+    if (!open || shown.length === 0) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setActive((a) => {
-        const next = Math.min(a + 1, results.length - 1)
-        if (next === results.length - 1) loadMore()  // بلغ الآخر — هات المزيد
+        const next = Math.min(a + 1, shown.length - 1)
+        if (next === shown.length - 1) loadMore()  // بلغ الآخر — هات المزيد
         return next
       })
     }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
-    else if (e.key === 'Enter') { e.preventDefault(); if (active >= 0) pick(results[active]) }
+    else if (e.key === 'Enter') { e.preventDefault(); if (active >= 0) pick(shown[active]) }
     else if (e.key === 'Escape') { setOpen(false) }
   }
 
@@ -143,13 +146,13 @@ export default function FamilyCombobox({ value, onChange, autoFocus }) {
         value={text} autoFocus={autoFocus} autoComplete="off" dir="rtl"
         onChange={(e) => { setText(e.target.value); if (value) onChange(null) }}
         onMouseDown={openList} onKeyDown={onKey}
-        placeholder="ابحث بالاسم أو رقم الملف أو الهاتف…"
+        placeholder={placeholder || 'ابحث بالاسم أو رقم الملف أو الهاتف…'}
         role="combobox" aria-expanded={open} aria-autocomplete="list" />
       {open && (
         <ul className="combobox-list" role="listbox" ref={listRef} onScroll={onScroll}>
           {loading && <li className="empty">جارٍ البحث…</li>}
-          {!loading && results.length === 0 && <li className="empty">لا نتائج</li>}
-          {!loading && results.map((fam, i) => (
+          {!loading && shown.length === 0 && <li className="empty">لا نتائج</li>}
+          {!loading && shown.map((fam, i) => (
             <li key={fam.id} role="option" aria-selected={i === active} data-i={i}
                 className={i === active ? 'active' : ''}
                 onMouseDown={(e) => { e.preventDefault(); pick(fam) }}

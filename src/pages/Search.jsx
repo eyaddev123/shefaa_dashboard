@@ -70,9 +70,11 @@ export default function Search() {
             <thead><tr><th>رقم الملف</th><th>رب العائلة</th><th>مقدّم الطلب</th><th>الجوال</th><th>العنوان</th></tr></thead>
             <tbody>
               {results.families.map((f) => (
-                <tr key={f.id} className="clickable" onClick={() => navigate(`/families/${f.id}`)}>
+                <tr key={f.id} className="clickable" onClick={() => navigate(`/families/${f.merged_into || f.id}`)}>
                   <td className="num">{f.file_number}</td>
-                  <td style={{ fontWeight: 700 }}>{f.head_name}</td>
+                  <td style={{ fontWeight: 700 }}>
+                    {f.merged_into ? <span className="badge">مدموج في ملف {f.merged_into_file}</span> : f.head_name}
+                  </td>
                   <td>{f.applicant_name || '—'}</td>
                   <td className="num" dir="ltr">{f.mobile || f.phone || '—'}</td>
                   <td>{f.current_address || '—'}</td>
