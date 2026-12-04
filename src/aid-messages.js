@@ -4,7 +4,7 @@ import { costSplit, fmtMoney } from './api.js'
 // قرار المستخدم 2026-12-03: لا «ساعدناك بـ50%». المريض يهمّه شي واحد: قدّيش باقي عليه يدفع من الكلفة كلها.
 export function aidDecisionMessage(r) {
   const head = 'السلام عليكم، جمعية الشفاء الخيرية.\n'
-  const ref = `طلبكم رقم ${r.request_no} (ملف ${r.file_number})`
+  const ref = `طلبكم رقم ${r.id}`
   if (r.decision_type === 'rejected') return head + `نعتذر، لم تتمّ الموافقة على ${ref}.`
   if (r.decision_type === 'postponed') return head + `أُجِّل النظر في ${ref}، وسنتواصل معكم.`
 

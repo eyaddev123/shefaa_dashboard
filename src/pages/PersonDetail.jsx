@@ -268,14 +268,14 @@ export default function PersonDetail() {
           <thead>
             <tr>
               <th>الطلب</th><th>النوع</th><th>الوصف</th><th>التاريخ</th>
-              <th>المراجعات</th><th>القرار</th><th>الحالة</th><th>المصروف</th>
+              <th>الجلسة</th><th>القرار</th><th>الحالة</th><th>المصروف</th>
             </tr>
           </thead>
           <tbody>
             {p.requests.map((r) => (
               <tr key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
                 <td className="num">
-                  طلب {r.request_no}
+                  طلب {r.id}
                   {r.beneficiaries_count > 1 && (
                     <span className="badge" style={{ marginInlineStart: 6 }}>مشترك ({r.beneficiaries_count})</span>
                   )}
@@ -283,7 +283,7 @@ export default function PersonDetail() {
                 <td>{AID_TYPES[r.aid_type]}</td>
                 <td style={{ maxWidth: 260, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.description}</td>
                 <td>{fmtDate(r.requested_at)}</td>
-                <td className="num">{r.reviews_count}/5 ({r.approvals_count} موافقة)</td>
+                <td className="num">{r.session_no ? `جلسة ${r.session_no}` : '—'}</td>
                 <td>
                   {r.decision_type
                     ? <>{DECISION_TYPES[r.decision_type]}{r.decision_value != null && ` — ${r.decision_type === 'percentage' ? Number(r.decision_value) + '%' : fmtMoney(r.decision_value)}`}</>

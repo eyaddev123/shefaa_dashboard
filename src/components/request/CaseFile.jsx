@@ -121,7 +121,6 @@ export function CaseTabs({ tab, setTab, r, fam, study }) {
     ['study', 'الدراسة الاجتماعية', null, stale],
     ['assets', 'الأملاك والموارد', fam ? (fam.resources?.length || 0) + (fam.properties?.length || 0) : null],
     ['hist', 'مساعداتنا السابقة', others.length],
-    ['votes', 'آراء الأعضاء', `${r.reviews.length}/${r.board.length}`],
   ]
   return (
     <div className="rx-tabs" role="tablist">
@@ -439,7 +438,7 @@ export function HistoryPane({ r, fam }) {
         <tbody>
           {others.map((q) => (
             <tr key={q.id}>
-              <td><Link className="plain" to={`/requests/${q.id}`}>#{q.request_no}</Link></td>
+              <td><Link className="plain" to={`/requests/${q.id}`}>طلب {q.id}</Link></td>
               <td>{fmtYmd(q.requested_ymd)}</td>
               <td>{AID_TYPES[q.aid_type]}<div className="rx-sub2">{q.description?.slice(0, 60)}{q.description?.length > 60 ? '…' : ''}</div></td>
               <td>{(q.beneficiary_ids || []).map((x) => byId.get(String(x))).filter(Boolean).join('، ') || '—'}</td>
@@ -453,70 +452,6 @@ export function HistoryPane({ r, fam }) {
       </table>
       <div className="rx-sum"><span>كل اللي انصرف لهالعيلة <b>{fmtMoney(r.family_disbursed_total)}</b></span></div>
     </>
-  )
-}
-
-// ═══ تبويب آراء الأعضاء ═══
-export function VotesPane({ r }) {
-  return (
-    <>
-      {r.board.map((m) => {
-        const rev = r.reviews.find((x) => x.board_member_id === m.id)
-        return (
-          <div className="review" key={m.id}>
-            <div className="who">
-              <div className="name">{m.name}</div>
-              <div className="title">{m.title}</div>
-              {rev ? <span className={`badge ${rev.approved ? 'good' : 'bad'}`}>{rev.approved ? 'موافق' : 'غير موافق'}</span>
-                : <span className="badge">لسا ما راجع</span>}
-            </div>
-            <div className="rec">{rev?.recommendation || ''}</div>
-            <div className="when">{rev ? fmtDate(rev.reviewed_at) : ''}</div>
-          </div>
-        )
-      })}
-      {r.reviews.length === 0 && r.standing_approval && (
-        <div className="auto-approved-note">
-          اعتُمد تلقائياً بموجب الاعتماد الدائم للعائلة
-          {r.standing_approval.source_request_no != null && (
-            <> (الطلب رقم {r.standing_approval.source_request_no}
-              {r.standing_approval.source_decided_at && <>، بتاريخ {fmtDate(r.standing_approval.source_decided_at)}</>})</>
-          )}
-          {' — بلا مراجعة مجلس.'}
-        </div>
-      )}
-      {r.auto_skip_reason && (
-        <div className="warn-box" style={{ marginTop: 10 }}>لم يُعتمد تلقائياً: {r.auto_skip_reason} — فمشى بمسار مراجعة المجلس.</div>
-      )}
-      {r.review_history?.length > 0 && (
-        <details style={{ marginTop: 12, fontSize: 13 }}>
-          <summary style={{ cursor: 'pointer', color: 'var(--text-secondary)' }}>سجلّ التعديلات على المراجعات ({r.review_history.length})</summary>
-          <div style={{ marginTop: 8 }}>
-            {r.review_history.map((h) => (
-              <div key={h.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
-                <strong>{h.member_name}</strong>{' — كان: '}
-                <span className={`badge ${h.decision ? 'good' : 'bad'}`}>{h.decision ? 'موافق' : 'غير موافق'}</span>
-                {h.recommendation && <div className="rec">{h.recommendation}</div>}
-                <div className="when">عُدِّل في {fmtDate(h.changed_at)}</div>
-              </div>
-            ))}
-          </div>
-        </details>
-      )}
-    </>
-  )
-}
-
-// ─── أصوات الأعضاء بحبّات صغيرة (عمود القرار) ───
-export function VoteChips({ r }) {
-  return (
-    <div className="rx-votes">
-      {r.board.map((m) => {
-        const rev = r.reviews.find((x) => x.board_member_id === m.id)
-        return <span key={m.id} className={`rx-vote ${rev ? (rev.approved ? '' : 'no') : 'wait'}`}
-                     title={rev?.recommendation || ''}>{rev ? (rev.approved ? '✓' : '✗') : '…'} {m.name}</span>
-      })}
-    </div>
   )
 }
 

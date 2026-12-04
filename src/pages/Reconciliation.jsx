@@ -97,7 +97,7 @@ export default function Reconciliation() {
           <tbody>
             {pending.map((r) => (
               <tr key={r.id}>
-                <td><Link className="plain" to={`/requests/${r.id}`}>#{r.id} (طلب {r.request_no})</Link></td>
+                <td><Link className="plain" to={`/requests/${r.id}`}>طلب {r.id}</Link></td>
                 <td className="num">{r.file_number}</td>
                 <td>{r.head_name}</td>
                 <td>{AID_TYPES[r.aid_type]}</td>

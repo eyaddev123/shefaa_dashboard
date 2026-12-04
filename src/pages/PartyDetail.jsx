@@ -22,7 +22,7 @@ function RequestRow({ r }) {
     <li className="ap-req clickable" onClick={() => navigate(`/requests/${r.id}`)}>
       <div className="ap-req-who">
         <strong>{r.beneficiaries.join('، ') || r.head_name}</strong>
-        <span>ملف {r.file_number} / طلب {r.request_no} · {AID_TYPES[r.aid_type]}</span>
+        <span>طلب {r.id} · {AID_TYPES[r.aid_type]}</span>
       </div>
       <div className="ap-req-need">{r.description}</div>
       <div className="ap-req-dec">

@@ -93,7 +93,7 @@ export default function Search() {
             <tbody>
               {results.requests.map((r) => (
                 <tr key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
-                  <td className="num">#{r.id} (طلب {r.request_no})</td>
+                  <td className="num">طلب {r.id}</td>
                   <td className="num">{r.file_number}</td>
                   <td>{r.head_name}</td>
                   <td>{AID_TYPES[r.aid_type]}</td>

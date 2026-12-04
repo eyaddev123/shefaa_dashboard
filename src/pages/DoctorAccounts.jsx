@@ -145,10 +145,27 @@ export function DateField({ type, value, label, onChange, min }) {
 
 // modes: الأوضاع المعروضة (الرواتب والأجور: شهر وفترة وحدهما)
 // 'week' (أعمالي عند الطبيب، 2026-11-18): curDay = سبت الأسبوع، والسهمان ±7، والمنتقي أيّ يومٍ ⇒ سبته
-export function PeriodBar({ mode, cur, curDay, from, to, data, set, modes = MODES }) {
+// 'year' (جلسات المجلس، 2026-12-04): curYear = '2026'، والسهمان ±سنة
+export function PeriodBar({ mode, cur, curDay, curYear, from, to, data, set, modes = MODES }) {
   const pickMode = (m) => set(m === 'day' ? { day: data?.today || todayLocal() }
+    : m === 'year' ? { year: (data?.today || todayLocal()).slice(0, 4) }
     : m === 'week' ? { week: weekStartOf(data?.today || todayLocal()) }
     : m === 'custom' ? { from: data?.from || todayLocal(), to: data?.to || todayLocal() } : {})
+  if (mode === 'year') return (
+    <div className="dr-period">
+      <div className="dr-seg" role="group" aria-label="الفترة">
+        {modes.map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={mode === k} className={mode === k ? 'is-on' : ''}
+            onClick={() => pickMode(k)}>{label}</button>
+        ))}
+      </div>
+      <div className="dr-nav" role="group" aria-label="السنة">
+        <button type="button" className="dr-step" onClick={() => set({ year: String(+curYear - 1) })} aria-label="السنة السابقة">›</button>
+        <span className="dr-date dr-year"><span>{curYear}</span></span>
+        <button type="button" className="dr-step" onClick={() => set({ year: String(+curYear + 1) })} aria-label="السنة التالية">‹</button>
+      </div>
+    </div>
+  )
   if (mode === 'week') return (
     <div className="dr-period">
       <div className="dr-seg" role="group" aria-label="الفترة">

@@ -59,7 +59,7 @@ export default function ReferralLetter({ r, signer }) {
           <div className="pl-org-sub">قسم المساعدات الطبية</div>
         </div>
         <dl className="pl-ref">
-          <div><dt>الرقم</dt><dd><bdi dir="ltr">{r.file_number}/{r.request_no}</bdi></dd></div>
+          <div><dt>الرقم</dt><dd><bdi dir="ltr">{r.id}</bdi></dd></div>
           <div><dt>التاريخ</dt><dd>{today}</dd></div>
         </dl>
       </header>
@@ -99,7 +99,7 @@ export default function ReferralLetter({ r, signer }) {
 
       <p>
         نرجو تقديم الخدمة المذكورة، وإرسال الفاتورة باسم الجمعية مرفقةً بهذا الكتاب أو برقمه
-        (<bdi dir="ltr">{r.file_number}/{r.request_no}</bdi>)، ولا تلتزم الجمعية بما يتجاوز المبلغ المذكور أعلاه.
+        رقم <bdi dir="ltr">{r.id}</bdi>، ولا تلتزم الجمعية بما يتجاوز المبلغ المذكور أعلاه.
       </p>
       <p>وتفضّلوا بقبول فائق الاحترام.</p>
 

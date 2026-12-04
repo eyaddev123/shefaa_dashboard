@@ -3,7 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'reac
 import { RoleProvider, useRole } from './RoleContext.jsx'
 import {
   canManageUsers, canReadAid, canSearchAid, canSeeClinicBoard, canSeeCashReport, canSeeDoctorsPage,
-  canSeeDoctorScreen, canSeeSettings, canSeeProceduresPage, canSeePrinterSetup, canSeeInventory, canWriteInventory, canSeeReferralsPage, homePathFor,
+  canSeeDoctorScreen, canSeeSettings, canSeeBoardSessions, canSeeProceduresPage, canSeePrinterSetup, canSeeInventory, canWriteInventory, canSeeReferralsPage, homePathFor,
   canTakePayment, canAnswerNurseCall, canSeeClinicFunds, canSeePayroll, canReadClinic, canSeeDoctorDashboard, canSeeIronLog,
 } from './permissions.js'
 import { ROLE_LABELS, api } from './api.js'
@@ -24,6 +24,7 @@ import FamilyMerge from './pages/FamilyMerge.jsx'
 import Requests from './pages/Requests.jsx'
 import NewRequest from './pages/NewRequest.jsx'
 import RequestDetail from './pages/RequestDetail.jsx'
+import BoardSessions from './pages/BoardSessions.jsx'
 import Vouchers from './pages/Vouchers.jsx'
 import Reconciliation from './pages/Reconciliation.jsx'
 import Treasury from './pages/Treasury.jsx'
@@ -71,6 +72,7 @@ const I = {
   catalog: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 7v6M9 10h6"/></svg>,
   parties: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M12 9v4M10 11h4"/><path d="M9 21v-4h6v4"/></svg>,
   clinic: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="10"/></svg>,
+  gavel: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h12"/><path d="m14.5 3.5 6 6"/><path d="m8.5 9.5 6-6"/><path d="m11.5 6.5 6 6"/><path d="M8.5 9.5 3 15l2 2 5.5-5.5"/></svg>,
   users: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>,
   quality: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>,
   chart: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>,
@@ -98,7 +100,7 @@ function SidebarSearch() {
 }
 
 function Sidebar({ onNavigate }) {
-  const { user, role, clinicRole, isChairman, logout } = useRole()
+  const { user, role, clinicRole, isChairman, isDeputy, logout } = useRole()
   const aid = canReadAid(role)
   // «الأسعار» لمن لاختصاصه إجراءات وحده (has_procedures من /my-profile، كـ«+ إجراء» في شاشتي)
   const isDoctor = canSeeDoctorScreen(clinicRole)
@@ -125,7 +127,7 @@ function Sidebar({ onNavigate }) {
       <div className="user-box">
         <div className="user-name">{user.display_name}</div>
         <div className="user-role">
-          {isChairman ? 'المدير المسؤول — قرار نهائي' : user.member_title || ROLE_LABELS[role]}
+          {isChairman ? 'المدير المسؤول — قرار نهائي' : isDeputy ? 'نائب المدير المسؤول' : user.member_title || ROLE_LABELS[role]}
         </div>
         {/* الإشعارات اليوم للمخزون وحده — فتظهر لمن يتسلّمها (المشرفة، لا من يطالع) */}
         {canWriteInventory(role) && <NotificationsBell />}
@@ -143,6 +145,7 @@ function Sidebar({ onNavigate }) {
         {!canSeeDoctorScreen(clinicRole) && <NavLink to="/" end>{I.home} لوحة القيادة</NavLink>}
         {aid && <div className="nav-section">طلبات المساعدة</div>}
         {aid && <NavLink to="/requests">{I.requests} الطلبات</NavLink>}
+        {canSeeBoardSessions(role) && <NavLink to="/board-sessions">{I.gavel} جلسات المجلس</NavLink>}
         {aid && <NavLink to="/parties">{I.parties} الجهات الخارجية</NavLink>}
         {aid && <NavLink to="/families">{I.families} العائلات (الملفات)</NavLink>}
         {aid && <NavLink to="/data-quality">{I.quality} مراجعة البيانات</NavLink>}
@@ -171,9 +174,9 @@ function Sidebar({ onNavigate }) {
         {canSeePayroll(clinicRole) && <NavLink to="/clinic/payroll">{I.treasury} الرواتب والأجور</NavLink>}
         {canSeeDoctorDashboard(clinicRole) && <NavLink to="/clinic/doctor-reports">{I.chart} تقارير الدكاترة</NavLink>}
         {canSeePrinterSetup(clinicRole) && <NavLink to="/clinic/printer">{I.settings} إعداد الطابعة</NavLink>}
-        {(canManageUsers(role) || canSeeSettings(role)) && <div className="nav-sep" />}
+        {(canManageUsers(role) || canSeeSettings(clinicRole)) && <div className="nav-sep" />}
         {canManageUsers(role) && <NavLink to="/users">{I.users} الموظفون والصلاحيات</NavLink>}
-        {canSeeSettings(role) && <NavLink to="/settings">{I.settings} الإعدادات</NavLink>}
+        {canSeeSettings(clinicRole) && <NavLink to="/settings">{I.settings} الإعدادات</NavLink>}
       </nav>
 
       {/* nav صار هو الممتدّ (flex: 1) فيدفع هذا للأسفل — لا حاجة لـ marginTop: auto،
@@ -253,6 +256,7 @@ function Shell() {
           <Route path="/requests/new" element={aid(<NewRequest />)} />
           <Route path="/requests/:id" element={aid(<RequestDetail />)} />
           <Route path="/requests/:id/edit" element={aid(<NewRequest key="edit" />)} />
+          <Route path="/board-sessions" element={<Guard allow={canSeeBoardSessions}><BoardSessions /></Guard>} />
           <Route path="/parties" element={aid(<Parties />)} />
           <Route path="/parties/:id" element={aid(<PartyDetail />)} />
           <Route path="/families" element={aid(<Families />)} />

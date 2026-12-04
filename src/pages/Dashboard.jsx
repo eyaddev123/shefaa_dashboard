@@ -60,12 +60,12 @@ function RequestRows({ rows, extra }) {
   return (
     <table>
       <thead>
-        <tr><th>الملف</th><th>رب العائلة</th><th>النوع</th><th>التاريخ</th>{extra && <th>{extra.header}</th>}</tr>
+        <tr><th>الطلب</th><th>رب العائلة</th><th>النوع</th><th>التاريخ</th>{extra && <th>{extra.header}</th>}</tr>
       </thead>
       <tbody>
         {rows.map((r) => (
           <tr key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
-            <td className="num">{r.file_number} / طلب {r.request_no}</td>
+            <td className="num">طلب {r.id}</td>
             <td>{r.head_name}</td>
             <td>{AID_TYPES[r.aid_type]}</td>
             <td>{fmtDate(r.requested_at)}</td>
@@ -98,7 +98,7 @@ function DecisionsInbox({ rows }) {
               <li key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
                 <div className="ap-inbox-who">
                   <strong>{r.beneficiaries.join('، ') || r.head_name}</strong>
-                  <span>ملف {r.file_number} / طلب {r.request_no} · {AID_TYPES[r.aid_type]}</span>
+                  <span>طلب {r.id} · {AID_TYPES[r.aid_type]}</span>
                 </div>
                 <div className="ap-inbox-dec">
                   {decisionText(r)}
@@ -122,6 +122,7 @@ function AidDashboard() {
   const [d, setD] = useState(null)
   const [err, setErr] = useState(null)
   const { user, role, isChairman } = useRole()
+  const navigate = useNavigate()
 
   useEffect(() => { api.dashboard().then(setD).catch((e) => setErr(e.message)) }, [])
 
@@ -286,47 +287,40 @@ function AidDashboard() {
     )
   }
 
-  // ═══ لوحة عضو المجلس / المدير المسؤول ═══
+  // ═══ لوحة عضو المجلس / المدير المسؤول / النائب (جلسات المجلس 2026-12-04) ═══
+  // ما في تصويت فردي: الكل بيشوف شو بانتظار القرار، والجلسة، والخزينة. العضو بلا عيادات.
+  const s = d.currentSession
+  const decider = isChairman || d.isDeputy
   return (
     <>
-      <h2>لوحة القيادة — {isChairman ? 'المدير المسؤول' : ROLE_LABELS[role]}</h2>
-      <p className="subtitle">أهلاً {user.display_name} — سجّلت حتى الآن {d.myReviewsCount} مراجعة</p>
-      <Tiles d={d} />
-      {d.treasury && <TreasuryTiles treasury={d.treasury} />}
+      <h2>لوحة القيادة — {isChairman ? 'المدير المسؤول' : d.isDeputy ? 'نائب المدير المسؤول' : ROLE_LABELS[role]}</h2>
+      <p className="subtitle">أهلاً {user.display_name}</p>
+
+      <div className={`card highlight ${s ? 'chairman' : ''}`}>
+        <h3>⚖️ جلسة المجلس</h3>
+        {s ? (
+          <p className="bs-meta">
+            الجلسة رقم <b>{s.session_no}</b> مفتوحة ({fmtDate(s.held_on)}) — حاضرين {s.attendees.length}: {s.attendees.map((a) => a.member_name).join('، ')}
+          </p>
+        ) : (
+          <p className="bs-meta">
+            ما في جلسة مفتوحة.
+            {d.recentSessions?.[0] && <> آخر جلسة: رقم {d.recentSessions[0].session_no} بتاريخ {fmtDate(d.recentSessions[0].held_on)} — انأخذ فيها {d.recentSessions[0].decisions_count} {d.recentSessions[0].decisions_count === 1 ? 'قرار' : 'قرارات'}.</>}
+          </p>
+        )}
+        <button type="button" className={decider ? '' : 'ghost'} onClick={() => navigate('/board-sessions')}>
+          {decider ? (s ? 'روح للجلسة ←' : 'بدء جلسة ←') : 'جلسات المجلس ←'}
+        </button>
+      </div>
 
       <div className="card highlight">
-        <h3>🔔 بانتظار مراجعتك — {d.myQueue.length} طلب</h3>
-        <RequestRows rows={d.myQueue}
-          extra={{ header: 'تقدّم المراجعات', cell: (r) => <span className="num">{r.reviews_count} / 5</span> }} />
+        <h3>🔔 بانتظار قرار المجلس — {d.pendingDecision.length} طلب</h3>
+        <RequestRows rows={d.pendingDecision}
+          extra={{ header: 'الكلفة', cell: (r) => <span className="num">{r.expected_cost != null ? fmtMoney(r.expected_cost) : '—'}</span> }} />
       </div>
 
-      {isChairman && (
-        <div className="card highlight chairman">
-          <h3>⚖️ جاهزة لقرارك النهائي — اكتملت المراجعات الخمس</h3>
-          <RequestRows rows={d.readyForDecision || []}
-            extra={{ header: 'الموافقات', cell: (r) => <span className="num">{r.approvals_count} / {r.reviews_count} موافق</span> }} />
-        </div>
-      )}
-
-      {/* نبذة العيادات — المجلس يطالع فقط، والتفاصيل في لوحة العيادات اليومية */}
-      <div className="card">
-        <h3>🏥 العيادات اليوم — {d.todaySessions?.length || 0} جلسة / {d.doctorsCount || 0} طبيب فعّال</h3>
-        <table>
-          <thead><tr><th>الطبيب</th><th>البداية</th><th>الحالة</th><th>بالانتظار</th></tr></thead>
-          <tbody>
-            {(d.todaySessions || []).map((s) => (
-              <tr key={s.id}>
-                <td>{s.doctor_name}</td>
-                <td>{s.start_time}</td>
-                <td>{s.status}</td>
-                <td className="num">{s.active_count}</td>
-              </tr>
-            ))}
-            {!d.todaySessions?.length && <tr><td colSpan={4} className="empty">لا جلسات اليوم بعد</td></tr>}
-          </tbody>
-        </table>
-      </div>
-
+      {d.treasury && <TreasuryTiles treasury={d.treasury} />}
+      <Tiles d={d} />
       <StatusChart byStatus={d.byStatus} />
     </>
   )

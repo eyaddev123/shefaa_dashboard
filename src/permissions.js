@@ -7,12 +7,18 @@ export const SUPER_ADMIN = 'super_admin'
 export const MANAGER = 'manager'
 
 export const AID_ROLES = ['officer', 'accountant', 'board', SUPER_ADMIN, MANAGER]
-export const CLINIC_ROLES = ['clinic_admin', 'clinic_reception', 'doctor', 'board', SUPER_ADMIN, MANAGER]
+// عضو المجلس مو هون (جلسات المجلس 2026-12-04): «العضو ما يشوف العيادات… بكفي بس المدير المسؤول».
+// المدير المسؤول بيوصل العيادات بـ clinicRole = manager (clinicRoleOf تحت).
+export const CLINIC_ROLES = ['clinic_admin', 'clinic_reception', 'doctor', SUPER_ADMIN, MANAGER]
 
 // المدير المسؤول (عضو مجلس بـ is_chairman) في العيادات = المدير (اطّلاع فقط) — قرار المستخدم 2026-11-03.
 // مرآة clinicActsAsManager في الخادم؛ صلاحياته في المساعدات (القرار النهائي) على دوره board كما هي.
+// العضو العادي (والنائب) بلا دور بالعيادات: null ⇒ ولا صفحة ولا رابط منها.
 export const clinicRoleOf = (user) =>
-  (user?.role === 'board' && user.is_chairman ? MANAGER : user?.role || null)
+  (user?.role === 'board' ? (user.is_chairman ? MANAGER : null) : user?.role || null)
+
+// صاحب القرار بجلسة المجلس: المدير المسؤول أو النائب اللي عيّنه — مرآة isDecider بالخادم
+export const isDecider = (user) => user?.role === 'board' && !!(user.is_chairman || user.is_deputy)
 
 // هل هذا الدور للاطّلاع فقط؟ تُستعمل لإخفاء أزرار الإضافة/التعديل/القرار في الواجهة.
 export const isReadOnly = (role) => role === MANAGER || role === SUPER_ADMIN
@@ -21,12 +27,15 @@ export const canReadAid = (role) => AID_ROLES.includes(role)
 export const canReadClinic = (role) => CLINIC_ROLES.includes(role)
 export const canSearchAid = (role) => AID_ROLES.includes(role)
 
+// صفحة «جلسات المجلس»: المجلس كلّه (المدير والنائب يفتحون ويقرّرون، العضو يطالع)، والمشرف العام والمدير يطالعان
+export const canSeeBoardSessions = (role) => role === 'board' || role === SUPER_ADMIN || role === MANAGER
+
 // إدارة الموظفين وأدوارهم — المشرف العام حصراً
 export const canManageUsers = (role) => role === SUPER_ADMIN
 
-// إدارة الأطباء والجداول: مسؤول العيادات يكتب، المجلس والمشرف العام يطالعان فقط
+// إدارة الأطباء والجداول: مسؤول العيادات يكتب، المدير المسؤول (كـ manager) والمشرف العام يطالعان
 export const canSeeDoctorsPage = (role) =>
-  role === 'clinic_admin' || role === 'board' || role === SUPER_ADMIN || role === MANAGER
+  role === 'clinic_admin' || role === SUPER_ADMIN || role === MANAGER
 
 // لوحة القيادة — العيادات: يطابق COMMAND_READERS في الخادم. المجلس (غير المدير المسؤول) والطبيب لا.
 export const canSeeClinicCommand = (role) =>
@@ -39,12 +48,12 @@ export const canGenerateSessions = (role) => role === 'clinic_admin'
 
 // لوحة العيادات اليومية والطابور
 export const canSeeClinicBoard = (role) =>
-  role === 'clinic_admin' || role === 'clinic_reception' || role === 'board' || role === SUPER_ADMIN || role === MANAGER
+  role === 'clinic_admin' || role === 'clinic_reception' || role === SUPER_ADMIN || role === MANAGER
 
 // كتالوج إجراءات العيادة: مسؤول العيادات يكتب، المجلس والمشرف العام والمدير يطالعون.
 // الاستقبال لا يرى الصفحة — المفعَّل منها يظهر له داخل قائمة الإضافة على الحجز فقط.
 export const canSeeProceduresPage = (role) =>
-  role === 'clinic_admin' || role === 'board' || role === SUPER_ADMIN || role === MANAGER
+  role === 'clinic_admin' || role === SUPER_ADMIN || role === MANAGER
 
 // إضافة إجراء على حجز وإزالته — الاستقبال ومسؤول العيادات (الخادم يحصر الاستقبال بيوم الجلسة)
 export const canEditAppointmentProcedures = (role) => role === 'clinic_admin' || role === 'clinic_reception'
@@ -77,7 +86,7 @@ export const canStepOutAsSupervisor = (role) => role === 'clinic_admin'
 // · المجلس يطالع الكتالوج بأسعاره وتقرير الاستهلاك بقيمة البيع — بلا أرصدة ولا كلفة شراء.
 // الاستقبال والطبيب لا يرون شيئاً منها، والخادم يردّ 403 لهم.
 export const canSeeInventory = (role) =>
-  role === 'clinic_admin' || role === 'board' || role === SUPER_ADMIN || role === MANAGER
+  role === 'clinic_admin' || role === SUPER_ADMIN || role === MANAGER
 export const canWriteInventory = (role) => role === 'clinic_admin'
 // 'full' الأرصدة والكلفة · 'catalog' الكتالوج والاستهلاك بقيمة البيع وحدهما (المجلس)
 export const inventoryView = (role) => (role === 'board' ? 'catalog' : 'full')
@@ -133,7 +142,7 @@ export const canReferRequest = (role) => role === 'officer'
 
 // شاشة الإعدادات: مسؤول العيادات والمشرف العام يعدّلان، المجلس يطالع فقط
 export const canSeeSettings = (role) =>
-  role === 'clinic_admin' || role === 'board' || role === SUPER_ADMIN || role === MANAGER
+  role === 'clinic_admin' || role === SUPER_ADMIN || role === MANAGER
 
 // أول صفحة مسموحة لكل دور — وجهة إعادة التوجيه عند محاولة فتح مسار ممنوع
 export function homePathFor(role) {

@@ -126,8 +126,14 @@ export const api = {
   vouchers: () => http('/vouchers'),
   boardMembers: () => http('/board-members'),
   addBoardMember: (body) => http('/board-members', { method: 'POST', body: JSON.stringify(body) }),
-  addReview: (requestId, body) =>
-    http(`/requests/${requestId}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
+  // جلسات المجلس: فتح وتسكير، الحاضرون، والنائب
+  boardSessions: () => http('/board-sessions'),
+  boardSession: (id) => http(`/board-sessions/${id}`),
+  openBoardSession: (body) => http('/board-sessions', { method: 'POST', body: JSON.stringify(body) }),
+  setSessionAttendees: (id, attendee_ids) =>
+    http(`/board-sessions/${id}/attendees`, { method: 'PUT', body: JSON.stringify({ attendee_ids }) }),
+  closeBoardSession: (id) => http(`/board-sessions/${id}/close`, { method: 'POST' }),
+  setDeputy: (memberId, on) => http(`/board-members/${memberId}/deputy`, { method: 'POST', body: JSON.stringify({ on }) }),
   addDecision: (requestId, body) =>
     http(`/requests/${requestId}/decision`, { method: 'POST', body: JSON.stringify(body) }),
   // الاعتماد الدائم للعائلة
@@ -671,7 +677,7 @@ export const ROLE_LABELS = {
 export const ROLE_DESCRIPTIONS = {
   officer: 'يُدخل العائلات والطلبات والمرفقات، ويصدر سندات الصرف، ويطابق كشوف الأمين.',
   accountant: 'الخزينة والإيرادات وأسعار الكتالوج وسندات الصرف ومطابقة الأمين.',
-  board: 'يراجع الطلبات ويوصي عليها. المدير المسؤول وحده يتخذ القرار النهائي.',
+  board: 'يطالع الطلبات والعائلات والخزينة والسندات — بلا العيادات. المدير المسؤول (أو نائبه) يفتح جلسة المجلس ويدخل القرار.',
   clinic_admin: 'الدكاترة وجداول الدوام وتوليد الجلسات والإعدادات، مع كامل لوحة العيادات.',
   clinic_reception: 'حجز المرضى وتسجيل الحضور وإدارة الدور اليومي.',
   doctor: 'شاشته الخاصة فقط: قائمة الدور في جلساته ونداء المرضى.',
@@ -703,7 +709,7 @@ export const AID_TYPES = {
 export const STATUSES = {
   draft: 'مسوّدة',
   submitted: 'مُقدّم',
-  under_review: 'قيد مراجعة المجلس',
+  under_review: 'بانتظار جلسة المجلس',
   decided: 'صدر القرار',
   disbursing: 'قيد الصرف',
   disbursed: 'مصروف',

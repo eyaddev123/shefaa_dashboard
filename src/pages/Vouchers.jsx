@@ -17,7 +17,7 @@ export default function Vouchers() {
         <table>
           <thead>
             <tr>
-              <th>رقم السند</th><th>الملف / الطلب</th><th>رب العائلة</th><th>النوع</th>
+              <th>رقم السند</th><th>الطلب</th><th>رب العائلة</th><th>النوع</th>
               <th>المبلغ</th><th>التاريخ</th><th>الطريقة</th><th>المصدر</th><th>قيد الأمين</th>
             </tr>
           </thead>
@@ -25,7 +25,7 @@ export default function Vouchers() {
             {rows.map((v) => (
               <tr key={v.id}>
                 <td className="num" dir="ltr">{v.voucher_no}</td>
-                <td><Link className="plain" to={`/requests/${v.request_id}`}>{v.file_number} / طلب {v.request_no}</Link></td>
+                <td><Link className="plain" to={`/requests/${v.request_id}`}>طلب {v.request_id}</Link></td>
                 <td>{v.head_name}</td>
                 <td>{AID_TYPES[v.aid_type]}</td>
                 <td className="num">{fmtMoney(v.amount)}</td>

@@ -11,7 +11,7 @@ import useDraft, { fmtDraftTime } from '../useDraft.js'
 
 // صفحة تقديم طلب مساعدة جديد — يدعم ?family=<id> للقدوم من صفحة العائلة
 // ونفسها «تعديل الطلب» على /requests/:id/edit: معبّاة من الطلب، العيلة مقفلة، بلا مسودة،
-// والسبب إجباري (request-edit.js) — مفتوح ما دام ما صوّت أحد من المجلس.
+// والسبب إجباري (request-edit.js) — مفتوح لحدّ ما ينزل القرار (جلسات المجلس 2026-12-04).
 export default function NewRequest() {
   const { role } = useRole()
   const navigate = useNavigate()
@@ -133,7 +133,7 @@ export default function NewRequest() {
   if (editing && orig.edit_lock) {
     return (
       <>
-        <h2>تعديل الطلب {orig.request_no} — ملف {orig.file_number}</h2>
+        <h2>تعديل الطلب {orig.id} — ملف {orig.file_number}</h2>
         <div className="card">
           <p className="er-lock">🔒 {orig.edit_lock}</p>
           <Link className="plain" to={`/requests/${editId}`}>← رجوع للطلب</Link>
@@ -194,7 +194,7 @@ export default function NewRequest() {
     <>
       {editing ? (
         <>
-          <h2>تعديل الطلب {orig.request_no} — ملف {orig.file_number}</h2>
+          <h2>تعديل الطلب {orig.id} — ملف {orig.file_number}</h2>
           <p className="subtitle">
             <Link className="plain" to={`/requests/${editId}`}>← رجوع للطلب بلا حفظ</Link>
             {' · '}صحّحي اللي غلط واكتبي السبب تحت — كل تعديل بينكتب بسجلّ الطلب

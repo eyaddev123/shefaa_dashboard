@@ -7,11 +7,13 @@ import { canReferRequest } from '../permissions.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
 import ReferralLetter, { printLetter } from '../components/ReferralLetter.jsx'
-import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd, VoteChips, VotesPane } from '../components/request/CaseFile.jsx'
+import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
 import { aidDecisionMessage } from '../aid-messages.js'
 import DiscountInput from '../components/DiscountInput.jsx'
 import PhoneCapture from '../components/PhoneCapture.jsx'
 import CostSplit, { SplitBar, SplitLines, splitLines } from '../components/CostSplit.jsx'
+import { Modal } from '../components/inventory/shared.jsx'
+import SessionBar, { agendaName, committedOf, decisionLong, nextUndecided, sessionAgenda, toneOf } from '../components/board/SessionBar.jsx'
 
 // 09XXXXXXXX → 9639XXXXXXXX لرابط واتساب
 const waNumber = (mobile) => {
@@ -21,64 +23,38 @@ const waNumber = (mobile) => {
   return digits
 }
 
-// ═══ رأي العضو — بعمود القرار، بزرّين بدل قائمة ═══
-function ReviewForm({ request, onSaved, nextLabel }) {
-  const { member } = useRole()
-  const mine = member ? request.reviews.find((r) => r.board_member_id === member.id) : null
-  const [approved, setApproved] = useState(mine ? mine.approved : null)
-  const [recommendation, setRecommendation] = useState(mine?.recommendation || '')
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState(null)
-  if (!member) return null
-
-  const submit = async (e) => {
-    e.preventDefault()
-    if (approved == null) { setErr('اختار موافق أو مو موافق'); return }
-    setErr(null); setBusy(true)
-    try {
-      await api.addReview(request.id, { board_member_id: member.id, approved, recommendation })
-      onSaved()
-    } catch (e) { setErr(e.message) } finally { setBusy(false) }
-  }
-
+// ═══ الجلسة اللي عم ينأخذ فيها القرار — فوق نموذج القرار ═══
+function SessionLine({ s }) {
   return (
-    <form id="review-form" className="rx-form" onSubmit={submit}>
-      <span className="ff-lbl">رأيك ({member.name})</span>
-      <div className="rx-yesno" role="radiogroup" aria-label="رأيك">
-        <label className={approved === true ? 'on yes' : ''}>
-          <input type="radio" name="approved" checked={approved === true} onChange={() => setApproved(true)} />✓ موافق</label>
-        <label className={approved === false ? 'on no' : ''}>
-          <input type="radio" name="approved" checked={approved === false} onChange={() => setApproved(false)} />✗ مو موافق</label>
-      </div>
-      <div className="field">
-        <label htmlFor="rev-rec">ملاحظة <span className="muted">(اختياري)</span></label>
-        <textarea id="rev-rec" rows={2} value={recommendation} onChange={(e) => setRecommendation(e.target.value)}
-                  placeholder="إذا بدك تشرح رأيك — مثلاً: أقترح 50%" />
-      </div>
-      <button type="submit" disabled={busy}>
-        {mine ? 'تحديث رأيي' : 'حفظ رأيي'}{nextLabel ? ` ← ${nextLabel}` : ''}
-      </button>
-      {err && <p className="error">{err}</p>}
-    </form>
+    <div className="bs-line">
+      <b>الجلسة رقم {s.session_no}</b> · {fmtDate(s.held_on)}
+      <div className="bs-line-who">الحاضرون ({s.attendees.length}): {s.attendees.map((a) => a.member_name).join('، ')}</div>
+    </div>
   )
 }
 
 // أسماء قصيرة لأزرار نوع القرار (العمود ضيّق)
 const DECISION_SHORT = { full_approval: 'موافقة كاملة', percentage: 'بنسبة %', fixed_amount: 'مبلغ مقطوع' }
 
-function DecisionForm({ request, onSaved, nextLabel }) {
-  const [form, setForm] = useState({ decision_type: 'percentage', decision_value: '', decision_text: '', session_no: '' })
+function DecisionForm({ request, onSaved, editing, onCancel }) {
+  // تعديل قرار بنفس الجلسة: يبدأ بالقرار المحفوظ
+  const [form, setForm] = useState(() => (editing ? {
+    decision_type: request.decision_type,
+    decision_value: request.decision_value != null ? String(Number(request.decision_value)) : '',
+    decision_text: request.decision_text || '',
+  } : { decision_type: 'percentage', decision_value: '', decision_text: '' }))
   // حسم الطبيب: يبدأ بما كتبته الموظفة، والمجلس يضيفه أو يعدّله أو يشيله
   const [discount, setDiscount] = useState(request.provider_discount != null ? String(Number(request.provider_discount)) : '')
   // أساس النسبة مع الحسم: full = من الكاملة والحسم من ضمنها (الافتراضي)، net = من المبلغ بعد الحسم
-  const [basis, setBasis] = useState('full')
+  const [basis, setBasis] = useState(editing && request.percentage_basis === 'net' ? 'net' : 'full')
   // الاعتماد الدائم: خيار يُضاف للقرار نفسه لا شاشة منفصلة — القرار ومنحُه فعل واحد
-  const [standing, setStanding] = useState({ on: false, cap: '', review_date: '' })
+  const g = editing ? request.granted_standing : null
+  const [standing, setStanding] = useState(g ? { on: true, cap: String(Number(g.per_request_cap)), review_date: g.review_date || '' }
+    : { on: false, cap: '', review_date: '' })
   const [treasury, setTreasury] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
-  const { member } = useRole()
 
   useEffect(() => { api.treasury().then(setTreasury).catch(() => {}) }, [])
 
@@ -110,7 +86,6 @@ function DecisionForm({ request, onSaved, nextLabel }) {
       await api.addDecision(request.id, {
         ...form,
         decision_value: needsValue && form.decision_value ? Number(form.decision_value) : null,
-        board_member_id: member.id,
         provider_discount: disc > 0 ? disc : null,
         percentage_basis: effBasis,
         ...(standingAllowed && standing.on ? {
@@ -136,19 +111,15 @@ function DecisionForm({ request, onSaved, nextLabel }) {
         ))}
       </div>
 
-      <div className="rx-row">
-        {needsValue && (
+      {needsValue && (
+        <div className="rx-row">
           <div className="field">
             <label htmlFor="dec-value">{type === 'percentage' ? 'النسبة %' : 'المبلغ (ل.س)'}</label>
             <input id="dec-value" type="number" min="0" max={type === 'percentage' ? 100 : undefined} step="any"
                    required value={form.decision_value} onChange={set('decision_value')} />
           </div>
-        )}
-        <div className="field">
-          <label htmlFor="dec-session">رقم الجلسة</label>
-          <input id="dec-session" value={form.session_no} onChange={set('session_no')} />
         </div>
-      </div>
+      )}
 
       {pays && (
         <div className="dec-disc">
@@ -228,9 +199,10 @@ function DecisionForm({ request, onSaved, nextLabel }) {
         <textarea id="dec-text" rows={2} value={form.decision_text} onChange={set('decision_text')}
                   placeholder="القرار نفسه محسوب فوق — هون بس إذا في شي بدكن تضيفوه" />
       </div>
-      <button type="submit" disabled={busy || (pays && discBad)}>
-        اعتماد القرار{nextLabel ? ` ← ${nextLabel}` : ''}
-      </button>
+      <div className="dec-submit">
+        <button type="submit" disabled={busy || (pays && discBad)}>{editing ? 'حفظ التعديل' : 'اعتماد القرار'}</button>
+        {editing && <button type="button" className="ghost" disabled={busy} onClick={onCancel}>إلغاء التعديل</button>}
+      </div>
       {err && <p className="error">{err}</p>}
     </form>
   )
@@ -340,6 +312,56 @@ function ReferralCard({ r, onChanged }) {
   )
 }
 
+// ═══ بعد «اعتماد القرار» بالجلسة: تأكيد واضح بدل ما تنطّ الصفحة لحالها ═══
+// التالي بكبسة، والتعديل مسموح لحدّ ما تنتهي الجلسة (وقبل التوجيه والإبلاغ والصرف).
+function DecidedInSession({ r, next, allDone, onEdit, onNext, onEnd }) {
+  const t = toneOf(r.decision_type)
+  const charity = committedOf(r)
+  return (
+    <div className={`rx-dec sb-done ${t}`}>
+      <div className="sb-done-tick" aria-hidden="true">{{ bad: '✕', warn: '‖', neu: '–' }[t] || '✓'}</div>
+      <h3>تمّ تسجيل القرار</h3>
+      <div className="sb-done-what">{decisionLong(r)}</div>
+      {charity > 0 && <div className="sb-done-sub">على الجمعية {fmtMoney(charity)}</div>}
+      {r.decision_text && <p className="sb-done-note">«{r.decision_text}»</p>}
+      <DecisionMeta r={r} />
+      {next ? (
+        <div className="sb-done-next">
+          <small>الطلب التالي</small>
+          <button type="button" onClick={onNext}>{agendaName(next)} ←</button>
+        </div>
+      ) : allDone ? (
+        <div className="sb-done-next">
+          <p className="sb-done-all">✓ تقرّرت كل طلبات الجلسة</p>
+          <button type="button" className="sb-good" onClick={onEnd}>إنهاء الجلسة</button>
+        </div>
+      ) : null}
+      <p className="sb-done-edit"><button type="button" className="link-btn" onClick={onEdit}>تعديل القرار</button> · مسموح لحدّ ما تنتهي الجلسة</p>
+    </div>
+  )
+}
+
+// ═══ تحت القرار: بأي جلسة، مين حضر، ومين أدخله ═══
+function DecisionMeta({ r }) {
+  const att = Array.isArray(r.decision_attendees) ? r.decision_attendees : null
+  if (r.standing_approval && !r.board_session_id) {
+    const sa = r.standing_approval
+    return (
+      <p className="rx-hint" style={{ marginTop: 6 }}>
+        انعتمد تلقائياً بموجب الاعتماد الدائم للعيلة
+        {sa.source_request_no != null && <> (الطلب رقم {sa.source_request_id}{sa.source_decided_at && <>، {fmtDate(sa.source_decided_at)}</>})</>} — بلا جلسة.
+      </p>
+    )
+  }
+  return (
+    <div className="dec-meta">
+      <div>{r.session_no ? <>جلسة رقم <b>{r.session_no}</b></> : 'جلسة —'} · {fmtDate(r.board_session_held_on || r.decided_at)}</div>
+      {att && <div>الحاضرون ({att.length}): {att.map((a) => a.name).join('، ')}</div>}
+      {r.decided_by_name && <div>أدخله: {r.decided_by_name}{r.decided_as_deputy ? ' (نائب)' : ''}</div>}
+    </div>
+  )
+}
+
 export default function RequestDetail() {
   const dlg = useDialogs()
   const navigate = useNavigate()
@@ -348,7 +370,7 @@ export default function RequestDetail() {
   const [err, setErr] = useState(null)
   const [tab, setTab] = useState('req')
   const [capturing, setCapturing] = useState(false)   // نافذة QR «صوّري بالموبايل»
-  const { role, isChairman, member } = useRole()
+  const { role, isDecider, member } = useRole()
 
   const load = useCallback(() => api.request(id).then(setR).catch((e) => setErr(e.message)), [id])
   // طلب جديد (التالي/السابق) ⇒ من أوّل تبويب
@@ -380,39 +402,36 @@ export default function RequestDetail() {
     return () => { live = false }
   }, [r?.family_id, snapKey])
 
-  // طابور عضو المجلس: «3 من 7» والسابق/التالي
-  const [queue, setQueue] = useState(null)
-  const loadQueue = useCallback(() => (role === 'board'
-    ? api.boardQueue().then(setQueue).catch(() => setQueue(null)) : Promise.resolve()), [role])
-  useEffect(() => { loadQueue() }, [loadQueue, id])
+  // المجلس: شريط الجلسة فوق الصفحة (جدول الأعمال، البدء، الإنهاء) — بيانات /board-sessions
+  const [bs, setBs] = useState(null)
+  const [editingDec, setEditingDec] = useState(false)
+  const [ending, setEnding] = useState(false)
+  // بعد «اعتماد القرار» (قرار جديد لا تعديل): سؤال «ننتقل للطلب التالي؟»
+  const [askNext, setAskNext] = useState(false)
+  const loadBs = useCallback(() => (role === 'board'
+    ? api.boardSessions().then(setBs).catch(() => setBs(null)) : Promise.resolve()), [role])
+  useEffect(() => { loadBs(); setEditingDec(false); setAskNext(false) }, [loadBs, id])
 
   if (err) return <p className="error">{err}</p>
   if (!r || String(r.id) !== String(id)) return <p className="empty">جارٍ التحميل…</p>
 
-  const totalMembers = r.board.length
-  const approvals = r.reviews.filter((x) => x.approved).length
-  // نفس شرط الخادم حرفياً: **لا عضو نشط بلا مراجعة**، لا مجرّد عدّ.
-  const pendingMembers = r.board.filter((m) => !r.reviews.some((x) => x.board_member_id === m.id))
-  const allReviewed = pendingMembers.length === 0
   const decided = !!r.decision_type
   // طلب مُغلق بلا قرار (أرشيف الاستيراد: كل طلبات الإنتاج closed) — لا تصويت ولا خطوة «الآن»؛
   // الخادم يرفض الرأي عليه أصلاً (REVIEW_LOCKED)
   const archived = !decided && !['submitted', 'under_review'].includes(r.status)
   const cancelled = r.status === 'cancelled'
-  // تصحيح الطلب (تعديل/إلغاء/مسح مرفق): للموظفة، ما دام ما صوّت أحد — الخادم يقرّر (edit_lock)
+  // تصحيح الطلب (تعديل/إلغاء/مسح مرفق): للموظفة، لحدّ ما ينزل القرار — الخادم يقرّر (edit_lock)
   const canFix = role === 'officer' && !r.edit_lock
   const referable = REFERABLE_DECISIONS.includes(r.decision_type)
 
-  const ids = queue?.ids || []
-  const pos = ids.indexOf(String(r.id))
-  const needsMyReview = (queue?.needs_review || []).includes(String(r.id))
-  // بعد ما يخلص من هالطلب: اللي بعده، وإلا أوّل واحد باقي غيره
-  const afterThis = pos >= 0 ? (ids[pos + 1] || ids.find((x) => x !== String(r.id))) : null
-  const goNext = async () => {
-    if (afterThis) navigate(`/requests/${afterThis}`)
-    else { await load(); await loadQueue() }
-  }
-  const reloadAll = async () => { await load(); await loadQueue() }
+  const agenda = sessionAgenda(bs)
+  const inAgenda = agenda.some((a) => String(a.id) === String(r.id))
+  const next = nextUndecided(agenda, r.id)
+  // بعد الحفظ: نبقى على نفس الطلب (التأكيد بيطلع مكان النموذج)، ونحدّث الشريط
+  const afterSave = async () => { await Promise.all([load(), loadBs()]); setEditingDec(false) }
+  const afterNew = async () => { await afterSave(); if (role === 'board') setAskNext(true) }
+  const allDone = agenda.length > 0 && agenda.every((a) => a.decided)
+  const nextPos = next ? agenda.findIndex((a) => String(a.id) === String(next.id)) + 1 : 0
 
   const notifyWhatsApp = async () => {
     try {
@@ -432,7 +451,7 @@ export default function RequestDetail() {
 
   const cancelRequest = async () => {
     const reason = await dlg.prompt({
-      title: `إلغاء الطلب ${r.request_no}؟`,
+      title: `إلغاء الطلب ${r.id}؟`,
       body: 'الطلب ما بينحذف: بيصير «ملغى» وبيطلع من دور المجلس ومن الحسابات، وبيضل بسجلّ العيلة. اكتبي السبب:',
       placeholder: 'مثلاً: انقدّم مرتين بالغلط / صاحب الطلب سحبه',
       required: true, danger: true, confirmLabel: 'إلغاء الطلب', cancelLabel: 'رجوع',
@@ -456,8 +475,8 @@ export default function RequestDetail() {
   // مؤشر خطوات دورة الحياة
   const flowSteps = [
     { key: 'submitted', label: 'مُقدّم', done: true },
-    { key: 'review', label: `مراجعة المجلس ${r.reviews.length}/${totalMembers}`, done: allReviewed, now: !allReviewed && !decided && !archived },
-    { key: 'decided', label: 'القرار النهائي', done: decided, now: allReviewed && !decided && !archived },
+    { key: 'decided', label: decided && r.board_session_no ? `قرار المجلس — جلسة ${r.board_session_no}` : 'قرار المجلس بجلسة',
+      done: decided, now: !decided && !archived && !cancelled },
     ...(referable || !decided ? [{ key: 'referred', label: r.referred_at ? `وُجِّه إلى ${r.party_name}` : 'التوجيه لجهة', done: !!r.referred_at, now: referable && !r.referred_at && !archived }] : []),
     { key: 'notified', label: 'إبلاغ المستفيد', done: !!r.notified_at, now: decided && !r.notified_at && (!referable || !!r.referred_at) },
     { key: 'fulfilled', label: 'استفاد (مطابقة الأمين)', done: !!r.fulfilled_at, now: !!r.notified_at && !r.fulfilled_at && !archived },
@@ -472,11 +491,15 @@ export default function RequestDetail() {
     study: <StudyPane fam={ready ? fam : null} study={study} asOf={asOfYmd(r)} />,
     assets: <AssetsPane fam={ready ? fam : null} study={study} />,
     hist: <HistoryPane r={r} fam={fam} />,
-    votes: <VotesPane r={r} />,
   }[tab]
 
   const isBoard = role === 'board' && !!member
-  const nextLabel = afterThis ? 'الطلب التالي' : null
+  // القرار: المدير أو النائب، بجلسة مفتوحة اليوم وهو من حاضريها — نفس بوابة الخادم
+  const sess = r.current_board_session
+  const canDecideHere = isBoard && isDecider && !!sess && sess.is_today
+    && sess.attendees.some((a) => String(a.board_member_id) === String(member.id))
+  const selfId = member ? String(member.id) : null
+  const showBar = isBoard && !!bs && (inAgenda || (!!bs.current && String(r.board_session_id) === String(bs.current.id)))
   const vouchersBox = (
     <div className="rx-dec">
       <h3>سندات الصرف</h3>
@@ -499,17 +522,27 @@ export default function RequestDetail() {
     <div className="rx-dec er-cancelled">
       <h3>طلب ملغى</h3>
       <p className="er-why">{r.cancel_reason}</p>
-      <p className="rx-hint">ألغته {r.cancelled_by_name || 'الموظفة'} · {fmtDateTime(r.cancelled_at)} — ما في تصويت ولا قرار عليه، وما بينحسب بالأرقام.</p>
+      <p className="rx-hint">ألغته {r.cancelled_by_name || 'الموظفة'} · {fmtDateTime(r.cancelled_at)} — ما في قرار عليه، وما بينحسب بالأرقام.</p>
     </div>
   ) : archived ? (
     <>
       <div className="rx-dec">
         <h3>طلب من الأرشيف</h3>
-        <p className="rx-hint">مُغلق بالأرشيف بلا قرار مسجّل بالنظام — ما في تصويت ولا قرار عليه.</p>
-        {r.reviews.length > 0 && <VoteChips r={r} />}
+        <p className="rx-hint">مُغلق بالأرشيف بلا قرار مسجّل بالنظام — ما في قرار عليه.</p>
       </div>
       {r.vouchers.length > 0 && vouchersBox}
     </>
+  ) : decided && canDecideHere && r.decision_editable ? (
+    editingDec ? (
+      <div className="rx-dec">
+        <h3>تعديل القرار</h3>
+        <SessionLine s={sess} />
+        <DecisionForm key={`edit-${r.id}`} request={r} editing onSaved={afterSave} onCancel={() => setEditingDec(false)} />
+      </div>
+    ) : (
+      <DecidedInSession r={r} next={next} allDone={allDone}
+        onEdit={() => setEditingDec(true)} onNext={() => navigate(`/requests/${next.id}`)} onEnd={() => setEnding(true)} />
+    )
   ) : decided ? (
     <>
       <div className="rx-dec">
@@ -521,9 +554,7 @@ export default function RequestDetail() {
           )}
           <CostSplit r={r} />
           {r.decision_text && <p style={{ fontSize: 13, marginTop: 6 }}>{r.decision_text}</p>}
-          <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
-            جلسة {r.session_no || '—'} · {fmtDate(r.decided_at)}
-          </p>
+          <DecisionMeta r={r} />
           <button className="whatsapp" style={{ marginTop: 12 }} onClick={notifyWhatsApp}>
             {r.notified_at ? 'إعادة إرسال إشعار واتساب' : '📱 إبلاغ المستفيد عبر واتساب'}
           </button>
@@ -539,20 +570,24 @@ export default function RequestDetail() {
     </>
   ) : (
     <div className="rx-dec">
-      <h3>{isBoard && isChairman && allReviewed ? 'القرار' : isBoard ? 'رأيك' : 'بانتظار المجلس'}
-        <small>{approvals} موافقة من {totalMembers}</small></h3>
-      <VoteChips r={r} />
-      {isBoard && isChairman && allReviewed && <DecisionForm request={r} onSaved={goNext} nextLabel={nextLabel} />}
-      {isBoard && !(isChairman && allReviewed) && (
+      <h3>{canDecideHere ? 'القرار' : 'بانتظار قرار المجلس'}</h3>
+      {r.auto_skip_reason && <div className="warn-box">ما انعتمد تلقائياً: {r.auto_skip_reason} — فمشي لجلسة المجلس.</div>}
+      {canDecideHere ? (
         <>
-          <ReviewForm key={r.id} request={r} onSaved={isChairman ? reloadAll : goNext} nextLabel={isChairman ? null : nextLabel} />
-          {isChairman && <p className="rx-hint">القرار بيطلعلك هون لمّا يراجع كل الأعضاء — بقي {pendingMembers.length}: {pendingMembers.map((m) => m.name).join('، ')}</p>}
+          <SessionLine s={sess} />
+          <DecisionForm key={`new-${r.id}`} request={r} onSaved={afterNew} />
         </>
-      )}
-      {!isBoard && (
+      ) : isBoard && isDecider ? (
+        <div className="bs-wait">
+          {!sess ? <p className="rx-hint">ما في جلسة منعقدة. لمّا يجتمع المجلس اكبس «ابدأ الجلسة» بالشريط فوق وعلّم مين حضر، بعدين بيطلع نموذج القرار هون.</p>
+            : !sess.is_today ? <p className="rx-hint">الجلسة رقم {sess.session_no} مفتوحة من {fmtDate(sess.held_on)} — أنهِها من الشريط فوق وابدأ جلسة اليوم.</p>
+            : <p className="rx-hint">إنت مو معلَّم حاضر بالجلسة رقم {sess.session_no} — اكبس «تعديل» جنب الحاضرين بالشريط فوق.</p>}
+        </div>
+      ) : (
         <p className="rx-hint">
-          {allReviewed ? 'راجع كل الأعضاء — القرار بيد المدير المسؤول.'
-            : `لا قرار قبل ما يراجع كل الأعضاء — بقي ${pendingMembers.length} من ${totalMembers}: ${pendingMembers.map((m) => m.name).join('، ')}`}
+          {sess && sess.is_today
+            ? <>الجلسة رقم {sess.session_no} مفتوحة هلّق — القرار بيدخله المدير المسؤول{r.board?.some((m) => m.is_deputy) ? ' أو نائبه' : ''}.</>
+            : 'بينطرح بجلسة المجلس الجاية، والمدير المسؤول بيدخل القرار.'}
         </p>
       )}
     </div>
@@ -560,17 +595,38 @@ export default function RequestDetail() {
 
   return (
     <div className="rx-page">
+      {showBar && (
+        <SessionBar data={bs} requestId={r.id} selfId={selfId} canDecide={isDecider && !!selfId}
+          ending={ending} setEnding={setEnding} onChanged={() => Promise.all([load(), loadBs()])} />
+      )}
+      {askNext && decided && (next || allDone) && (
+        <Modal title="✓ تمّ اعتماد القرار" subtitle={`${r.head_name || ''}: ${decisionLong(r)}`} onClose={() => setAskNext(false)}>
+          {next ? (
+            <p className="sb-ask">بدّك تنتقل للطلب التالي؟<br /><b>{agendaName(next)}</b> <span className="muted">({nextPos} من {agenda.length})</span></p>
+          ) : (
+            <p className="sb-ask">✓ تقرّرت كل طلبات الجلسة.<br />بدّك تنهي الجلسة هلّق؟</p>
+          )}
+          <div className="sb-dlg-foot">
+            <span />
+            <span className="sb-dlg-acts">
+              <button type="button" className="ghost" onClick={() => setAskNext(false)}>لا، خلّيني هون</button>
+              {next ? (
+                <button type="button" autoFocus onClick={() => { setAskNext(false); navigate(`/requests/${next.id}`) }}>نعم، الطلب التالي ←</button>
+              ) : (
+                <button type="button" autoFocus className="sb-good" onClick={() => { setAskNext(false); setEnding(true) }}>إنهاء الجلسة</button>
+              )}
+            </span>
+          </div>
+        </Modal>
+      )}
       <div className="rx-top">
         <div>
-          {pos >= 0 && (
-            <div className="rx-crumb">{needsMyReview ? 'طلبات بانتظار رأيك' : 'طلبات بانتظار قرارك'} · <b>{pos + 1} من {ids.length}</b></div>
-          )}
-          {pos < 0 && ids.length > 0 && (
-            <div className="rx-crumb"><Link className="plain" to={`/requests/${ids[0]}`}>عندك {ids.length} {ids.length === 1 ? 'طلب' : 'طلبات'} بانتظارك ←</Link></div>
+          {isBoard && bs && !showBar && bs.pending.length > 0 && (
+            <div className="rx-crumb"><Link className="plain" to={`/requests/${bs.pending[0].id}`}>{bs.pending.length} {bs.pending.length === 1 ? 'طلب' : 'طلبات'} بانتظار قرار المجلس ←</Link></div>
           )}
           <h2>{AID_TYPES[r.aid_type]} — {r.beneficiaries.map((b) => b.name).join('، ')}</h2>
           <div className="rx-sub">
-            طلب {r.request_no} · ملف <Link className="plain" to={`/families/${r.family_id}`}>{r.file_number}</Link>
+            طلب {r.id} · ملف <Link className="plain" to={`/families/${r.family_id}`}>{r.file_number}</Link>
             {!r.beneficiaries.some((b) => b.relation === 'head') && <> · رب الأسرة {r.head_name}</>}
             {' '}· قُدّم {fmtDate(r.requested_at)} · <span className="badge blue">{STATUSES[r.status]}</span>
             {r.notified_at && <> <span className="badge good">أُبلغ ✓</span></>}
@@ -581,12 +637,6 @@ export default function RequestDetail() {
           <div className="rx-nav er-actions">
             <button type="button" className="ghost" onClick={() => navigate(`/requests/${r.id}/edit`)}>✏️ تعديل الطلب</button>
             <button type="button" className="ghost er-cancel" onClick={cancelRequest}>إلغاء الطلب</button>
-          </div>
-        )}
-        {pos >= 0 && (
-          <div className="rx-nav">
-            <button type="button" className="ghost" disabled={pos === 0} onClick={() => navigate(`/requests/${ids[pos - 1]}`)}>→ السابق</button>
-            <button type="button" className="ghost" disabled={pos >= ids.length - 1} onClick={() => navigate(`/requests/${ids[pos + 1]}`)}>التالي ←</button>
           </div>
         )}
       </div>

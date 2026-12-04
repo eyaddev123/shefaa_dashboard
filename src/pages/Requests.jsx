@@ -98,14 +98,14 @@ export default function Requests() {
         <table>
           <thead>
             <tr>
-              <th>الملف</th><th>رب العائلة</th><th>المستفيدون</th><th>النوع</th><th>الجهة</th>
-              <th>تاريخ الطلب</th><th>مراجعات المجلس</th><th>الحالة</th><th>المصروف</th>
+              <th>الطلب</th><th>رب العائلة</th><th>المستفيدون</th><th>النوع</th><th>الجهة</th>
+              <th>تاريخ الطلب</th><th>الجلسة</th><th>الحالة</th><th>المصروف</th>
             </tr>
           </thead>
           <tbody>
             {visible.map((r) => (
               <tr key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
-                <td className="num">{r.file_number} / طلب {r.request_no}</td>
+                <td className="num">طلب {r.id}</td>
                 <td>{r.head_name}</td>
                 <td>{r.beneficiaries.map((b) => b.name).join('، ')}</td>
                 <td>{AID_TYPES[r.aid_type]}</td>
@@ -114,7 +114,7 @@ export default function Requests() {
                   {awaitingReferral(r) && <div style={{ fontSize: 12, color: 'var(--status-pending)', fontWeight: 700 }}>بانتظار التوجيه</div>}
                 </td>
                 <td>{fmtDate(r.requested_at)}</td>
-                <td className="num">{r.reviews_count} / 5 <span style={{ color: 'var(--muted)' }}>({r.approvals_count} موافقة)</span></td>
+                <td className="num">{r.session_no ? `جلسة ${r.session_no}` : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
                 <td>{statusBadge(r.status)}</td>
                 <td className="num">{fmtMoney(r.disbursed_total)}</td>
               </tr>

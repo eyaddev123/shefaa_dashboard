@@ -178,7 +178,6 @@ export default function FamilyMerge() {
   const srcHead = src?.members.find((p) => p.is_head), tgtHead = tgt?.members.find((p) => p.is_head)
   const headsDiffer = !!(srcHead && tgtHead && !isPlaceholder(srcHead.name) && !isPlaceholder(tgtHead.name)
     && !sameHead(srcHead.name, tgtHead.name))
-  const nextNo = tgt ? Math.max(0, ...tgt.requests.map((r) => Number(r.request_no) || 0)) : 0
 
   const submit = async () => {
     setErr(null)
@@ -368,8 +367,8 @@ export default function FamilyMerge() {
             <h3 className="ff-sec-h">4 · اللي بينتقل للملف الباقي</h3>
             <ul className="fm-moves">
               {src.requests.length > 0 && (
-                <li><b>{cnt(src.requests.length, 'طلب', 'طلبات')}</b> بأرقام جديدة:{' '}
-                  {src.requests.map((r, i) => `طلب ${r.request_no} ← ${nextNo + i + 1}`).join('، ')}</li>)}
+                <li><b>{cnt(src.requests.length, 'طلب', 'طلبات')}</b> بنفس أرقامها:{' '}
+                  {src.requests.map((r) => `طلب ${r.id}`).join('، ')}</li>)}
               {src.studies?.length > 0 && <li><b>{src.studies.length === 1 ? 'دراسة اجتماعية واحدة' : `${src.studies.length} دراسات اجتماعية`}</b> بمساعداتها وأملاكها</li>}
               <li>سجل تعديلات الملف المكرّر</li>
             </ul>

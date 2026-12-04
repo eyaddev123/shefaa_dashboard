@@ -412,7 +412,7 @@ export default function FamilyDetail() {
               </p>
               <p className="hint">
                 مُنح من الطلب رقم{' '}
-                <Link to={`/requests/${active.source_request_id}`}>{active.source_request_no}</Link>
+                <Link to={`/requests/${active.source_request_id}`}>{active.source_request_id}</Link>
                 {' '}بواسطة {active.granted_by_name || '—'} في {fmtDate(active.granted_at)}.
               </p>
               <p className="hint">
@@ -444,7 +444,7 @@ export default function FamilyDetail() {
                 </button>
               )}
             </>
-          ) : <p className="empty">لا اعتماد فعّال — طلبات العائلة تمرّ بمراجعة المجلس</p>}
+          ) : <p className="empty">لا اعتماد فعّال — طلبات العائلة بتنطرح بجلسة المجلس</p>}
 
           {history.length > 0 && (
             <details style={{ marginTop: 12, fontSize: 13 }}>
@@ -542,7 +542,7 @@ export default function FamilyDetail() {
           <tbody>
             {h.requests.map((r) => (
               <tr key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
-                <td className="num">طلب {r.request_no}</td>
+                <td className="num">طلب {r.id}</td>
                 <td>{AID_TYPES[r.aid_type]}</td>
                 <td>
                   {r.beneficiaries.map((b, i) => (
