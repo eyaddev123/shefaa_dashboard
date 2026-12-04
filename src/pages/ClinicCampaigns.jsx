@@ -23,6 +23,19 @@ const day = (s) => fmtDay(asDate(s))
 const dayShort = (s) => fmtDay(asDate(s), { year: false })
 const rangeText = (c) => (c.starts_on === c.ends_on ? `يوم ${fmtDay(asDate(c.starts_on), { weekday: true })}`
   : `من ${dayShort(c.starts_on)} إلى ${day(c.ends_on)}`)
+// كم بقي: «آخر يوم» / «بقي يومان» للجارية، و«تبدأ غداً» / «تبدأ بعد 3 أيام» للقادمة
+function timeLeft(c, today) {
+  const span = (a, b) => Math.round((asDate(b) - asDate(a)) / 86400000)
+  if (c.state === 'running') {
+    const n = span(today, c.ends_on) + 1
+    return n <= 1 ? 'آخر يوم اليوم' : `بقي ${plural(n, 'يوم واحد', 'يومان', 'أيام', 'يوماً')}`
+  }
+  if (c.state === 'upcoming') {
+    const n = span(today, c.starts_on)
+    return n === 1 ? 'تبدأ غداً' : `تبدأ بعد ${plural(n, 'يوم واحد', 'يومين', 'أيام', 'يوماً')}`
+  }
+  return null
+}
 const daysCount = (c) => Math.round((asDate(c.ends_on) - asDate(c.starts_on)) / 86400000) + 1
 function plural(n, one, two, few, many) {
   if (n === 1) return one
@@ -115,68 +128,63 @@ function CampaignDialog({ campaign, doctors, today, onClose, onSaved }) {
   }
 
   return (
-    <Modal title={campaign ? `تعديل حملة «${campaign.name}»` : 'حملة جديدة'} wide busy={busy} onClose={onClose}
-      subtitle="الحجز في أيام الحملة يأخذ سعرها تلقائياً. والحجز السابق الذي لم يحضر صاحبه بعد يتبعها أيضاً، أمّا من حضر ودفع فلا يتغيّر.">
+    <Modal title={campaign ? `تعديل حملة «${campaign.name}»` : 'حملة جديدة'} busy={busy} onClose={onClose} sheet
+      subtitle="الحجز في أيام الحملة يأخذ سعرها تلقائياً، ومن حضر ودفع لا يتغيّر.">
       <form className="cmp-form" onSubmit={submit}>
-        <div className="cmp-cols">
-          <div className="cmp-col">
-            <div className="field">
-              <label htmlFor="cmp-name">اسم الحملة</label>
-              <input id="cmp-name" value={form.name} maxLength={150} autoFocus required
-                placeholder="مثال: عيد التحرير" onChange={onInput('name')} />
-            </div>
-            <div className="cmp-dates">
-              <div className="field">
-                <label htmlFor="cmp-from">من</label>
-                <input id="cmp-from" type="date" value={form.starts_on} required onChange={(e) => {
-                  const v = e.target.value
-                  setForm((f) => ({ ...f, starts_on: v, ends_on: f.ends_on < v ? v : f.ends_on }))
-                }} />
-              </div>
-              <div className="field">
-                <label htmlFor="cmp-to">إلى</label>
-                <input id="cmp-to" type="date" value={form.ends_on} min={form.starts_on} required onChange={onInput('ends_on')} />
-              </div>
-            </div>
-
-            <div className="field">
-              <span className="cmp-label">تشمل</span>
-              <div className="cmp-checks">
-                <label><input type="checkbox" checked={form.includes_consultation}
-                  onChange={(e) => set('includes_consultation')(e.target.checked)} /> المعاينة</label>
-                <label><input type="checkbox" checked={form.includes_followup}
-                  onChange={(e) => set('includes_followup')(e.target.checked)} /> المراجعة</label>
-              </div>
-              <small className="hint">الإجراءات تبقى بأسعارها.</small>
-            </div>
-
-            <div className="field">
-              <span className="cmp-label">السعر</span>
-              <Seg name="cmp-free" label="السعر" value={form.free} onChange={set('free')}
-                options={[[true, 'مجاناً'], [false, 'خصم بنسبة']]} />
-              {!form.free && (
-                <div className="cmp-pct">
-                  <input type="number" min="1" max="99" step="1" aria-label="نسبة الخصم" value={form.discount_percent}
-                    onChange={onInput('discount_percent')} />
-                  <span>%</span>
-                </div>
-              )}
-            </div>
-
-            <div className="field">
-              <span className="cmp-label">أجر الدكتور عن مرضى الحملة</span>
-              <Seg name="cmp-pay" label="أجر الدكتور" value={form.doctor_paid} onChange={set('doctor_paid')}
-                options={[[true, 'المركز يدفع له كالعادة'], [false, 'الدكتور متبرّع']]} />
-              <small className="hint">{payText(form.doctor_paid)}.</small>
-            </div>
+        <div className="cmp-row">
+          <label className="cmp-k" htmlFor="cmp-name">اسم الحملة</label>
+          <div className="cmp-v">
+            <input id="cmp-name" value={form.name} maxLength={150} autoFocus required
+              placeholder="مثال: عيد التحرير" onChange={onInput('name')} />
           </div>
+        </div>
 
-          <div className="cmp-col">
-            <div className="field">
-              <span className="cmp-label">الدكاترة</span>
-              <Seg name="cmp-all" label="الدكاترة" value={form.all_doctors} onChange={set('all_doctors')}
-                options={[[true, 'كل الدكاترة'], [false, 'دكاترة محدّدون']]} />
+        <div className="cmp-row">
+          <label className="cmp-k" htmlFor="cmp-from">الأيام</label>
+          <div className="cmp-v cmp-dates">
+            <input id="cmp-from" type="date" aria-label="من" value={form.starts_on} required onChange={(e) => {
+              const v = e.target.value
+              setForm((f) => ({ ...f, starts_on: v, ends_on: f.ends_on < v ? v : f.ends_on }))
+            }} />
+            <span className="cmp-to">إلى</span>
+            <input id="cmp-to" type="date" aria-label="إلى" value={form.ends_on} min={form.starts_on} required onChange={onInput('ends_on')} />
+            {form.starts_on && form.ends_on >= form.starts_on && <span className="cmp-days">{daysText(daysCount(form))}</span>}
+          </div>
+        </div>
+
+        <div className="cmp-row">
+          <span className="cmp-k">تشمل</span>
+          <div className="cmp-v">
+            <div className="cmp-checks">
+              <label className={form.includes_consultation ? 'on' : ''}><input type="checkbox" checked={form.includes_consultation}
+                onChange={(e) => set('includes_consultation')(e.target.checked)} /> المعاينة</label>
+              <label className={form.includes_followup ? 'on' : ''}><input type="checkbox" checked={form.includes_followup}
+                onChange={(e) => set('includes_followup')(e.target.checked)} /> المراجعة</label>
             </div>
+            <small className="hint">الإجراءات تبقى بأسعارها.</small>
+          </div>
+        </div>
+
+        <div className="cmp-row">
+          <span className="cmp-k">السعر</span>
+          <div className="cmp-v cmp-inline">
+            <Seg name="cmp-free" label="السعر" value={form.free} onChange={set('free')}
+              options={[[true, 'مجاناً'], [false, 'خصم بنسبة']]} />
+            {!form.free && (
+              <span className="cmp-pct">
+                <input type="number" min="1" max="99" step="1" aria-label="نسبة الخصم" value={form.discount_percent}
+                  onChange={onInput('discount_percent')} />
+                <span>%</span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="cmp-row">
+          <span className="cmp-k">الدكاترة</span>
+          <div className="cmp-v">
+            <Seg name="cmp-all" label="الدكاترة" value={form.all_doctors} onChange={set('all_doctors')}
+              options={[[true, 'كل الدكاترة'], [false, 'دكاترة محدّدون']]} />
             {!form.all_doctors && (
               <div className="cmp-doctors">
                 <input type="search" className="cmp-doc-search" placeholder="ابحث بالاسم أو الاختصاص" value={q}
@@ -199,11 +207,23 @@ function CampaignDialog({ campaign, doctors, today, onClose, onSaved }) {
                 <small className="hint">{form.doctor_ids.length ? `اخترتِ ${plural(form.doctor_ids.length, 'دكتوراً واحداً', 'دكتورين', 'دكاترة', 'دكتوراً')}` : 'اختاري دكتوراً واحداً على الأقل'}</small>
               </div>
             )}
-            <div className="field">
-              <label htmlFor="cmp-note">ملاحظة (اختيارية)</label>
-              <textarea id="cmp-note" rows={2} value={form.note} maxLength={500} onChange={onInput('note')}
-                placeholder="مثال: بالتنسيق مع مديرية الصحة" />
-            </div>
+          </div>
+        </div>
+
+        <div className="cmp-row">
+          <span className="cmp-k">أجر الدكتور</span>
+          <div className="cmp-v">
+            <Seg name="cmp-pay" label="أجر الدكتور" value={form.doctor_paid} onChange={set('doctor_paid')}
+              options={[[true, 'المركز يدفع له كالعادة'], [false, 'الدكتور متبرّع']]} />
+            {!form.doctor_paid && <small className="hint">مرضى الحملة لا يُحسبون في أجره.</small>}
+          </div>
+        </div>
+
+        <div className="cmp-row">
+          <label className="cmp-k" htmlFor="cmp-note">ملاحظة</label>
+          <div className="cmp-v">
+            <input id="cmp-note" value={form.note} maxLength={500} onChange={onInput('note')}
+              placeholder="اختيارية — مثال: بالتنسيق مع مديرية الصحة" />
           </div>
         </div>
 
@@ -264,35 +284,38 @@ function ReportDialog({ campaign, onClose }) {
 }
 
 // ═══════ بطاقة حملة ═══════
-function CampaignCard({ c, canWrite, onEdit, onCancel, onReport }) {
+function CampaignCard({ c, today, canWrite, onEdit, onCancel, onReport }) {
   const st = STATE[c.state] || STATE.ended
   const live = c.state === 'running' || c.state === 'upcoming'
+  const left = timeLeft(c, today)
   return (
     <article className={`card cmp-card is-${c.state}`}>
       <header className="cmp-card-head">
-        <div>
-          <h3>{c.name} <span className={`badge sm ${st.cls}`}>{st.label}</span></h3>
-          <p className="cmp-when">{rangeText(c)} <span className="muted">({daysText(daysCount(c))})</span></p>
-        </div>
+        <h3>{c.name} <span className={`badge sm ${st.cls}`}>{st.label}</span></h3>
         <div className="cmp-actions">
           {(c.patients > 0 || c.waiting > 0) && <button type="button" className="ghost" onClick={() => onReport(c)}>حسب الدكتور</button>}
           {canWrite && live && <button type="button" className="ghost" onClick={() => onEdit(c)}>تعديل</button>}
           {canWrite && live && <button type="button" className="ghost cmp-cancel" onClick={() => onCancel(c)}>إلغاء الحملة</button>}
         </div>
       </header>
-      <p className="cmp-offer"><b>{offerText(c)}</b> {whoText(c)}.</p>
-      <p className="cmp-pay">{payText(c.doctor_paid)}.</p>
-      <dl className="cmp-stats">
-        <div><dt>حضروا</dt><dd>{c.patients ? patientsText(c.patients) : 'لا أحد بعد'}</dd></div>
-        <div><dt>تنازل المركز عن</dt><dd>{fmtNum(c.waived)} <small>ل.س</small></dd></div>
-        {live && <div><dt>حجوزات تنتظر</dt><dd>{c.waiting ? fmtNum(c.waiting) : '—'}</dd></div>}
-      </dl>
-      {c.note && <p className="cmp-note">{c.note}</p>}
-      <p className="cmp-meta">
-        أنشأتها {c.created_by_name || '—'}
-        {c.updated_by_name && <> · عدّلها {c.updated_by_name}</>}
-        {c.state === 'cancelled' && <> · ألغاها {c.cancelled_by_name || '—'}: {c.cancel_reason}</>}
+      <p className="cmp-when">
+        {rangeText(c)} <span className="cmp-sep">·</span> {daysText(daysCount(c))}
+        {left && <> <span className="cmp-sep">·</span> <b className="cmp-left">{left}</b></>}
       </p>
+      <p className="cmp-offer"><b>{offerText(c)}</b> {whoText(c)}. <span className="cmp-pay">{payText(c.doctor_paid)}.</span></p>
+      {c.note && <p className="cmp-note">{c.note}</p>}
+      <footer className="cmp-foot">
+        <dl className="cmp-stats">
+          <div><dt>حضروا</dt><dd>{c.patients ? patientsText(c.patients) : 'لا أحد بعد'}</dd></div>
+          <div><dt>تنازل المركز عن</dt><dd>{fmtNum(c.waived)} <small>ل.س</small></dd></div>
+          {live && <div><dt>حجوزات تنتظر</dt><dd>{c.waiting ? fmtNum(c.waiting) : '—'}</dd></div>}
+        </dl>
+        <p className="cmp-meta">
+          أنشأتها {c.created_by_name || '—'}
+          {c.updated_by_name && <> · عدّلها {c.updated_by_name}</>}
+          {c.state === 'cancelled' && <> · ألغاها {c.cancelled_by_name || '—'}: {c.cancel_reason}</>}
+        </p>
+      </footer>
     </article>
   )
 }
@@ -347,7 +370,7 @@ export default function ClinicCampaigns() {
       <div className="page-head cmp-head">
         <div>
           <h2>الحملات</h2>
-          <p className="subtitle">أيامٌ تكون فيها المعاينة مجانية أو بخصم، لكل الدكاترة أو لبعضهم. الاستقبال يحجز كالعادة، والسعر يتغيّر وحده.</p>
+          <p className="subtitle">أيامٌ تكون فيها المعاينة مجانية أو بخصم. الاستقبال يحجز كالعادة، والسعر يتغيّر وحده.</p>
         </div>
         {canWrite && <button type="button" onClick={() => setEditing('new')}>+ حملة جديدة</button>}
       </div>
@@ -361,7 +384,7 @@ export default function ClinicCampaigns() {
           {canWrite && <p className="muted">أنشئي حملة قبل موعدها، فتصير الحجوزات في أيامها بسعرها تلقائياً.</p>}
         </div>
       )}
-      {current.map((c) => <CampaignCard key={c.id} c={c} canWrite={canWrite}
+      {current.map((c) => <CampaignCard key={c.id} c={c} today={today} canWrite={canWrite}
         onEdit={setEditing} onCancel={cancel} onReport={setReport} />)}
 
       {past.length > 0 && (
@@ -369,7 +392,7 @@ export default function ClinicCampaigns() {
           <button type="button" className="link-btn" onClick={() => setShowPast((v) => !v)} aria-expanded={showPast}>
             {showPast ? 'إخفاء' : 'عرض'} الحملات السابقة ({fmtNum(past.length)})
           </button>
-          {showPast && past.map((c) => <CampaignCard key={c.id} c={c} canWrite={canWrite}
+          {showPast && past.map((c) => <CampaignCard key={c.id} c={c} today={today} canWrite={canWrite}
             onEdit={setEditing} onCancel={cancel} onReport={setReport} />)}
         </section>
       )}
