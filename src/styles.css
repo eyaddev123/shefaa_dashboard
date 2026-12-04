@@ -7815,7 +7815,7 @@ button.sb-item.cur { background: var(--primary-soft); }
 .dr-year { min-width: 90px; justify-content: center; font-weight: 700; }
 
 /* ═══ الحملات المجانية (ClinicCampaigns.jsx) ═══ */
-.cmp-page { max-width: 980px; }
+.cmp-page { width: 100%; }
 .cmp-head { align-items: flex-start; margin-bottom: 16px; }
 .cmp-head .subtitle { margin-bottom: 0; max-width: 62ch; }
 .cmp-empty p { margin: 0; }
