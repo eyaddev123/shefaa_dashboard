@@ -6628,6 +6628,11 @@ button.dk-pick:disabled .dk-pick-price { opacity: 0.7; }
 .prf-grand { margin: 12px 0 0; font-size: 14px; color: #111; }
 .prf-grand span { color: #444; }
 .prf-grand strong { font-size: 16px; }
+/* الحملات المجانية (2026-12-05): كلفتها على الأرباح، ومن تبرّع بأجره بالاسم */
+.prf-donors { margin: 8px 0 0; font-size: 12.5px; color: #111; }
+.prf-donors ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.prf-donors li { margin: 1px 0; padding-inline-start: 14px; position: relative; }
+.prf-donors li::before { content: '•'; position: absolute; inset-inline-start: 2px; }
 .prf-notes { margin-top: 10px; font-size: 11px; color: #555; }
 .prf-notes p { margin: 2px 0; }
 
