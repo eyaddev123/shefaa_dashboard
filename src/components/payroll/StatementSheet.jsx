@@ -73,7 +73,7 @@ export default function StatementSheet({ st, printedAt, layout }) {
                         <td className="pay-num">{n(i + 1)}</td>
                         <td className="pay-date">{shortDay(v.date)}</td>
                         <td className="pay-name">{v.patient}</td>
-                        <td className="pay-kind">{v.visitType}{!v.inRange && <small> *</small>}</td>
+                        <td className="pay-kind">{v.visitType}{!v.inRange && <small> *</small>}{v.campaign && !v.campaign.doctorPaid && <small> †</small>}</td>
                         {/* الإجراء جنب صاحبه (قرار المستخدم 2026-11-20) — والحصّة بجانبه */}
                         <td className="pay-procs">{v.procedures.map((p, k) => (
                           <span key={k} className={p.paid ? undefined : 'pay-pending'}>{k > 0 && '، '}{p.name}{!p.paid && ' (بانتظار)'}</span>))}
@@ -86,6 +86,9 @@ export default function StatementSheet({ st, printedAt, layout }) {
             </div>
           ))}
           {st.visits.some((v) => !v.inRange) && <p className="pay-foot-note" data-unit>* زيارةٌ قبل الفترة، محسوبٌ إجراؤها فيها.</p>}
+          {/* الحملات: زيارةٌ تبرّع بها الطبيب لا تُضرب بسعر المريض (clinic-campaigns.js) */}
+          {st.visits.some((v) => v.campaign && !v.campaign.doctorPaid) && <p className="pay-foot-note" data-unit>
+            † مريض حملة ({[...new Set(st.visits.filter((v) => v.campaign && !v.campaign.doctorPaid).map((v) => v.campaign.name))].join('، ')}) تبرّع به الطبيب — لا يُحسب في أجره.</p>}
         </>
       )}
 

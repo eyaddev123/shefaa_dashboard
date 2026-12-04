@@ -3,7 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'reac
 import { RoleProvider, useRole } from './RoleContext.jsx'
 import {
   canManageUsers, canReadAid, canSearchAid, canSeeClinicBoard, canSeeCashReport, canSeeDoctorsPage,
-  canSeeDoctorScreen, canSeeSettings, canSeeBoardSessions, canSeeProceduresPage, canSeePrinterSetup, canSeeInventory, canWriteInventory, canSeeReferralsPage, homePathFor,
+  canSeeDoctorScreen, canSeeSettings, canSeeBoardSessions, canSeeProceduresPage, canSeePrinterSetup, canSeeInventory, canWriteInventory, canSeeReferralsPage, canSeeCampaignsPage, homePathFor,
   canTakePayment, canAnswerNurseCall, canSeeClinicFunds, canSeePayroll, canReadClinic, canSeeDoctorDashboard, canSeeIronLog,
 } from './permissions.js'
 import { ROLE_LABELS, api } from './api.js'
@@ -40,6 +40,7 @@ import Users from './pages/Users.jsx'
 import ClinicBoard from './pages/ClinicBoard.jsx'
 import CashReport from './pages/CashReport.jsx'
 import ClinicReferrals from './pages/ClinicReferrals.jsx'
+import ClinicCampaigns from './pages/ClinicCampaigns.jsx'
 import ClinicProcedures from './pages/ClinicProcedures.jsx'
 import Payroll from './pages/Payroll.jsx'
 import Inventory from './pages/Inventory.jsx'
@@ -169,6 +170,7 @@ function Sidebar({ onNavigate }) {
         {/* «المستحقات» خرجت إلى «الرواتب والأجور» (2026-11-18) — الإجراءات كتالوجٌ وحده */}
         {canSeeProceduresPage(clinicRole) && <NavLink to="/clinic/procedures">{I.clinic} الإجراءات</NavLink>}
         {canSeeReferralsPage(clinicRole) && <NavLink to="/clinic/referrals">{I.clinic} الإحالات</NavLink>}
+        {canSeeCampaignsPage(clinicRole) && <NavLink to="/clinic/campaigns">{I.clinic} الحملات</NavLink>}
         {canSeeInventory(clinicRole) && <NavLink to="/inventory">{I.inventory} المخزون</NavLink>}
         {canSeeClinicFunds(clinicRole) && <NavLink to="/clinic/fund">{I.treasury} صندوق العيادات</NavLink>}
         {canSeePayroll(clinicRole) && <NavLink to="/clinic/payroll">{I.treasury} الرواتب والأجور</NavLink>}
@@ -292,6 +294,8 @@ function Shell() {
             <Guard allow={canSeePayroll}><Payroll /></Guard>} />
           <Route path="/clinic/referrals" element={
             <Guard allow={canSeeReferralsPage}><ClinicReferrals /></Guard>} />
+          <Route path="/clinic/campaigns" element={
+            <Guard allow={canSeeCampaignsPage}><ClinicCampaigns /></Guard>} />
           <Route path="/clinic/board" element={
             <Guard allow={canSeeClinicBoard}><ClinicBoard /></Guard>} />
           <Route path="/clinic/cash-report" element={

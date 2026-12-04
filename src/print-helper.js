@@ -217,6 +217,10 @@ export async function renderTicketPng(data, width = 80, doc = document, { copy =
     } else if (procedureOnly) {
       rule(false)
       line('بلا كشفية', { size: 'type', gap: 8 })
+    } else if (fee === 0 && data.campaign_name) {
+      // الحملة: «مجاناً» واسمها بدل «المبلغ للدفع 0»
+      rule(false)
+      row(`حملة ${data.campaign_name}`, 'مجاناً', { size: 'total', weight: 700 })
     } else {
       rule(false)
       row(receipt ? 'المبلغ المقبوض' : 'المبلغ للدفع', money(fee), { size: 'total', weight: 700 })

@@ -110,7 +110,8 @@ export function ticketHtml(data, width = 80, heightMm = null, origin = '', copy 
       ${rows}
       <tr class="total"><td class="k">المجموع للدفع</td><td class="v">${esc(money(total))}</td></tr>
     </table>` : procedureOnly ? `
-    <div class="pay"><span>بلا كشفية</span></div>` : `
+    <div class="pay"><span>بلا كشفية</span></div>` : fee === 0 && data.campaign_name ? `
+    <div class="pay"><span>حملة ${esc(data.campaign_name)}</span><strong>مجاناً</strong></div>` : `
     <div class="pay"><span>${receipt ? 'المبلغ المقبوض' : 'المبلغ للدفع'}</span><strong>${esc(money(fee))}</strong></div>`
 
   return `<!doctype html>
@@ -308,6 +309,8 @@ export const ticketFrom = (appt, session) => ({
   birth_year: appt.birth_year,
   visit_type: appt.visit_type,
   fee: appt.patient_fee ?? appt.fee,
+  // الحملة: «مجاناً» واسمها بدل «المبلغ للدفع 0» — وغيابها (ردٌّ قديم) يُطبع كما كان
+  ...(appt.campaign_id && appt.campaign_name ? { campaign_name: appt.campaign_name } : {}),
   procedures: (appt.procedures || []).map((p) =>
     (p.patient_price != null ? { ...p, price: p.patient_price } : p)),
   doctor_name: session?.doctor_name,

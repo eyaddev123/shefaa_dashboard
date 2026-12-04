@@ -95,6 +95,9 @@ export const inventoryView = (role) => (role === 'board' ? 'catalog' : 'full')
 // الطبيب لا يرى شيئاً.
 export const canSeeReferralsPage = (role) => role === 'clinic_admin' || role === SUPER_ADMIN || role === MANAGER
 export const canWriteReferralSources = (role) => role === 'clinic_admin'
+// الحملات المجانية: القراءة كالإحالات (المشرفة والمدير والمشرف العام)، والكتابة للمشرفة وحدها
+export const canSeeCampaignsPage = (role) => role === 'clinic_admin' || role === SUPER_ADMIN || role === MANAGER
+export const canWriteCampaigns = (role) => role === 'clinic_admin'
 export const canEditReferral = (role) => role === 'clinic_admin' || role === 'clinic_reception'
 
 // جرد الصندوق (الشاشة والملفّ): الاستقبال والمشرفة والمدير — يطابق CASH_REPORT_ROLES في الخادم.

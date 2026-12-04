@@ -360,6 +360,12 @@ export const api = {
     // قائمة الاختيار (الفعّالة) للاستقبال والمشرفة؛ والإدارة والتقرير للمشرفة وحدها
     referralOptions: () => http('/clinic/referral-sources/options'),
     referralSources: () => http('/clinic/referral-sources'),
+    // الحملات المجانية (clinic-campaigns.js): المشرفة تكتب، والمدير والمشرف العام يقرآن
+    campaigns: () => http('/clinic/campaigns'),
+    campaignReport: (id) => http(`/clinic/campaigns/${id}/report`),
+    addCampaign: (body) => http('/clinic/campaigns', { method: 'POST', body: JSON.stringify(body) }),
+    updateCampaign: (id, body) => http(`/clinic/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    cancelCampaign: (id, reason) => http(`/clinic/campaigns/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
     addReferralSource: (body) => http('/clinic/referral-sources', { method: 'POST', body: JSON.stringify(body) }),
     updateReferralSource: (id, body) =>
       http(`/clinic/referral-sources/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),

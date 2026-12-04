@@ -32,6 +32,7 @@ import BottomSheet from '../components/BottomSheet.jsx'
 import VisitTimeline from '../components/VisitTimeline.jsx'
 import { openNoShowWhatsApp, NoShowHistoryBadge } from '../components/NoShowWhatsApp.jsx'
 import { MissingBadge, OnlineBadge, StatusCell, VisitActions, missingOf, priorityBadge, useVisitActions } from './SessionQueue.jsx'
+import { campaignLabel } from '../campaign.js'
 
 // ═══ اختيارٌ بأزرارٍ جنب بعض — للقوائم القصيرة (طلب المستخدم 2026-11-18: «أزرار جنب بعض») ═══
 // كلّ الخيارات ظاهرة، وكبسةٌ واحدة تختار. options: [[value, label, disabled?]]
@@ -179,7 +180,12 @@ function PaymentCard({ appt, session, onToast }) {
         <tbody>
           {isProcedureOnly(appt)
             ? <tr><td>رسم الكشف</td><td className="num"><span className="muted">بلا كشفية — إجراء فقط</span></td></tr>
-            : <tr><td>رسم الكشف ({VISIT_TYPES[appt.visit_type] || 'زيارة'})</td><td className="num">{fmtMoney(appt.fee)}</td></tr>}
+            : appt.campaign_id
+              // الحملة: الكشفية بعدها، والعادية مشطوبة، واسمها تحتها
+              ? <tr><td>رسم الكشف ({VISIT_TYPES[appt.visit_type] || 'زيارة'})
+                  <span className="visit-pay-sub cmp-tag">{campaignLabel(appt.campaign_name || '', appt.fee)}</span></td>
+                <td className="num"><s className="muted">{fmtMoney(appt.campaign_fee_original)}</s> {Number(appt.fee) === 0 ? 'مجاناً' : fmtMoney(appt.fee)}</td></tr>
+              : <tr><td>رسم الكشف ({VISIT_TYPES[appt.visit_type] || 'زيارة'})</td><td className="num">{fmtMoney(appt.fee)}</td></tr>}
           <tr>
             <td>الإجراءات {live.length > 0 && <span className="muted">({live.length})</span>}</td>
             <td className="num">{live.length ? fmtMoney(appt.procedures_total) : <span className="muted">لا إجراءات</span>}</td>

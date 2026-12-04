@@ -7808,3 +7808,60 @@ button.sb-item.cur { background: var(--primary-soft); }
 .bs-periods { margin: 10px 0; }
 .bs-deputy-pick { min-width: 200px; }
 .dr-year { min-width: 90px; justify-content: center; font-weight: 700; }
+
+/* ═══ الحملات المجانية (ClinicCampaigns.jsx) ═══ */
+.cmp-page { max-width: 980px; }
+.cmp-head { align-items: flex-start; }
+.cmp-head .subtitle { margin-bottom: 0; max-width: 62ch; }
+.cmp-empty p { margin: 0; }
+.cmp-empty p + p { margin-top: 6px; font-size: 13px; }
+.cmp-card { margin-bottom: 14px; border-inline-start: 4px solid var(--grid); }
+.cmp-card.is-running { border-inline-start-color: var(--status-good); }
+.cmp-card.is-upcoming { border-inline-start-color: var(--status-review); }
+.cmp-card.is-cancelled { opacity: 0.8; }
+.cmp-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.cmp-card-head h3 { margin-bottom: 4px; font-size: 17px; }
+.cmp-when { margin: 0; font-size: 13.5px; color: var(--text-secondary); }
+.cmp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmp-actions > button { padding: 5px 12px; font-size: 12.5px; }
+button.ghost.cmp-cancel { color: var(--status-bad); }
+button.ghost.cmp-cancel:hover { background: var(--status-bad-bg); }
+.cmp-offer { margin: 12px 0 2px; font-size: 15px; }
+.cmp-pay { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.cmp-stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; }
+.cmp-stats > div { flex: 1 1 150px; background: var(--surface-2, var(--primary-soft)); border-radius: 10px; padding: 10px 14px; }
+.cmp-stats dt { font-size: 12px; color: var(--text-secondary); }
+.cmp-stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 800; color: var(--text-primary); }
+.cmp-stats dd small { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.cmp-note { margin: 10px 0 0; font-size: 13px; }
+.cmp-meta { margin: 10px 0 0; font-size: 11.5px; color: var(--muted); }
+.cmp-past { margin-top: 18px; }
+.cmp-past > .link-btn { margin-bottom: 12px; }
+
+.cmp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; align-items: start; }
+@media (max-width: 760px) { .cmp-cols { grid-template-columns: 1fr; } }
+.cmp-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cmp-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.cmp-checks { display: flex; gap: 18px; flex-wrap: wrap; }
+.cmp-checks > label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.cmp-checks input, .cmp-doctors input[type="checkbox"] { width: auto; }
+.cmp-pct { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: 10px; vertical-align: middle; }
+.cmp-pct > input { width: 80px; }
+.cmp-doctors { margin-bottom: 12px; }
+.cmp-doctors > ul { list-style: none; margin: 8px 0 0; padding: 4px; max-height: 260px; overflow-y: auto;
+  border: 1px solid var(--grid); border-radius: 10px; }
+.cmp-doctors li > label { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.cmp-doctors li > label:hover { background: var(--primary-soft); }
+.cmp-doctors li > label.on { background: var(--primary-soft); font-weight: 700; }
+.cmp-doc-spec { margin-inline-start: auto; font-size: 12px; color: var(--text-secondary); font-weight: 400; }
+.cmp-doc-empty { padding: 8px; }
+.cmp-preview { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--primary-soft); font-size: 13.5px; line-height: 1.8; }
+.cmp-report { width: 100%; }
+.cmp-report tfoot td { font-weight: 800; border-top: 2px solid var(--grid); }
+
+/* الحملة على الحجز: «مجاناً — حملة X» */
+.cmp-tag { color: var(--status-good); font-weight: 700; }
+.badge.cmp-badge { color: var(--status-good); background: var(--status-good-bg); align-self: flex-start; }
+.qx-fact.cmp-fact { color: var(--status-good); background: var(--status-good-bg); border-color: transparent; }
+.cash-doc-break-cmp, .cash-grand-cmp { color: var(--status-good); }
+.cash-grand-cmp { margin-top: 6px; font-size: 13px; font-weight: 600; }

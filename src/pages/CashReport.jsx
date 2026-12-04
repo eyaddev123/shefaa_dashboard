@@ -167,6 +167,12 @@ function Breakdown({ t }) {
       {/* مرضى «إجراء فقط» لا كشف لهم: يُعدّون في المرضى لا في الكشوف */}
       <span>{item('الكشوف', t.patients - (t.procedureOnly || 0), `${fmtNum(t.fee)} ل.س`)}</span>
       {t.procCount > 0 && <span>{item('الإجراءات', t.procCount, `${fmtNum(t.procTotal)} ل.س`)}</span>}
+      {/* الحملات: للعلم — ما دفعه المريض (صفر غالباً) داخلٌ في الكشوف أعلاه */}
+      {t.campaign && (
+        <span className="cash-doc-break-cmp">
+          {item('حملات', t.campaign.patients, `${fmtNum(t.campaign.waived)} ل.س`)} تنازل عنها المركز
+        </span>
+      )}
       {t.referralCount > 0 && (
         <span className="cash-doc-break-ref">
           {item('الإحالات', t.referralCount, `− ${fmtNum(t.discount)} ل.س`)} على الجهات
@@ -287,6 +293,12 @@ function GrandTotal({ data }) {
             {totals.iron > 0 && <span>خدمات العيادة <bdi>{fmtNum(totals.iron)}</bdi></span>}
             {totals.discount > 0 && <span>خصومات الإحالات <bdi dir="rtl">− {fmtNum(totals.discount)}</bdi></span>}
           </div>
+          {totals.campaign && (
+            <div className="cash-grand-cmp">
+              حملات ({totals.campaign.names.join('، ')}): {patientsText(totals.campaign.patients)}،
+              تنازل المركز عن <bdi>{fmtNum(totals.campaign.waived)}</bdi> ل.س — غير داخلة في المجموع
+            </div>
+          )}
         </div>
         <div className="cash-grand-value"><Money value={totals.total} /></div>
       </div>

@@ -21,6 +21,7 @@ import { ReturnState } from '../waiting-return-ui.jsx'
 import ReferralsEditor from '../components/ReferralFields.jsx'
 import { referralPayload, referralReady, referralSummary } from '../referral.js'
 import RoomBadge from '../components/RoomBadge.jsx'
+import { campaignFor, campaignPrice, campaignLabel } from '../campaign.js'
 import { ProcedureOnlyBadge, isProcedureOnly } from '../components/ProcedureOnly.jsx'
 import { fmtDuration, AppointmentsBadge } from '../components/Punctuality.jsx'
 
@@ -302,7 +303,10 @@ function BookingForm({ sessionId, slotTime, fees, onBooked, onCancel, urgent = f
   }
 
   const procedureOnly = form.visit_type === PROCEDURE_ONLY
-  const fee = procedureOnly ? 0 : isFollowup ? fees?.followup_fee : fees?.consultation_fee
+  const regularFee = procedureOnly ? 0 : isFollowup ? fees?.followup_fee : fees?.consultation_fee
+  // حملةٌ على يوم الجلسة ودكتورها تشمل هذا النوع: السعر بعدها (الخادم يحسبه نفسه عند الحجز)
+  const campaign = procedureOnly ? null : campaignFor(fees?.campaigns, form.visit_type)
+  const fee = campaign && regularFee != null ? campaignPrice(regularFee, campaign.discount_percent) : regularFee
   const setKind = (visit_type) => () => setForm((f) => ({ ...f, visit_type }))
 
   return (
@@ -393,7 +397,10 @@ function BookingForm({ sessionId, slotTime, fees, onBooked, onCancel, urgent = f
             <select value={form.visit_type} onChange={set('visit_type')}>
               {Object.entries(REGULAR_VISIT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-            {fee != null && <small className="hint">السعر: {fmtMoney(fee)}</small>}
+            {fee != null && (campaign
+              ? <small className="hint">السعر: <span className="cmp-tag">{Number(fee) === 0 ? 'مجاناً' : fmtMoney(fee)}</span>
+                  {' '}<s>{fmtMoney(regularFee)}</s> — حملة {campaign.name}</small>
+              : <small className="hint">السعر: {fmtMoney(fee)}</small>)}
           </div>
         )}
         <div className="field">
@@ -1160,8 +1167,25 @@ function ReferralBadge({ appt }) {
     </span>
   )
 }
+// الحملة على الحجز: الكشفية بعدها، والأصلية مشطوبة، واسمها — «مجاناً — حملة عيد التحرير»
+function CampaignBadge({ appt }) {
+  if (!appt.campaign_id) return null
+  return (
+    <span className="badge sm cmp-badge" title={`الكشفية العادية ${fmtMoney(appt.campaign_fee_original)}`}>
+      {campaignLabel(appt.campaign_name || '', appt.fee)}
+    </span>
+  )
+}
 function FeeCell({ appt }) {
   const r = (appt.referrals || []).length > 0
+  if (appt.campaign_id && !appt.procedures_total && !r) {
+    return (
+      <span className="fee-breakdown">
+        <span><s className="muted">{fmtMoney(appt.campaign_fee_original)}</s> ← <strong>{fmtMoney(appt.fee)}</strong></span>
+        <CampaignBadge appt={appt} />
+      </span>
+    )
+  }
   if (!appt.procedures_total) {
     if (!r) return isProcedureOnly(appt) ? <span className="muted">بلا كشفية</span> : <>{fmtMoney(appt.fee)}</>
     return (
@@ -1169,6 +1193,7 @@ function FeeCell({ appt }) {
         <span>{appt.referral_discount > 0 && <><s className="muted">{fmtMoney(appt.fee)}</s> ← </>}
           <strong>{fmtMoney(appt.patient_total)}</strong></span>
         <ReferralBadge appt={appt} />
+        <CampaignBadge appt={appt} />
       </span>
     )
   }
@@ -1184,7 +1209,7 @@ function FeeCell({ appt }) {
   return (
     <span className="fee-breakdown">
       {isProcedureOnly(appt) ? <span>بلا كشفية</span>
-        : <span>{VISIT_TYPES[appt.visit_type] || 'زيارة'} {fmtMoney(appt.fee)}</span>}
+        : <span>{VISIT_TYPES[appt.visit_type] || 'زيارة'} {fmtMoney(appt.fee)}{appt.campaign_id && <> <CampaignBadge appt={appt} /></>}</span>}
       <span>إجراءات {fmtMoney(appt.procedures_total)}</span>
       {/* سطران لا سطرٌ واحد: الأصل مشطوباً ثمّ المطلوب — فلا يتّسع العمود فيضيق الاسم */}
       {r && appt.referral_discount > 0 ? (
@@ -1798,6 +1823,12 @@ export default function SessionQueue() {
         <span className="qx-fact"><bdi dir="ltr">{fmtTime(data.start_time)} – {fmtTime(data.end_time)}</bdi></span>
         <span className="qx-fact">معاينة <b>{fmtMoney(data.consultation_fee)}</b></span>
         <span className="qx-fact" title={`المراجعة خلال ${data.followup_window_days} أيام من المعاينة`}>مراجعة <b>{fmtMoney(data.followup_fee)}</b></span>
+        {(data.campaigns || []).map((c) => (
+          <span key={c.id} className="qx-fact cmp-fact" title="حملة على هذا اليوم — الحجز يأخذ سعرها تلقائياً">
+            حملة {c.name}: <b>{[c.includes_consultation && 'المعاينة', c.includes_followup && 'المراجعة'].filter(Boolean).join(' و')}
+            {' '}{Number(c.discount_percent) >= 100 ? 'مجاناً' : `بخصم ${c.discount_percent}%`}</b>
+          </span>
+        ))}
         <span className="qx-fact">الكشف ≈ {data.expected_visit_minutes} دقيقة</span>
         <span className="qx-fact">الإيراد المتوقع <b>{fmtMoney(data.expected_revenue)}</b></span>
       </div>
@@ -1822,7 +1853,7 @@ export default function SessionQueue() {
           </div>
           {canAct && <AttendanceBookingForm
             sessionId={id}
-            fees={{ consultation_fee: data.consultation_fee, followup_fee: data.followup_fee }}
+            fees={{ consultation_fee: data.consultation_fee, followup_fee: data.followup_fee, campaigns: data.campaigns }}
             open={bookingOpen}
             onClose={() => setBookingOpen(null)}
             onBooked={afterBooked}
@@ -1836,7 +1867,7 @@ export default function SessionQueue() {
         </p>
         <SlotList
           sessionId={id}
-          fees={{ consultation_fee: data.consultation_fee, followup_fee: data.followup_fee }}
+          fees={{ consultation_fee: data.consultation_fee, followup_fee: data.followup_fee, campaigns: data.campaigns }}
           acceptsUrgent={data.accepts_urgent !== false}
           onBooked={afterBooked}
         />
