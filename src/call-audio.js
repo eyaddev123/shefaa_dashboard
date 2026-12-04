@@ -42,6 +42,13 @@ export const saveSettings = (s) => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+// مدّة النغمة المولَّدة (نغمتان ٠٫٤ث بفارق ٠٫١٨ث + هامش)
+const CHIME_S = 0.6
+// مهلة قبل أوّل مقطعٍ مجدول: تكفي لجدولة الجملة كلّها قبل أن تبدأ ساعة الصوت بها
+const START_LEAD_S = 0.1
+// مهلة انتظار onended بعد النهاية المحسوبة على ساعة الصوت
+const ENDED_GRACE_S = 0.5
+
 // ═══ مدّة انتظار القراءة الآلية ═══
 // speechSynthesis لا يُعطي مدّةً قبل النطق، وonend غير موثوق على بعض الأجهزة (يتأخّر
 // أو لا يقع) فلا نعلّق النداءة عليه. نقدّرها من طول النصّ بمعدّل نطقٍ محافظ مع هامش:
@@ -141,7 +148,13 @@ class CallAudio {
 
   // النغمة المولَّدة: بديلٌ عن chime.mp3 إن غاب، فلا تبدأ النداءة بصمت
   synthChime() {
-    const now = this.ctx.currentTime
+    this.synthChimeAt(this.ctx.currentTime)
+    return sleep(CHIME_S * 1000)
+  }
+
+  // النغمة نفسها مجدولةً على ساعة الصوت عند `when`؛ تُعيد لحظة انتهائها
+  synthChimeAt(when) {
+    const now = when
     ;[[880, 0], [1174.66, 0.18]].forEach(([freq, offset]) => {
       const osc = this.ctx.createOscillator()
       const gain = this.ctx.createGain()
@@ -154,7 +167,33 @@ class CallAudio {
       osc.start(now + offset)
       osc.stop(now + offset + 0.4)
     })
-    return sleep(600)
+    return when + CHIME_S
+  }
+
+  /**
+   * يجدول مقطعاً على **ساعة الصوت** عند `when` بلا انتظار. يُعيد لحظة انتهائه
+   * (`end`) ووعداً يتحقّق عند onended (`done`).
+   */
+  scheduleBuffer(name, when) {
+    const buf = this.buffers.get(name)
+    if (!buf) return { end: when, done: Promise.resolve() }
+    const src = this.ctx.createBufferSource()
+    const gain = this.ctx.createGain()
+    gain.gain.value = this.settings.volume
+    src.buffer = buf
+    src.connect(gain).connect(this.ctx.destination)
+    const done = new Promise((resolve) => { src.onended = resolve })
+    src.start(when)
+    return { end: when + buf.duration, done }
+  }
+
+  // ينتظر حتى تبلغ ساعة الصوت اللحظة `t`، بسحبٍ كلّ ١٠٠ms
+  async waitAudioTime(t) {
+    while (this.ctx.currentTime < t) {
+      // سياقٌ موقوف لا تتقدّم ساعته — لا ننتظره للأبد
+      if (this.ctx.state !== 'running') return
+      await sleep(100)
+    }
   }
 
   playBuffer(name) {
@@ -212,6 +251,30 @@ class CallAudio {
       return
     }
 
+    // ═══ كلّ المقاطع حاضرة ⇒ الجملة كلّها مجدولةً دفعةً واحدة على ساعة الصوت ═══
+    // كان كلّ مقطعٍ يبدأ من onended الذي قبله، وهذا الحدث يمرّ بخيط الصفحة. على
+    // تلفاز الصالة (أندرويد ضعيف) الخيط مشغولٌ بحركة «ليل الهلال» لحظة النداء
+    // (الحلقات، دوران الرقم، الوميض) فيتأخّر الحدث فتُسمع «يرجى التوجه» … سكتة …
+    // «الغرفة الثانية». الجدولة المسبقة بـ start(when) يشغّلها خيط الصوت نفسه
+    // بدقّة العيّنة، فلا تتأثّر الجملة بانشغال الصفحة إطلاقاً.
+    if (clips.every((c) => this.buffers.has(c) || SYNTHESIZED_CLIPS.has(c))) {
+      let t = this.ctx.currentTime + START_LEAD_S
+      const ends = []
+      for (const name of clips) {
+        if (!this.buffers.has(name)) { t = this.synthChimeAt(t); continue }
+        const s = this.scheduleBuffer(name, t)
+        ends.push(s.done)
+        t = s.end
+      }
+      // الانتظار حتى آخر onended، مع احتياطٍ إن لم يقع (غير مضمون على المتصفّحات
+      // القديمة). الاحتياط يقيس **ساعة الصوت** لا ساعة الحائط: الساعتان تفترقان أوّل
+      // التشغيل، ومهلةٌ بساعة الحائط قد تنتهي والمقطع الأخير ما زال يُسمع فتتراكب
+      // النداءة التالية عليه.
+      await Promise.race([Promise.all(ends), this.waitAudioTime(t + ENDED_GRACE_S)])
+      return
+    }
+
+    // ═══ مقطعٌ ناقص ⇒ تسلسلٌ بالانتظار، لأنّ القراءة الآلية لا تُجدول على ساعة الصوت ═══
     for (const name of clips) {
       if (name === 'chime' && !this.buffers.has(name)) { await this.synthChime(); continue }
       if (this.buffers.has(name)) { await this.playBuffer(name); continue }

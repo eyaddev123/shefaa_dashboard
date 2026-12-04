@@ -66,6 +66,27 @@ callAudio.playBuffer = function (name) {
   return origPlay(name).then(() => { rec.ended = true })
 }
 
+// المسار الأساسيّ صار جدولةً على ساعة الصوت: يُلفّ مثل playBuffer، ويُحفظ وقت البدء
+// المجدول (when) ليُفحص أنّ الجملة متّصلة بلا فجوات.
+const peakOf = (buf) => {
+  let peak = 0
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < d.length; i += 13) { const a = Math.abs(d[i]); if (a > peak) peak = a }
+  return peak
+}
+const origSchedule = callAudio.scheduleBuffer.bind(callAudio)
+callAudio.scheduleBuffer = function (name, when) {
+  const buf = this.buffers.get(name)
+  const rec = { name, hasBuffer: !!buf, duration: buf ? buf.duration : 0,
+                peak: buf ? peakOf(buf) : 0, started: false, ended: false, when: when,
+                scheduledAt: this.ctx.currentTime }
+  window.__played.push(rec)
+  const out = origSchedule(name, when)
+  if (buf) rec.started = true
+  out.done.then(() => { rec.ended = true })
+  return out
+}
+
 window.__run = async (card, opts) => {
   await callAudio.unlock()
   if (opts && opts.noPreload) {
@@ -77,7 +98,13 @@ window.__run = async (card, opts) => {
   callAudio.setSettings({ repeats: 1, gapMs: 0, volume: 0.9 })
   window.__played.length = 0
   window.__spoken.length = 0
+  if (opts && opts.jankMs) {
+    // يحاكي تلفازاً مشغولاً بالحركة: خيط الصفحة محجوزٌ بعد بدء الجملة
+    setTimeout(() => { const t = performance.now(); while (performance.now() - t < opts.jankMs) { /* انشغال */ } }, 900)
+  }
+  const t0 = performance.now()
   await callAudio.playCall(card)
+  window.__lastMs = performance.now() - t0
   return { expected: buildCallClips(card), played: window.__played,
            spoken: window.__spoken.slice(), missing: callAudio.missingClips() }
 }
@@ -149,6 +176,31 @@ const run = async () => {
     const played = r.played.filter((p) => p.hasBuffer).map((p) => p.name)
     console.log(`   شُغّل: ${played.join(' → ')}`)
     console.log(`   آلي: ${r.spoken.length === 0 ? 'لا شيء ✔' : r.spoken.join(' | ')}\n`)
+  }
+
+  // ═══ الجملة متّصلة: كلّ مقطعٍ مجدولٌ لحظةَ انتهاء الذي قبله ═══
+  // العطب الذي سُمع في الصالة: «يرجى التوجه» … سكتة … «الغرفة الثانية» — لأنّ كل
+  // مقطعٍ كان ينتظر onended الذي يمرّ بخيط الصفحة المشغول بالحركة. الآن تُجدول
+  // الجملة كلّها مرّةً واحدة قبل أن تبدأ، فنفحص الأوقات المجدولة حتى مع انشغالٍ مصطنع.
+  for (const jankMs of [0, 1200]) {
+    const label = jankMs ? `اتصال الجملة مع انشغال الصفحة ${jankMs}ms` : 'اتصال الجملة'
+    console.log(`── ${label} ──`)
+    const r = await page.evaluate((j) => window.__run({ queue_number: 21, room: '2' },
+      { jankMs: j }), jankMs)
+    const recs = r.played.filter((p) => p.hasBuffer)
+    ok(recs.length === 6, `${label}: يُتوقّع ٦ مقاطع مجدولة (كان ${recs.length})`)
+    ok(recs.every((p) => typeof p.when === 'number'), `${label}: مقطعٌ لم يُجدول بـ start(when)`)
+    let worst = 0
+    for (let i = 1; i < recs.length; i++) {
+      const gap = recs[i].when - (recs[i - 1].when + recs[i - 1].duration)
+      worst = Math.max(worst, Math.abs(gap))
+    }
+    ok(worst < 0.002, `${label}: فجوة ${(worst * 1000).toFixed(1)}ms بين مقطعين`)
+    // الجدولة كلّها تقع قبل أن يبدأ أوّل مقطع — فلا شيء ينتظر خيط الصفحة أثناء الجملة
+    const lastScheduled = Math.max(...recs.map((p) => p.scheduledAt))
+    ok(lastScheduled <= recs[0].when, `${label}: جُدول مقطعٌ بعد بدء الجملة`)
+    ok(recs.every((p) => p.ended), `${label}: مقطعٌ لم يصل onended`)
+    console.log(`   أكبر فجوة: ${(worst * 1000).toFixed(2)}ms، ${recs.length} مقاطع\n`)
   }
 
   // ═══ نداءةٌ قبل التحميل المسبق: السباق الذي سبّب العطب ═══
