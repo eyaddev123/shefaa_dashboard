@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 // حفظ تلقائي للمسودات في localStorage — حماية من الرجوع الخاطئ أو إغلاق الصفحة
 // key: مفتاح المسودة | state: الكائن المُراقب | applyDraft: يعيد ملء النموذج
 // isEmpty: إذا كانت الحالة فارغة تُحذف المسودة بدل حفظ فراغ
+// key = null ⇒ بلا مسودة (تعديل طلب قائم: المصدر هو الطلب نفسه)
 export default function useDraft(key, state, applyDraft, isEmpty) {
   const [savedAt, setSavedAt] = useState(null)
   const [restored, setRestored] = useState(false)
@@ -10,6 +11,7 @@ export default function useDraft(key, state, applyDraft, isEmpty) {
 
   // استعادة المسودة عند فتح الصفحة
   useEffect(() => {
+    if (!key) return
     try {
       const raw = localStorage.getItem(key)
       if (raw) {
@@ -24,6 +26,7 @@ export default function useDraft(key, state, applyDraft, isEmpty) {
 
   // حفظ مؤجّل (600ms) عند كل تغيير
   useEffect(() => {
+    if (!key) return
     if (skipFirst.current) { skipFirst.current = false; return }
     const t = setTimeout(() => {
       if (isEmpty && isEmpty(state)) {
@@ -41,6 +44,7 @@ export default function useDraft(key, state, applyDraft, isEmpty) {
   }, [key, state, isEmpty])
 
   const clearDraft = () => {
+    if (!key) return
     localStorage.removeItem(key)
     setSavedAt(null)
     setRestored(false)

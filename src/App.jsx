@@ -57,6 +57,7 @@ import PublicDisplay from './pages/PublicDisplay.jsx'
 import OrderDisplay from './pages/OrderDisplay.jsx'
 import PatientTurn from './pages/PatientTurn.jsx'
 import OnlineBooking from './pages/OnlineBooking.jsx'
+import PhoneCapturePage from './pages/PhoneCapturePage.jsx'
 import BrandLogo from './components/BrandLogo.jsx'
 
 const I = {
@@ -251,6 +252,7 @@ function Shell() {
           <Route path="/requests" element={aid(<Requests />)} />
           <Route path="/requests/new" element={aid(<NewRequest />)} />
           <Route path="/requests/:id" element={aid(<RequestDetail />)} />
+          <Route path="/requests/:id/edit" element={aid(<NewRequest key="edit" />)} />
           <Route path="/parties" element={aid(<Parties />)} />
           <Route path="/parties/:id" element={aid(<PartyDetail />)} />
           <Route path="/families" element={aid(<Families />)} />
@@ -325,7 +327,8 @@ const PUBLIC_PATHS = ['/display', '/order', '/my-turn', '/book']
 // قبل RoleProvider/Shell كي لا تُفرض عليهما شاشة تسجيل الدخول أو الشريط الجانبي
 function Root() {
   const { pathname } = useLocation()
-  if (PUBLIC_PATHS.includes(pathname)) {
+  // /m/<رمز>: صفحة الموبايل لتصوير أوراق طلب (QR من لابتوب الموظفة) — الرمز هو المفتاح
+  if (PUBLIC_PATHS.includes(pathname) || pathname.startsWith('/m/')) {
     return (
       <Routes>
         <Route path="/display" element={<PublicDisplay />} />
@@ -334,6 +337,7 @@ function Root() {
         <Route path="/my-turn" element={<PatientTurn />} />
         {/* موقع الحجز أونلاين للمريض (فرع online-booking) — توكنه برقم الموبايل لا بحساب */}
         <Route path="/book" element={<OnlineBooking />} />
+        <Route path="/m/:token" element={<PhoneCapturePage />} />
       </Routes>
     )
   }

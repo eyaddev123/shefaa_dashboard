@@ -1,26 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import FamilyCombobox from '../components/FamilyCombobox.jsx'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, AID_TYPES, PARTY_KINDS, RELATIONS, SERVICE_UNITS, fmtMoney } from '../api.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
 import DiscountInput from '../components/DiscountInput.jsx'
+import PhoneCapture from '../components/PhoneCapture.jsx'
 import { useRole } from '../RoleContext.jsx'
 import useDraft, { fmtDraftTime } from '../useDraft.js'
 
 // صفحة تقديم طلب مساعدة جديد — يدعم ?family=<id> للقدوم من صفحة العائلة
+// ونفسها «تعديل الطلب» على /requests/:id/edit: معبّاة من الطلب، العيلة مقفلة، بلا مسودة،
+// والسبب إجباري (request-edit.js) — مفتوح ما دام ما صوّت أحد من المجلس.
 export default function NewRequest() {
   const { role } = useRole()
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  const { id: editId } = useParams()
+  const editing = !!editId
+  const [orig, setOrig] = useState(null)        // الطلب كما هو قبل التعديل
+  const [reason, setReason] = useState('')
 
   const [familyId, setFamilyId] = useState(params.get('family') || '')
   const [familyObj, setFamilyObj] = useState(null)   // العائلة المختارة (للعرض بالـ combobox)
   const [members, setMembers] = useState([])
+  const [membersFor, setMembersFor] = useState('')   // أفراد أيّ عيلة محمّلين (كي لا تظهر «لا أفراد» قبل التحميل)
   const [selected, setSelected] = useState([])
   const [aidType, setAidType] = useState('treatment')
   const [description, setDescription] = useState('')
   const [files, setFiles] = useState([])
+  // صور الموبايل (QR): الجلسة تبقى طول النموذج، وصورها تصير مرفقات لما ينحفظ الطلب
+  const [capture, setCapture] = useState(null)        // { id }
+  const [captured, setCaptured] = useState([])
+  const [capturing, setCapturing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   const fileInput = useRef(null)
@@ -40,9 +52,27 @@ export default function NewRequest() {
   const loadParties = () => api.parties().then((d) => setParties(d.parties)).catch(() => {})
 
   useEffect(() => { api.catalog().then(setCatalog); loadParties() }, [])
+  // تعديل: نعبّي النموذج من الطلب. الكلفة «ملموسة» كي لا يكتب فوقها سعر الكتالوج.
+  useEffect(() => {
+    if (!editing) return
+    api.request(editId).then((r) => {
+      setOrig(r)
+      setFamilyObj({ id: r.family_id, file_number: r.file_number, head_name: r.head_name })
+      setFamilyId(String(r.family_id))
+      setSelected(r.beneficiaries.map((b) => b.id))
+      setAidType(r.aid_type)
+      setDescription(r.description || '')
+      setServiceId(r.service_id ? String(r.service_id) : '')
+      setQuantity(r.quantity || 1)
+      setExpectedCost(r.expected_cost != null ? String(Number(r.expected_cost)) : '')
+      setCostTouched(true)
+      setPartyId(r.party_id ? String(r.party_id) : '')
+      setDiscount(r.provider_discount != null ? String(Number(r.provider_discount)) : '')
+    }).catch((e) => setErr(e.message))
+  }, [editing, editId])
   useEffect(() => {
     if (familyId) api.family(familyId).then((h) => {
-      setMembers(h.members)
+      setMembers(h.members); setMembersFor(String(familyId))
       // نضبط كائن العرض إن لم يكن مضبوطاً (قدوم عبر ?family= أو استعادة مسودة)
       setFamilyObj((cur) => cur && String(cur.id) === String(familyId)
         ? cur : { id: h.id, file_number: h.file_number, head_name: h.head_name })
@@ -55,7 +85,7 @@ export default function NewRequest() {
     () => ({ familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched, partyId, discount }),
     [familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched, partyId, discount])
   const { savedAt, restored, clearDraft } = useDraft(
-    'draft:new-request',
+    editing ? null : 'draft:new-request',
     draftState,
     (d) => {
       setFamilyId(d.familyId || '')
@@ -81,8 +111,8 @@ export default function NewRequest() {
   }, [familyId])
 
   const visibleServices = useMemo(
-    () => catalog.services.filter((s) => s.is_active && (!diseaseId || String(s.disease_id) === diseaseId)),
-    [catalog.services, diseaseId])
+    () => catalog.services.filter((s) => (s.is_active || String(s.id) === serviceId) && (!diseaseId || String(s.disease_id) === diseaseId)),
+    [catalog.services, diseaseId, serviceId])
   const service = catalog.services.find((s) => String(s.id) === serviceId)
 
   // سعر × كمية تلقائياً ما لم يعدّل الموظف الكلفة يدوياً
@@ -94,8 +124,20 @@ export default function NewRequest() {
   if (role !== 'officer') {
     return (
       <>
-        <h2>تقديم طلب جديد</h2>
-        <div className="card"><p className="empty">تقديم الطلبات من صلاحية موظف الإدخال فقط.</p></div>
+        <h2>{editing ? 'تعديل الطلب' : 'تقديم طلب جديد'}</h2>
+        <div className="card"><p className="empty">{editing ? 'تعديل الطلبات' : 'تقديم الطلبات'} من صلاحية موظف الإدخال فقط.</p></div>
+      </>
+    )
+  }
+  if (editing && !orig) return err ? <p className="error">{err}</p> : <p className="empty">جارٍ التحميل…</p>
+  if (editing && orig.edit_lock) {
+    return (
+      <>
+        <h2>تعديل الطلب {orig.request_no} — ملف {orig.file_number}</h2>
+        <div className="card">
+          <p className="er-lock">🔒 {orig.edit_lock}</p>
+          <Link className="plain" to={`/requests/${editId}`}>← رجوع للطلب</Link>
+        </div>
       </>
     )
   }
@@ -115,6 +157,21 @@ export default function NewRequest() {
   const submit = async (e) => {
     e.preventDefault()
     setErr(null); setBusy(true)
+    if (editing) {
+      try {
+        await api.updateRequest(editId, {
+          aid_type: aidType, description, beneficiary_ids: selected,
+          service_id: serviceId ? Number(serviceId) : null,
+          quantity: Number(quantity) || 1,
+          expected_cost: expectedCost === '' ? null : Number(expectedCost),
+          party_id: partyId ? Number(partyId) : null,
+          provider_discount: Number(discount) > 0 ? Number(discount) : null,
+          reason,
+        })
+        navigate(`/requests/${editId}`)
+      } catch (e) { setErr(e.message); setBusy(false) }
+      return
+    }
     try {
       const created = await api.addRequest({
         family_id: Number(familyId),
@@ -126,6 +183,7 @@ export default function NewRequest() {
         ...(expectedCost ? { expected_cost: Number(expectedCost) } : {}),
         ...(partyId ? { party_id: Number(partyId) } : {}),
         ...(Number(discount) > 0 ? { provider_discount: Number(discount) } : {}),
+        ...(capture?.id && captured.length ? { capture_session_id: capture.id } : {}),
       }, files)
       clearDraft()
       navigate(`/requests/${created.id}`)
@@ -134,11 +192,23 @@ export default function NewRequest() {
 
   return (
     <>
-      <h2>تقديم طلب مساعدة جديد</h2>
-      <p className="subtitle">
-        <Link className="plain" to="/requests">← عودة إلى الطلبات</Link>
-        {' · '}يُحفظ النموذج تلقائياً كمسودة — الرجوع بالخطأ لا يُضيع شيئاً
-      </p>
+      {editing ? (
+        <>
+          <h2>تعديل الطلب {orig.request_no} — ملف {orig.file_number}</h2>
+          <p className="subtitle">
+            <Link className="plain" to={`/requests/${editId}`}>← رجوع للطلب بلا حفظ</Link>
+            {' · '}صحّحي اللي غلط واكتبي السبب تحت — كل تعديل بينكتب بسجلّ الطلب
+          </p>
+        </>
+      ) : (
+        <>
+          <h2>تقديم طلب مساعدة جديد</h2>
+          <p className="subtitle">
+            <Link className="plain" to="/requests">← عودة إلى الطلبات</Link>
+            {' · '}يُحفظ النموذج تلقائياً كمسودة — الرجوع بالخطأ لا يُضيع شيئاً
+          </p>
+        </>
+      )}
 
       {restored && (
         <div className="draft-bar">
@@ -158,8 +228,14 @@ export default function NewRequest() {
           <div className="inline" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
             <div className="field" style={{ minWidth: 280 }}>
               <label>العائلة (الملف)</label>
-              <FamilyCombobox value={familyObj} autoFocus
-                onChange={(fam) => { setFamilyObj(fam); setFamilyId(fam ? String(fam.id) : ''); setSelected([]) }} />
+              {editing ? (
+                <div className="er-family" title="العيلة ما بتتغيّر بالتعديل — إذا الطلب على ملف غلط، ألغيه وقدّميه عالملف الصح">
+                  ملف {orig.file_number} — {orig.head_name} <span>🔒</span>
+                </div>
+              ) : (
+                <FamilyCombobox value={familyObj} autoFocus
+                  onChange={(fam) => { setFamilyObj(fam); setFamilyId(fam ? String(fam.id) : ''); setSelected([]) }} />
+              )}
             </div>
             <div className="field">
               <label>نوع المساعدة</label>
@@ -179,7 +255,8 @@ export default function NewRequest() {
         <div className="card">
           <h3>2 · المستفيدون — فرد أو أكثر</h3>
           {!familyId && <p className="empty">اختر العائلة أولاً لعرض أفرادها</p>}
-          {familyId && members.length === 0 && <p className="empty">لا أفراد مسجّلين على هذا الملف</p>}
+          {familyId && membersFor !== String(familyId) && <p className="empty">جارٍ تحميل الأفراد…</p>}
+          {familyId && membersFor === String(familyId) && members.length === 0 && <p className="empty">لا أفراد مسجّلين على هذا الملف</p>}
           {members.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               {members.map((m) => (
@@ -253,7 +330,13 @@ export default function NewRequest() {
             hint="إذا الطبيب أو المشفى حسم شي للجمعية، اكتبيه هون. إذا ما بتعرفي، اتركيه — المجلس بيقدر يضيفه." />
         </div>
 
-        {/* 4 — المرفقات */}
+        {/* 4 — المرفقات (بالتعديل: من صفحة الطلب) */}
+        {editing ? (
+          <div className="card">
+            <h3>4 · المرفقات</h3>
+            <p className="er-note">المرفقات بتنزاد أو بتنمسح من صفحة الطلب: افتحي الورقة الغلط واكبسي «🗑 مسح».</p>
+          </div>
+        ) : (
         <div className="card">
           <h3>4 · المرفقات — تقارير طبية، وصفات، فواتير</h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -263,22 +346,40 @@ export default function NewRequest() {
             </button>
             <input ref={fileInput} type="file" multiple accept="image/*,.pdf"
                    style={{ display: 'none' }} onChange={addFiles} />
+            <button type="button" className="ghost" style={{ padding: '8px 16px', fontSize: 13 }}
+                    disabled={!familyId} title={familyId ? undefined : 'اختاري العائلة أوّلاً'}
+                    onClick={() => setCapturing(true)}>
+              📱 صوّري بالموبايل
+            </button>
+            {captured.map((f, i) => (
+              <span key={`c${f.id}`} className="file-chip">📷 صورة {i + 1} من الموبايل</span>
+            ))}
             {files.map((f, i) => (
               <span key={i} className="file-chip">
                 {f.name}
                 <button type="button" onClick={() => removeFile(i)} title="إزالة">×</button>
               </span>
             ))}
-            {files.length === 0 && <span style={{ fontSize: 12, color: 'var(--muted)' }}>لم تُضف ملفات بعد — تُرفع مع الطلب بعملية واحدة</span>}
+            {files.length === 0 && captured.length === 0 && <span style={{ fontSize: 12, color: 'var(--muted)' }}>لم تُضف ملفات بعد — تُرفع مع الطلب بعملية واحدة</span>}
           </div>
         </div>
+        )}
+
+        {editing && (
+          <div className="card er-reason">
+            <h3>5 · ليش عم تعدّلي؟ <span className="er-req">إجباري</span></h3>
+            <textarea id="er-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required
+              placeholder="مثلاً: كتبت الكلفة غلط — بورقة المشفى 450,000 مش 540,000" />
+          </div>
+        )}
 
         {/* التقديم */}
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 30 }}>
-          <button type="submit" disabled={busy || !familyId || selected.length === 0 || (Number(discount) > 0 && !(Number(discount) <= Number(expectedCost)))} style={{ padding: '12px 32px', fontSize: 15 }}>
-            {busy ? 'جارٍ التقديم…' : '✓ تقديم الطلب'}
+          <button type="submit" disabled={busy || !familyId || selected.length === 0 || (Number(discount) > 0 && !(Number(discount) <= Number(expectedCost))) || (editing && !reason.trim())} style={{ padding: '12px 32px', fontSize: 15 }}>
+            {editing ? (busy ? 'جارٍ الحفظ…' : '✓ حفظ التعديل') : (busy ? 'جارٍ التقديم…' : '✓ تقديم الطلب')}
           </button>
-          <button type="button" className="ghost" onClick={() => navigate('/requests')}>إلغاء</button>
+          <button type="button" className="ghost" onClick={() => navigate(editing ? `/requests/${editId}` : '/requests')}>{editing ? 'رجوع بلا حفظ' : 'إلغاء'}</button>
+          {editing && !reason.trim() && <span style={{ fontSize: 12.5, color: 'var(--status-pending)' }}>اكتبي سبب التعديل</span>}
           {!familyId && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>اختر العائلة للمتابعة</span>}
           {familyId && selected.length === 0 && <span style={{ fontSize: 12.5, color: 'var(--status-pending)' }}>حدّد مستفيداً واحداً على الأقل</span>}
           {err && <span className="error" style={{ margin: 0 }}>{err}</span>}
@@ -287,6 +388,10 @@ export default function NewRequest() {
       {addingParty && (
         <PartyDialog onClose={() => setAddingParty(false)}
           onSaved={async (p) => { setAddingParty(false); await loadParties(); setPartyId(String(p.id)) }} />
+      )}
+      {capturing && (
+        <PhoneCapture familyId={familyId} session={capture} onSession={setCapture}
+          onChange={setCaptured} onClose={(f) => { setCaptured(f); setCapturing(false) }} />
       )}
     </>
   )

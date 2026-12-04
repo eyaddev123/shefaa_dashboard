@@ -36,6 +36,7 @@ const candWhy = (c) => [
   c.same_name && 'نفس اسم رب العائلة',
   c.same_phone && 'نفس الجوال',
   c.same_card && 'نفس دفتر العائلة',
+  c.same_kids && `نفس ${c.same_kids} أولاد بأسمائهم وأعمارهم`,
 ].filter(Boolean).join(' · ')
 const valOf = (f, key, ymdKey) => (ymdKey ? f[ymdKey] : f[key])
 const show = (key, v) => (isEmpty(v) ? '—' : key === 'father_status' ? (FATHER_STATUS[v] || v)
@@ -43,7 +44,19 @@ const show = (key, v) => (isEmpty(v) ? '—' : key === 'father_status' ? (FATHER
 const personLine = (p) => [RELATIONS[p.relation] || p.relation, p.birth_year && `${p.birth_year}`,
   p.marital_status && (MARITAL_STATUS[p.marital_status]?.[isFemale(p.relation) ? 'f' : 'm'])].filter(Boolean).join(' · ')
 
-// اقتراح النظير: الاسم نفسه بعد التطبيع، أو رب الأسرة مع رب الأسرة (الملفان للعائلة نفسها)
+// كلمات الاسم بلا «ال» ولا مسافة «عبد ال…»: «محي الدين محمد مكعوك» = «محي الدين محمد المكعوك»،
+// «عبده محمود غزال» ≈ «عبدو محمود غزال» (كلمتان مشتركتان)
+const nameWords = (n) => normalizeAr(n || '').replace(/(^|\s)عبد\s+/g, '$1عبد').split(' ')
+  .map((w) => w.replace(/^ال(?=..)/, '')).filter(Boolean)
+const sameHead = (a, b) => {
+  const x = nameWords(a), y = nameWords(b)
+  if (!x.length || !y.length) return false
+  if (x.join('') === y.join('')) return true
+  return x.filter((w) => y.includes(w)).length >= Math.min(2, x.length, y.length)
+}
+
+// اقتراح النظير: الاسم نفسه بعد التطبيع، أو رب الأسرة مع رب الأسرة إن تشابه الاسمان.
+// رب أسرة باسمٍ مختلف لا يُقترح نظيراً: ملف 42 «مكررة برقم (2102)» ربّه فوزي (1939) وربّ 2102 عمر (1966)
 function suggestMatches(src, tgt) {
   const used = new Set()
   const out = {}
@@ -51,7 +64,7 @@ function suggestMatches(src, tgt) {
   for (const p of src) {
     if (isPlaceholder(p.name)) continue
     const t = tgt.find((x) => !used.has(String(x.id)) && norm(x.name) === norm(p.name))
-      || (p.is_head && tgt.find((x) => x.is_head && !used.has(String(x.id))))
+      || (p.is_head && tgt.find((x) => x.is_head && !used.has(String(x.id)) && sameHead(x.name, p.name)))
     if (t) { used.add(String(t.id)); out[p.id] = { action: 'match', target_id: String(t.id), suggested: true } }
   }
   for (const p of src) {
@@ -161,6 +174,10 @@ export default function FamilyMerge() {
   const tgtWives = tgt ? tgt.members.filter((p) => isWife(p.relation)).length : 0
   const tooManyWives = tgtWives + movedWives > WIVES.length
   const doubleMatch = Object.values(takenBy).some((l) => l.length > 1)
+  // ربّا الملفين باسمين مختلفين ⇒ ربما مو نفس العائلة (أو رقم الأرشيف غلط)
+  const srcHead = src?.members.find((p) => p.is_head), tgtHead = tgt?.members.find((p) => p.is_head)
+  const headsDiffer = !!(srcHead && tgtHead && !isPlaceholder(srcHead.name) && !isPlaceholder(tgtHead.name)
+    && !sameHead(srcHead.name, tgtHead.name))
   const nextNo = tgt ? Math.max(0, ...tgt.requests.map((r) => Number(r.request_no) || 0)) : 0
 
   const submit = async () => {
@@ -243,6 +260,12 @@ export default function FamilyMerge() {
               <div className="fm-arrow" aria-hidden="true">←</div>
               <FileBox f={tgt} role="target" />
             </div>
+            {headsDiffer && (
+              <p className="fm-warn" role="alert">
+                رب الأسرة مختلف بالملفين: <b>{srcHead.name}</b> ({srcHead.birth_year || '—'}) و<b>{tgtHead.name}</b> ({tgtHead.birth_year || '—'}).
+                تأكّدي إنهن نفس العائلة قبل الدمج — وإذا كانوا نفس الشخص اختاريه بالأفراد تحت.
+              </p>
+            )}
             <button type="button" className="link-btn fm-change" onClick={() => { setOther(null); setOtherErr(null) }}>غيّري الملف التاني</button>
           </>
         )}

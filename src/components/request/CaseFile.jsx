@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AID_TYPES, DECISION_TYPES, MARITAL_STATUS, PARTY_KINDS, RELATIONS, SERVICE_UNITS, STATUSES, fmtDate, fmtMoney, NUM_LOCALE, todayLocal } from '../../api.js'
+import { AID_TYPES, DECISION_TYPES, MARITAL_STATUS, PARTY_KINDS, RELATIONS, SERVICE_UNITS, STATUSES, fmtDate, fmtDateTime, fmtMoney, NUM_LOCALE, todayLocal } from '../../api.js'
 import { CONDITIONS, FURNITURE, HOUSING_OWNERSHIP, familyNumbers, fmtYmd, isFemale, isStudying, educationText, fatherText } from '../../family-file.js'
 import { AssetsTables } from '../family/StudyAssets.jsx'
+import AttachmentViewer, { Thumb } from '../AttachmentViewer.jsx'
 
 // ═══ صفحة الطلب كملف قضية (فرع request-review، 2026-12-03) ═══
 // طلب المستخدم: عضو المجلس ما عنده وقت يفوت على ملف العيلة والأبناء — بدّو يشوف كل شي
@@ -135,7 +136,9 @@ export function CaseTabs({ tab, setTab, r, fam, study }) {
 }
 
 // ═══ تبويب الطلب ═══
-export function RequestPane({ r, fam, onOpenAttachment, canUpload, onUpload }) {
+export function RequestPane({ r, fam, canUpload, onUpload, onPhoneCapture, onDeleteAttachment, lockNote }) {
+  // الورقة المفتوحة بالعارض (فوق الصفحة، بلا تاب جديد)
+  const [viewing, setViewing] = useState(null)
   const cost = num(r.expected_cost), disc = num(r.provider_discount) || 0
   const byId = new Map((fam?.members || r.family_members).map((m) => [String(m.id), m]))
   return (
@@ -181,23 +184,62 @@ export function RequestPane({ r, fam, onOpenAttachment, canUpload, onUpload }) {
         <p className="disc-src">المجلس شال الحسم اللي كانت كاتبته الموظفة ({fmtMoney(r.provider_discount_requested)}).</p>
       )}
       <div className="rx-files">
-        {r.attachments.map((a) => {
-          const ext = (a.original_name.split('.').pop() || '').slice(0, 4).toUpperCase()
-          return (
-            <button key={a.id} type="button" className="rx-file" onClick={() => onOpenAttachment(a.id)}>
-              <span className="ic">{ext || 'ملف'}</span>
-              <span><b>{a.original_name}</b><small>{fmtDate(a.uploaded_at)}</small></span>
-            </button>
-          )
-        })}
+        {r.attachments.map((a, k) => (
+          <button key={a.id} type="button" className="rx-att" onClick={() => setViewing(k)} title={a.original_name}>
+            <Thumb a={a} />
+            <span className="rx-att-name">{a.original_name}</span>
+            <small>{fmtDate(a.uploaded_at)}</small>
+          </button>
+        ))}
         {r.attachments.length === 0 && <span className="ff-empty">ما في مرفقات.</span>}
+        {canUpload && onPhoneCapture && (
+          <button type="button" className="rx-file add pc-open" onClick={onPhoneCapture}>📱 صوّري الأوراق بالموبايل</button>
+        )}
         {canUpload && (
-          <label className="rx-file add">＋ إرفاق صورة أو ملف
+          <label className="rx-file add">＋ إرفاق ملف من اللابتوب
             <input type="file" style={{ display: 'none' }} onChange={onUpload} />
           </label>
         )}
       </div>
+      {viewing != null && <AttachmentViewer items={r.attachments} index={viewing} onClose={() => setViewing(null)}
+        onDelete={onDeleteAttachment ? async (a) => { if (await onDeleteAttachment(a)) setViewing(null) } : null} />}
+      {lockNote && <p className="er-lock small">🔒 {lockNote}</p>}
+      <EditHistory items={r.edit_history} />
     </>
+  )
+}
+
+// ─── سجلّ تصحيحات الطلب: مين عدّل أيمتى، قبل وبعد، وليش ───
+const EDIT_ACTIONS = { edit: 'عدّلت الطلب', cancel: 'ألغت الطلب', delete_attachment: 'مسحت مرفق' }
+function EditHistory({ items }) {
+  if (!items?.length) return null
+  return (
+    <div className="er-hist">
+      <h4>سجلّ التصحيحات <small>{items.length}</small></h4>
+      <ol>
+        {items.map((h) => (
+          <li key={h.id}>
+            <div className="er-hist-head">
+              <b>{h.changed_by_name || 'الموظفة'}</b> {EDIT_ACTIONS[h.action] || h.action}
+              <span>{fmtDateTime(h.changed_at)}</span>
+            </div>
+            {h.action === 'edit' && (
+              <ul className="er-changes">
+                {(h.changes || []).map((c, k) => (
+                  <li key={k} className={c.field === 'description' ? 'long' : undefined}><span className="er-f">{c.label}</span>
+                    {c.field === 'description'
+                      ? <><del>{c.old}</del><ins>{c.new}</ins></>
+                      : <><del>{c.old}</del> ← <ins>{c.new}</ins></>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {h.action === 'delete_attachment' && <div className="er-changes"><del>{h.changes?.[0]?.name}</del></div>}
+            <div className="er-why">ليش: {h.reason}</div>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 

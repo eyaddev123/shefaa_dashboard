@@ -10,6 +10,7 @@ import ReferralLetter, { printLetter } from '../components/ReferralLetter.jsx'
 import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd, VoteChips, VotesPane } from '../components/request/CaseFile.jsx'
 import { aidDecisionMessage } from '../aid-messages.js'
 import DiscountInput from '../components/DiscountInput.jsx'
+import PhoneCapture from '../components/PhoneCapture.jsx'
 import CostSplit, { SplitBar, SplitLines, splitLines } from '../components/CostSplit.jsx'
 
 // 09XXXXXXXX → 9639XXXXXXXX لرابط واتساب
@@ -346,6 +347,7 @@ export default function RequestDetail() {
   const [r, setR] = useState(null)
   const [err, setErr] = useState(null)
   const [tab, setTab] = useState('req')
+  const [capturing, setCapturing] = useState(false)   // نافذة QR «صوّري بالموبايل»
   const { role, isChairman, member } = useRole()
 
   const load = useCallback(() => api.request(id).then(setR).catch((e) => setErr(e.message)), [id])
@@ -393,6 +395,12 @@ export default function RequestDetail() {
   const pendingMembers = r.board.filter((m) => !r.reviews.some((x) => x.board_member_id === m.id))
   const allReviewed = pendingMembers.length === 0
   const decided = !!r.decision_type
+  // طلب مُغلق بلا قرار (أرشيف الاستيراد: كل طلبات الإنتاج closed) — لا تصويت ولا خطوة «الآن»؛
+  // الخادم يرفض الرأي عليه أصلاً (REVIEW_LOCKED)
+  const archived = !decided && !['submitted', 'under_review'].includes(r.status)
+  const cancelled = r.status === 'cancelled'
+  // تصحيح الطلب (تعديل/إلغاء/مسح مرفق): للموظفة، ما دام ما صوّت أحد — الخادم يقرّر (edit_lock)
+  const canFix = role === 'officer' && !r.edit_lock
   const referable = REFERABLE_DECISIONS.includes(r.decision_type)
 
   const ids = queue?.ids || []
@@ -414,10 +422,7 @@ export default function RequestDetail() {
       load()
     } catch (e) { await dlg.alert({ title: 'تعذّر التنفيذ', body: e.message }) }
   }
-  // المرفقات لم تعد روابط مباشرة: مجلد uploads مغلق، والملف يُجلب بالتوكن ثم يُفتح
-  const openAttachment = async (attachmentId) => {
-    try { await api.openAttachment(attachmentId) } catch (ex) { await dlg.alert({ title: 'تعذّر التنفيذ', body: ex.message }) }
-  }
+  // المرفقات تُعرض بالعارض داخل الصفحة (AttachmentViewer) — هنا الرفع وحده
   const uploadFile = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -425,19 +430,44 @@ export default function RequestDetail() {
     e.target.value = ''
   }
 
+  const cancelRequest = async () => {
+    const reason = await dlg.prompt({
+      title: `إلغاء الطلب ${r.request_no}؟`,
+      body: 'الطلب ما بينحذف: بيصير «ملغى» وبيطلع من دور المجلس ومن الحسابات، وبيضل بسجلّ العيلة. اكتبي السبب:',
+      placeholder: 'مثلاً: انقدّم مرتين بالغلط / صاحب الطلب سحبه',
+      required: true, danger: true, confirmLabel: 'إلغاء الطلب', cancelLabel: 'رجوع',
+    })
+    if (!reason) return
+    try { await api.cancelRequest(r.id, reason); load() } catch (e) { await dlg.alert({ title: 'ما انلغى', body: e.message }) }
+  }
+  // مسح مرفق غلط: من العارض، بعد ما تشوف الورقة. يرجّع true إذا انمسح
+  const deleteAttachment = async (a) => {
+    const reason = await dlg.prompt({
+      title: `مسح «${a.original_name}»؟`,
+      body: 'الورقة بتختفي من الطلب وبينكتب بالسجلّ مين مسحها وليش. اكتبي السبب:',
+      placeholder: 'مثلاً: صورة مغبّشة / ورقة عيلة تانية',
+      required: true, danger: true, confirmLabel: 'مسح', cancelLabel: 'رجوع',
+    })
+    if (!reason) return false
+    try { await api.deleteAttachment(a.id, reason); load(); return true }
+    catch (e) { await dlg.alert({ title: 'ما انمسحت', body: e.message }); return false }
+  }
+
   // مؤشر خطوات دورة الحياة
   const flowSteps = [
     { key: 'submitted', label: 'مُقدّم', done: true },
-    { key: 'review', label: `مراجعة المجلس ${r.reviews.length}/${totalMembers}`, done: allReviewed, now: !allReviewed && !decided },
-    { key: 'decided', label: 'القرار النهائي', done: decided, now: allReviewed && !decided },
-    ...(referable || !decided ? [{ key: 'referred', label: r.referred_at ? `وُجِّه إلى ${r.party_name}` : 'التوجيه لجهة', done: !!r.referred_at, now: referable && !r.referred_at }] : []),
+    { key: 'review', label: `مراجعة المجلس ${r.reviews.length}/${totalMembers}`, done: allReviewed, now: !allReviewed && !decided && !archived },
+    { key: 'decided', label: 'القرار النهائي', done: decided, now: allReviewed && !decided && !archived },
+    ...(referable || !decided ? [{ key: 'referred', label: r.referred_at ? `وُجِّه إلى ${r.party_name}` : 'التوجيه لجهة', done: !!r.referred_at, now: referable && !r.referred_at && !archived }] : []),
     { key: 'notified', label: 'إبلاغ المستفيد', done: !!r.notified_at, now: decided && !r.notified_at && (!referable || !!r.referred_at) },
-    { key: 'fulfilled', label: 'استفاد (مطابقة الأمين)', done: !!r.fulfilled_at, now: !!r.notified_at && !r.fulfilled_at },
+    { key: 'fulfilled', label: 'استفاد (مطابقة الأمين)', done: !!r.fulfilled_at, now: !!r.notified_at && !r.fulfilled_at && !archived },
   ]
 
   const ready = famReady
   const pane = {
-    req: <RequestPane r={r} fam={fam} onOpenAttachment={openAttachment} canUpload={role === 'officer'} onUpload={uploadFile} />,
+    req: <RequestPane r={r} fam={fam} canUpload={role === 'officer' && !cancelled} onUpload={uploadFile}
+      onPhoneCapture={() => setCapturing(true)} onDeleteAttachment={canFix ? deleteAttachment : null}
+      lockNote={role === 'officer' && !archived ? r.edit_lock : null} />,
     people: <PeoplePane r={r} fam={ready ? fam : null} study={study} />,
     study: <StudyPane fam={ready ? fam : null} study={study} asOf={asOfYmd(r)} />,
     assets: <AssetsPane fam={ready ? fam : null} study={study} />,
@@ -447,7 +477,40 @@ export default function RequestDetail() {
 
   const isBoard = role === 'board' && !!member
   const nextLabel = afterThis ? 'الطلب التالي' : null
-  const side = decided ? (
+  const vouchersBox = (
+    <div className="rx-dec">
+      <h3>سندات الصرف</h3>
+      <table className="rx-table">
+        <thead><tr><th>السند</th><th>المبلغ</th><th>التاريخ</th></tr></thead>
+        <tbody>
+          {r.vouchers.map((v) => (
+            <tr key={v.id}>
+              <td className="num" dir="ltr">{v.voucher_no}</td>
+              <td className="num">{fmtMoney(v.amount)}<div className="rx-sub2">{PAYMENT_METHODS[v.payment_method]}{v.source === 'ameen_import' ? ' · كشف الأمين' : ''}</div></td>
+              <td>{fmtDate(v.disbursed_at)}</td>
+            </tr>
+          ))}
+          {r.vouchers.length === 0 && <tr><td colSpan={3} className="empty">لا صرف بعد — بانتظار مطابقة كشف الأمين</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  )
+  const side = cancelled ? (
+    <div className="rx-dec er-cancelled">
+      <h3>طلب ملغى</h3>
+      <p className="er-why">{r.cancel_reason}</p>
+      <p className="rx-hint">ألغته {r.cancelled_by_name || 'الموظفة'} · {fmtDateTime(r.cancelled_at)} — ما في تصويت ولا قرار عليه، وما بينحسب بالأرقام.</p>
+    </div>
+  ) : archived ? (
+    <>
+      <div className="rx-dec">
+        <h3>طلب من الأرشيف</h3>
+        <p className="rx-hint">مُغلق بالأرشيف بلا قرار مسجّل بالنظام — ما في تصويت ولا قرار عليه.</p>
+        {r.reviews.length > 0 && <VoteChips r={r} />}
+      </div>
+      {r.vouchers.length > 0 && vouchersBox}
+    </>
+  ) : decided ? (
     <>
       <div className="rx-dec">
         <h3>القرار</h3>
@@ -472,22 +535,7 @@ export default function RequestDetail() {
       </div>
       {/* الأرشيف المقفل بلا توجيه لا بطاقة له؛ المقفل بعد توجيهٍ يبقى يعرض جهته وكتابه */}
       {referable && (r.status !== 'closed' || r.referred_at) && <ReferralCard r={r} onChanged={load} />}
-      <div className="rx-dec">
-        <h3>سندات الصرف</h3>
-        <table className="rx-table">
-          <thead><tr><th>السند</th><th>المبلغ</th><th>التاريخ</th></tr></thead>
-          <tbody>
-            {r.vouchers.map((v) => (
-              <tr key={v.id}>
-                <td className="num" dir="ltr">{v.voucher_no}</td>
-                <td className="num">{fmtMoney(v.amount)}<div className="rx-sub2">{PAYMENT_METHODS[v.payment_method]}{v.source === 'ameen_import' ? ' · كشف الأمين' : ''}</div></td>
-                <td>{fmtDate(v.disbursed_at)}</td>
-              </tr>
-            ))}
-            {r.vouchers.length === 0 && <tr><td colSpan={3} className="empty">لا صرف بعد — بانتظار مطابقة كشف الأمين</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      {vouchersBox}
     </>
   ) : (
     <div className="rx-dec">
@@ -529,6 +577,12 @@ export default function RequestDetail() {
             {r.fulfilled_at && <> <span className="badge good">استفاد ✓</span></>}
           </div>
         </div>
+        {canFix && (
+          <div className="rx-nav er-actions">
+            <button type="button" className="ghost" onClick={() => navigate(`/requests/${r.id}/edit`)}>✏️ تعديل الطلب</button>
+            <button type="button" className="ghost er-cancel" onClick={cancelRequest}>إلغاء الطلب</button>
+          </div>
+        )}
         {pos >= 0 && (
           <div className="rx-nav">
             <button type="button" className="ghost" disabled={pos === 0} onClick={() => navigate(`/requests/${ids[pos - 1]}`)}>→ السابق</button>
@@ -557,6 +611,7 @@ export default function RequestDetail() {
         </div>
         <aside className="rx-side">{side}</aside>
       </div>
+      {capturing && <PhoneCapture requestId={r.id} onChange={() => load()} onClose={() => { setCapturing(false); load() }} />}
     </div>
   )
 }

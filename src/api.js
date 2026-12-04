@@ -577,19 +577,22 @@ export const api = {
   },
   // المرفق الطبي لا يُفتح برابط مباشر — الرابط بلا توكن، والمجلد لم يعد مكشوفاً.
   // نجلبه هنا بالتوكن ثم نفتحه كـ blob محلي، فلا يمرّ ملف طبي أبداً بلا مصادقة.
-  openAttachment: async (attachmentId) => {
-    const res = await fetch(`/api/attachments/${attachmentId}/file`, {
-      headers: { Authorization: `Bearer ${getToken()}` },
-    })
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}))
-      throw new Error(data.error || 'تعذّر فتح المرفق')
-    }
-    const url = URL.createObjectURL(await res.blob())
-    window.open(url, '_blank', 'noopener')
-    // نحرّر الذاكرة بعد أن يلتقط التبويب الجديد الرابط
-    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  // تصوير الأوراق بالموبايل (QR) — phone-capture.js
+  // تصحيح الطلب قبل أول صوت — السبب إجباري (request-edit.js)
+  updateRequest: (id, body) => http(`/requests/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  cancelRequest: (id, reason) => http(`/requests/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  deleteAttachment: (id, reason) => http(`/attachments/${id}/delete`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  captureStart: (body) => http('/capture-sessions', { method: 'POST', body: JSON.stringify(body) }),
+  captureRenew: (id) => http(`/capture-sessions/${id}/renew`, { method: 'POST' }),
+  captureStatus: (id) => http(`/capture-sessions/${id}`),
+  captureClose: (id) => http(`/capture-sessions/${id}/close`, { method: 'POST' }),
+  captureDelete: (id, fid) => http(`/capture-sessions/${id}/files/${fid}`, { method: 'DELETE' }),
+  captureFileUrl: async (id, fid) => {
+    const res = await fetch(`/api/capture-sessions/${id}/files/${fid}`, { headers: { Authorization: `Bearer ${getToken()}` } })
+    if (!res.ok) throw new Error('تعذّر عرض الصورة')
+    return URL.createObjectURL(await res.blob())
   },
+
   uploadAttachment: async (requestId, file) => {
     const form = new FormData()
     form.append('file', file)
@@ -706,6 +709,7 @@ export const STATUSES = {
   disbursed: 'مصروف',
   closed: 'مغلق',
   rejected: 'مرفوض',
+  cancelled: 'ملغى',
 }
 
 export const DECISION_TYPES = {
