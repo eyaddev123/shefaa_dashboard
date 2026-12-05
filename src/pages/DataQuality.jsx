@@ -38,7 +38,7 @@ const FIELDS = {
 }
 const RELATIONS = { head: 'رب الأسرة', wife_1: 'زوجة', wife_2: 'زوجة ثانية', wife_3: 'زوجة ثالثة', wife_4: 'زوجة رابعة', son: 'ابن', daughter: 'ابنة', father: 'أب', mother: 'أم', other: 'غير محدد' }
 const AID_TYPES = { treatment: 'علاج', medicine: 'دواء', surgery: 'عملية', medical_equipment: 'تجهيزات طبية', financial: 'مالية', housing: 'سكن', other: 'أخرى' }
-const DECISIONS = { full_approval: 'موافقة كاملة', percentage: 'نسبة', fixed_amount: 'مبلغ مقطوع', exemption: 'إعفاء', rejected: 'رفض', postponed: 'تأجيل' }
+const DECISIONS = { full_approval: 'موافقة كاملة', percentage: 'نسبة', fixed_amount: 'مبلغ مقطوع', discount_only: 'حسم فقط', exemption: 'إعفاء', rejected: 'رفض', postponed: 'تأجيل' }
 
 // محرّر سجل واحد: يعرض مشاكله، ويتيح تصحيح الحقول وشطب ما عولج
 function RecordEditor({ scope, row, dict, onDone, canEdit }) {

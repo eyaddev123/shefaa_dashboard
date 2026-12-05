@@ -69,7 +69,9 @@ export const fmtAmount = (n) => (n == null || n === '' ? '—' : Number(n).toLoc
 // الساكنون بالبيت = الأفراد عدا الساكن لحاله. دخل البيت = أجور من يعمل منهم + رواتبهم
 // التقاعدية + إيجار الأملاك المؤجّرة. والمساعدات = موارد الأسرة + ما يعطيه الأبناء الساكنون
 // لحالهم (من الدراسة). وإيجار البيت (إن كان بالإيجار) يُطرح.
-export function familyNumbers({ members = [], resources = [], properties = [], study = null }) {
+export function familyNumbers({ members: all = [], resources = [], properties = [], study = null }) {
+  // المتوفى ما بينحسب: لا بعدد الأفراد ولا بالدخل (discount-deceased) — مرآة familyNumbersSrv
+  const members = all.filter((m) => !m.is_deceased)
   const living = members.filter((m) => !m.lives_separately)
   const wageOf = (m) => (m.employment_status === 'not_working' ? 0 : parseAmount(m.monthly_wage) || 0)
   const wages = living.reduce((s, m) => s + wageOf(m), 0)

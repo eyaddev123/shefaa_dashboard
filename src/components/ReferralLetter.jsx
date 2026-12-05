@@ -29,6 +29,10 @@ function coverText(r) {
         ? `تتحمّل الجمعية منه ${fmtMoney(sp.charity)}، ويدفع المريض ${fmtMoney(sp.patient)}.`
         : `تتحمّل الجمعية كامله ${fmtMoney(sp.charity)}.`)
   }
+  if (r.decision_type === 'discount_only')
+    return disc > 0 && cost
+      ? `الكلفة ${cost}، ويُرجى إجراء حسم قدره ${fmtMoney(disc)}، فيدفع المريض ${fmtMoney(Number(r.expected_cost) - disc)}. لا تتحمّل الجمعية أي مبلغ.`
+      : `يُرجى إجراء الحسم المتّفق عليه${disc > 0 ? ` (${fmtMoney(disc)})` : ''}. لا تتحمّل الجمعية أي مبلغ، ويدفع المريض الباقي.`
   if (r.decision_type === 'full_approval')
     return cost ? `تتحمّل الجمعية كامل الكلفة البالغة ${cost}.` : 'تتحمّل الجمعية كامل الكلفة.'
   if (r.decision_type === 'percentage')

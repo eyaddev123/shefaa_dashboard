@@ -171,12 +171,13 @@ export function CaseDetailFields({ m, id, onChange }) {
         <div className="field">
           <span className="ff-lbl" id={id('h-l')}>الصحة</span>
           <div className="ff-seg ff-seg-sm" role="group" aria-labelledby={id('h-l')}>
-            <button type="button" aria-pressed={!!m.has_chronic} className={m.has_chronic ? 'on' : ''} onClick={() => toggle('has_chronic')}>مرض مزمن</button>
+            <button type="button" aria-pressed={!!m.has_chronic} className={m.has_chronic ? 'on' : ''} onClick={() => toggle('has_chronic')}>مرض</button>
             <button type="button" aria-pressed={!!m.has_disability} className={m.has_disability ? 'on' : ''} onClick={() => toggle('has_disability')}>إعاقة</button>
+            <button type="button" aria-pressed={!!m.is_deceased} className={m.is_deceased ? 'on dead' : ''} onClick={() => toggle('is_deceased')}>{isFemale(m.relation) ? 'متوفاة' : 'متوفى'}</button>
           </div>
         </div>
       </div>
-      {(m.has_chronic || m.has_disability) && (
+      {(m.has_chronic || m.has_disability || m.is_deceased) && (
         <div className="ff-l5">
           <span className="ff-spacer" />
           {m.has_chronic && <>
@@ -193,6 +194,12 @@ export function CaseDetailFields({ m, id, onChange }) {
             <div className="field">
               <label htmlFor={id('dis')}>شو الإعاقة</label>
               <input id={id('dis')} value={m.disability_notes || ''} onChange={set('disability_notes')} placeholder="مثلاً: شلل نصفي" maxLength={300} />
+            </div>
+          )}
+          {m.is_deceased && (
+            <div className="field">
+              <label htmlFor={id('death')}>سبب الوفاة <span className="muted">(اختياري)</span></label>
+              <input id={id('death')} value={m.death_cause || ''} onChange={set('death_cause')} placeholder="مثلاً: جلطة، حادث" maxLength={200} />
             </div>
           )}
         </div>
@@ -212,6 +219,8 @@ export function caseDetailPayload(m) {
     medication_cost: num(m.medication_cost),
     has_disability: !!m.has_disability,
     disability_notes: m.disability_notes || null,
+    is_deceased: !!m.is_deceased,
+    death_cause: m.is_deceased ? (m.death_cause || null) : null,
   }
 }
 

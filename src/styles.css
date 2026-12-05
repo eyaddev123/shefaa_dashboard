@@ -7921,3 +7921,10 @@ button.ghost.cmp-cancel:hover { background: var(--status-bad-bg); }
 .qx-fact.cmp-fact { color: var(--status-good); background: var(--status-good-bg); border-color: transparent; }
 .cash-doc-break-cmp, .cash-grand-cmp { color: var(--status-good); }
 .cash-grand-cmp { margin-top: 6px; font-size: 13px; font-weight: 600; }
+
+/* ═══ متوفى (discount-deceased) ═══ */
+.badge.dead { background: var(--surface-2, #eef0f3); color: var(--text-secondary); border: 1px solid var(--grid); }
+.ff-seg > button.on.dead { background: var(--text-secondary); border-color: var(--text-secondary); color: #fff; }
+tr.row-dead td { color: var(--text-secondary); }
+.rx-dead { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 2px 2px; font-size: 13px; }
+.rx-dead small { color: var(--text-secondary); }

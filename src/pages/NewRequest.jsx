@@ -72,7 +72,7 @@ export default function NewRequest() {
   }, [editing, editId])
   useEffect(() => {
     if (familyId) api.family(familyId).then((h) => {
-      setMembers(h.members); setMembersFor(String(familyId))
+      setMembers(h.members.filter((m) => !m.is_deceased)); setMembersFor(String(familyId))   // المتوفى ما بيصير مستفيد
       // نضبط كائن العرض إن لم يكن مضبوطاً (قدوم عبر ?family= أو استعادة مسودة)
       setFamilyObj((cur) => cur && String(cur.id) === String(familyId)
         ? cur : { id: h.id, file_number: h.file_number, head_name: h.head_name })

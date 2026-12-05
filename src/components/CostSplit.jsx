@@ -43,6 +43,12 @@ export function SplitLegend() {
 export function splitLines(type, value, sp, basis) {
   const v = Number(value) || 0
   const net = sp.cost - sp.doctor
+  if (type === 'discount_only') return [
+    ['الكلفة الكاملة', amt(sp.cost)],
+    ['حسم الطبيب', amt(sp.doctor)],
+    ['بتدفع الجمعية', amt(0), 'tot'],
+    ['بيدفع المريض', amt(sp.patient)],
+  ]
   if (type === 'percentage' && basis !== 'net' && sp.doctor > 0) return [
     [`مساعدة المريض الكلّية (${v.toLocaleString(NUM_LOCALE)}% من ${amt(sp.cost)})`, amt((sp.cost * v) / 100)],
     ['منها حسم الطبيب', amt(sp.doctor)],

@@ -52,8 +52,9 @@ const isChild = (m) => ageOf(m) != null && ageOf(m) < 15
 export function CaseGlance({ r, fam, study }) {
   const n = fam ? familyNumbers({ members: fam.members || [], resources: fam.resources || [], properties: fam.properties || [], study }) : null
   const cost = num(r.expected_cost), disc = num(r.provider_discount) || 0
-  const living = (fam?.members || []).filter((m) => !m.lives_separately)
-  const away = (fam?.members || []).filter((m) => m.lives_separately)
+  const alive = (fam?.members || []).filter((m) => !m.is_deceased)
+  const living = alive.filter((m) => !m.lives_separately)
+  const away = alive.filter((m) => m.lives_separately)
   const retired = living.filter((m) => num(m.pension_amount) > 0).length
   // اللي قبل هالطلب بس — الطلب القديم ما بيعدّ اللي إجا بعده
   const others = r.family_requests.filter((q) => Number(q.request_no) < Number(r.request_no))
@@ -117,7 +118,7 @@ export function CaseTabs({ tab, setTab, r, fam, study }) {
   const stale = !study || (monthsSince(study.study_ymd, asOfYmd(r)) ?? 0) >= STUDY_STALE_MONTHS
   const T = [
     ['req', 'الطلب'],
-    ['people', 'الأفراد', fam?.members?.length],
+    ['people', 'الأفراد', fam?.members?.filter((m) => !m.is_deceased).length],
     ['study', 'الدراسة الاجتماعية', null, stale],
     ['assets', 'الأملاك والموارد', fam ? (fam.resources?.length || 0) + (fam.properties?.length || 0) : null],
     ['hist', 'مساعداتنا السابقة', others.length],
@@ -270,7 +271,7 @@ function PersonCard({ m, r, study, patient }) {
   } else if (!isChild(m)) lines.push(['الشغل', <span className="muted">مو مكتوب</span>])
   if (m.previous_occupation) lines.push(['قبل', m.previous_occupation])
   if (educationText(m)) lines.push(['الدراسة', educationText(m)])
-  if (m.has_chronic) lines.push(['المرض', <>{m.chronic_notes || 'مرض مزمن'}{num(m.medication_cost) > 0 && <> · دوا <span className="money">{amt(m.medication_cost)}</span> بالشهر</>}</>])
+  if (m.has_chronic) lines.push(['المرض', <>{m.chronic_notes || 'مرض'}{num(m.medication_cost) > 0 && <> · دوا <span className="money">{amt(m.medication_cost)}</span> بالشهر</>}</>])
   if (m.has_disability) lines.push(['الإعاقة', m.disability_notes || 'إعاقة'])
   if (pension > 0) lines.push(['التقاعد', <span className="money">{amt(pension)} بالشهر</span>])
   if (m.lives_separately) {
@@ -289,7 +290,7 @@ function PersonCard({ m, r, study, patient }) {
       {(patient || pension > 0 || smoker || m.lives_separately || m.has_chronic || m.has_disability) && (
         <div className="rx-p-tags">
           {patient && <span className="rx-t pat">المريض</span>}
-          {m.has_chronic && <span className="rx-t sick">مرض مزمن</span>}
+          {m.has_chronic && <span className="rx-t sick">مرض</span>}
           {m.has_disability && <span className="rx-t dis">إعاقة</span>}
           {pension > 0 && <span className="rx-t ret">متقاعد</span>}
           {smoker && <span className="rx-t smk">🚬 {isFemale(m.relation) ? 'مدخّنة' : 'مدخّن'}</span>}
@@ -303,7 +304,9 @@ function PersonCard({ m, r, study, patient }) {
 
 export function PeoplePane({ r, fam, study }) {
   if (!fam) return <p className="empty">جارٍ تحميل الأفراد…</p>
-  const members = fam.members || []
+  // المتوفون (discount-deceased) خارج العدّ والدخل — بيطلعوا بسطر لحالهم تحت
+  const dead = (fam.members || []).filter((m) => m.is_deceased)
+  const members = (fam.members || []).filter((m) => !m.is_deceased)
   const living = members.filter((m) => !m.lives_separately)
   const away = members.filter((m) => m.lives_separately)
   const n = familyNumbers({ members, resources: fam.resources || [], properties: fam.properties || [], study })
@@ -323,7 +326,7 @@ export function PeoplePane({ r, fam, study }) {
     ['متقاعد', living.filter((m) => num(m.pension_amount) > 0).length],
     ['ما بيشتغل', living.filter((m) => idleKind(m) === 'idle').length],
     ['بيدرسوا', living.filter((m) => idleKind(m) === 'study').length],
-    ['مرض مزمن', members.filter((m) => m.has_chronic).length],
+    ['مرض', members.filter((m) => m.has_chronic).length],
     ['إعاقة', members.filter((m) => m.has_disability).length],
     study && ['مدخّنين', (study.smoker_ids || []).length],
     away.length > 0 && ['ساكنين لحالهم', away.length, awaySize ? ` (عيلهن ${awaySize})` : ''],
@@ -336,6 +339,14 @@ export function PeoplePane({ r, fam, study }) {
       {away.length > 0 && <>
         <div className="rx-grp">ساكنين لحالهم</div>
         <div className="rx-people">{away.map((m) => <PersonCard key={m.id} m={m} r={r} study={study} patient={patients.has(String(m.id))} />)}</div>
+      </>}
+      {dead.length > 0 && <>
+        <div className="rx-grp">متوفون</div>
+        <div className="rx-dead">{dead.map((m) => (
+          <Link key={m.id} className="plain" to={`/persons/${m.id}`}>
+            <b>{m.name}</b> <small>{RELATIONS[m.relation]}{m.death_cause ? ` · ${m.death_cause}` : ''}</small>
+          </Link>))}
+        </div>
       </>}
       {!study && <p className="disc-src">مين مدخّن وقديش بيساعد الساكن لحاله بينكتبوا بالدراسة الاجتماعية — وهالعيلة ما إلها دراسة.</p>}
     </>
@@ -480,7 +491,7 @@ export function snapshotDiff(then, now) {
       out.push(`${b.name}: ${(f ? MARITAL_F : MARITAL_M)[a.marital_status] || 'مو محدّد'} ← ${(f ? MARITAL_F : MARITAL_M)[b.marital_status]}`)
     if (!!a.lives_separately !== !!b.lives_separately)
       out.push(b.lives_separately ? `${b.name} صار ${f ? 'ساكنة لحالها' : 'ساكن لحاله'}` : `${b.name} رجع${f ? 'ت' : ''} عالبيت`)
-    if (!!a.has_chronic !== !!b.has_chronic) out.push(b.has_chronic ? `${b.name}: صار عند${f ? 'ها' : 'ه'} مرض مزمن${b.chronic_notes ? ` (${b.chronic_notes})` : ''}` : `${b.name}: ما عاد مسجّل عند${f ? 'ها' : 'ه'} مرض مزمن`)
+    if (!!a.has_chronic !== !!b.has_chronic) out.push(b.has_chronic ? `${b.name}: صار عند${f ? 'ها' : 'ه'} مرض${b.chronic_notes ? ` (${b.chronic_notes})` : ''}` : `${b.name}: ما عاد مسجّل عند${f ? 'ها' : 'ه'} مرض`)
     if (!!a.has_disability !== !!b.has_disability) out.push(b.has_disability ? `${b.name}: انسجّلت إعاقة` : `${b.name}: انشالت الإعاقة`)
     if ((a.education_level || '') !== (b.education_level || '') && b.education_level)
       out.push(`${b.name}: الدراسة ${educationText(a) || 'مو محدّدة'} ← ${educationText(b) || 'ما بيدرس'}`)

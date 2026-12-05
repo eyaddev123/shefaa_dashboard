@@ -34,7 +34,7 @@ function SessionLine({ s }) {
 }
 
 // أسماء قصيرة لأزرار نوع القرار (العمود ضيّق)
-const DECISION_SHORT = { full_approval: 'موافقة كاملة', percentage: 'بنسبة %', fixed_amount: 'مبلغ مقطوع' }
+const DECISION_SHORT = { full_approval: 'موافقة كاملة', percentage: 'بنسبة %', fixed_amount: 'مبلغ مقطوع', discount_only: 'حسم فقط' }
 // «إعفاء» شيل من شباك القرار (2026-12-05، طلب المستخدم): ما انستعمل أبداً، ولا معنى محدّد له، ولا يُصرف عليه
 // فكان يعلق للأبد بـ«بانتظار التنفيذ». يبقى بـ DECISION_TYPES ليُعرض أيّ قرارٍ قديم أو مستورد به.
 const DECISION_CHOICES = Object.entries(DECISION_TYPES).filter(([k]) => k !== 'exemption')
@@ -66,6 +66,10 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
   const disc = Number(discount) || 0
   const discBad = disc > 0 && (!cost || disc > cost)
   const pays = ['full_approval', 'percentage', 'fixed_amount'].includes(type)
+  // «حسم فقط»: الجمعية ما بتدفع — مساعدتها الحسم اللي أخدته من الطبيب، فالحسم إجباري
+  const discOnly = type === 'discount_only'
+  const withDisc = pays || discOnly
+  const discMissing = discOnly && !(disc > 0)
   const needsValue = type === 'percentage' || type === 'fixed_amount'
   const value = Number(form.decision_value) || 0
   // الأساس يهمّ فقط مع نسبة وحسم؛ غير هيك الحساب نفسه
@@ -79,7 +83,7 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
   const discSwallows = type === 'percentage' && effBasis === 'full' && disc > 0 && cost > 0 && value > 0 && disc >= share
   // الاعتماد الدائم متاح فقط مع الموافقة الكاملة أو النسبة — نفس شرط الخادم حرفياً.
   const standingAllowed = ['full_approval', 'percentage'].includes(type)
-  const sp = pays && !discBad && (!needsValue || value > 0)
+  const sp = (pays && !discBad && (!needsValue || value > 0)) || (discOnly && disc > 0 && !discBad)
     ? costSplit(type, form.decision_value, cost, disc, effBasis) : null
 
   const submit = async (e) => {
@@ -124,10 +128,11 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
         </div>
       )}
 
-      {pays && (
+      {withDisc && (
         <div className="dec-disc">
           <DiscountInput id="dec-disc" cost={cost} value={discount} onChange={setDiscount} compact
-            hint={cost ? 'إذا الطبيب حسم شي للجمعية وما كان مكتوب، ضيفه هون.' : null} />
+            hint={!cost ? null : discOnly ? 'قدّيش الطبيب رح يحسم؟ الجمعية ما بتدفع شي — بس بتوجّه المريض بكتاب فيه الحسم.'
+              : 'إذا الطبيب حسم شي للجمعية وما كان مكتوب، ضيفه هون.'} />
           {request.provider_discount != null && disc !== Number(request.provider_discount) && (
             <div className="disc-msg muted">الموظفة كانت كاتبة {fmtMoney(request.provider_discount)} — تعديلك بينسجّل باسمك.</div>
           )}
@@ -156,6 +161,7 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
         </div>
       )}
       {pays && !cost && <div className="disc-msg muted">الطلب بلا كلفة — ما فينا نحسب حصّة الجمعية والمريض.</div>}
+      {discOnly && !cost && <div className="warn-box">⚠️ الطلب بلا كلفة — «حسم فقط» بدّه الكلفة الكاملة لينحسب الحسم منها. الموظفة بتضيفها من «تعديل الطلب».</div>}
       {discSwallows && (
         <div className="warn-box">
           ⚠️ حسم الطبيب لحاله ({fmtMoney(disc)}) أكبر من {pctTxt} من الكلفة ({fmtMoney(share)}) ⇐ الجمعية ما بتدفع شي،
@@ -203,7 +209,7 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
                   placeholder="القرار نفسه محسوب فوق — هون بس إذا في شي بدكن تضيفوه" />
       </div>
       <div className="dec-submit">
-        <button type="submit" disabled={busy || (pays && discBad)}>{editing ? 'حفظ التعديل' : 'اعتماد القرار'}</button>
+        <button type="submit" disabled={busy || (withDisc && discBad) || discMissing}>{editing ? 'حفظ التعديل' : 'اعتماد القرار'}</button>
         {editing && <button type="button" className="ghost" disabled={busy} onClick={onCancel}>إلغاء التعديل</button>}
       </div>
       {err && <p className="error">{err}</p>}
@@ -569,7 +575,13 @@ export default function RequestDetail() {
       </div>
       {/* الأرشيف المقفل بلا توجيه لا بطاقة له؛ المقفل بعد توجيهٍ يبقى يعرض جهته وكتابه */}
       {referable && (r.status !== 'closed' || r.referred_at) && <ReferralCard r={r} onChanged={load} />}
-      {vouchersBox}
+      {/* «حسم فقط»: ما في صرف — بس بيتوجّه وبيتسكّر */}
+      {r.decision_type === 'discount_only' ? (
+        <div className="rx-dec"><p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          {r.fulfilled_at ? `✓ تمّ — توجّه المريض بكتاب الحسم ${fmtDate(r.fulfilled_at)}. الجمعية ما دفعت شي.`
+            : 'الجمعية ما بتدفع شي على هالطلب. بس يتوجّه للطبيب بكتاب الحسم بيتسكّر لحاله.'}
+        </p></div>
+      ) : vouchersBox}
     </>
   ) : (
     <div className="rx-dec">

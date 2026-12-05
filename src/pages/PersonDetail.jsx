@@ -36,6 +36,7 @@ function EditForm({ person, onSaved, onCancel }) {
     has_chronic: !!person.has_chronic, chronic_notes: person.chronic_notes || '',
     medication_cost: person.medication_cost == null ? '' : String(Number(person.medication_cost)),
     has_disability: !!person.has_disability, disability_notes: person.disability_notes || '',
+    is_deceased: !!person.is_deceased, death_cause: person.death_cause || '',
   }
   const [form, setForm] = useState(blank)
   const [err, setErr] = useState(null)
@@ -203,6 +204,7 @@ export default function PersonDetail() {
         )}
       </div>
       <p className="subtitle">
+        {p.is_deceased && <><span className="badge dead">{/^wife_|^mother$|^daughter$/.test(p.relation) ? 'متوفاة' : 'متوفى'}{p.death_cause ? ` — ${p.death_cause}` : ''}</span>{' '}</>}
         {RELATIONS[p.relation]} في عائلة{' '}
         <Link className="plain" to={`/families/${p.family_id}`}>{p.head_name} (ملف {p.file_number})</Link>
         {p.birth_year && <> · مواليد {p.birth_year}</>}
@@ -224,7 +226,7 @@ export default function PersonDetail() {
       </p>
       {(p.has_chronic || p.has_disability || educationText(p)) && (
         <p className="pe-facts">
-          {p.has_chronic && <span className="badge warn">مرض مزمن{p.chronic_notes && `: ${p.chronic_notes}`}{Number(p.medication_cost) > 0 && ` · دوا ${fmtAmount(p.medication_cost)} بالشهر`}</span>}
+          {p.has_chronic && <span className="badge warn">مرض{p.chronic_notes && `: ${p.chronic_notes}`}{Number(p.medication_cost) > 0 && ` · دوا ${fmtAmount(p.medication_cost)} بالشهر`}</span>}
           {p.has_disability && <span className="badge warn">إعاقة{p.disability_notes && `: ${p.disability_notes}`}</span>}
           {educationText(p) && <span className="badge">🎓 {educationText(p)}</span>}
         </p>
@@ -330,8 +332,9 @@ const FIELD_LABELS = {
   national_id: 'الرقم الوطني', notes: 'ملاحظات',
   workplace: 'مكان العمل', lives_separately: 'ساكن لحاله', employment_status: 'الشغل',
   previous_occupation: 'كان يعمل', not_working_reason: 'سبب عدم العمل', pension_amount: 'الراتب التقاعدي',
-  has_chronic: 'مرض مزمن', chronic_notes: 'وصف المرض', medication_cost: 'كلفة الدوا', has_disability: 'إعاقة',
+  has_chronic: 'مرض', chronic_notes: 'وصف المرض', medication_cost: 'كلفة الدوا', has_disability: 'إعاقة',
   disability_notes: 'وصف الإعاقة', education_level: 'الدراسة', education_notes: 'تفاصيل الدراسة',
+  is_deceased: 'متوفى', death_cause: 'سبب الوفاة',
 }
 const histVal = (f, v) => {
   if (v == null || v === '') return '—'

@@ -219,7 +219,7 @@ const FIELD_LABEL = {
   phone: 'الهاتف', mobile: 'الجوال', family_card_no: 'رقم البطاقة', family_card_date: 'تاريخ البطاقة',
   civil_registry: 'مكان ورقم القيد', notes: 'ملاحظات',
   father_status: 'وضع الأب', father_status_year: 'سنة وضع الأب', father_status_notes: 'ملاحظة عن الأب',
-  has_chronic: 'مرض مزمن', chronic_notes: 'وصف المرض', medication_cost: 'كلفة الدوا', has_disability: 'إعاقة',
+  has_chronic: 'مرض', chronic_notes: 'وصف المرض', medication_cost: 'كلفة الدوا', has_disability: 'إعاقة',
   disability_notes: 'وصف الإعاقة', education_level: 'الدراسة', education_notes: 'تفاصيل الدراسة',
   source_kind: 'من', name: 'الاسم', relation: 'القرابة', monthly_amount: 'المبلغ', kind: 'النوع', ownership: 'الملكية',
   monthly_rent: 'الإيجار', study_date: 'تاريخ الدراسة', housing_ownership: 'السكن', rent_amount: 'الإيجار',
@@ -231,6 +231,7 @@ const FIELD_LABEL = {
   workplace: 'مكان العمل', national_id: 'الرقم الوطني', daughters_count: 'عدد البنات', sons_count: 'عدد الصبيان',
   lives_separately: 'ساكن لحاله', employment_status: 'الشغل', previous_occupation: 'كان يعمل',
   not_working_reason: 'سبب عدم العمل', pension_amount: 'الراتب التقاعدي',
+  is_deceased: 'متوفى', death_cause: 'سبب الوفاة',
   data_issue: 'ملاحظة الأرشيف',
 }
 const fieldLabel = (f) => {
@@ -385,7 +386,7 @@ export default function FamilyDetail() {
       <ArchiveIssues h={h} canEdit={canEdit} onChanged={load} />
 
       <div className="tiles">
-        <div className="tile"><div className="label">أفراد العائلة</div><div className="value">{h.members.length}</div></div>
+        <div className="tile"><div className="label">أفراد العائلة</div><div className="value">{h.members.filter((m) => !m.is_deceased).length}</div></div>
         <div className="tile"><div className="label">طلبات العائلة</div><div className="value">{h.requests.length}</div></div>
         <div className="tile">
           <div className="label">إجمالي المصروف للعائلة</div>
@@ -477,10 +478,11 @@ export default function FamilyDetail() {
           </thead>
           <tbody>
             {h.members.map((m) => (
-              <tr key={m.id} className="clickable" onClick={() => navigate(`/persons/${m.id}`)}>
+              <tr key={m.id} className={`clickable${m.is_deceased ? ' row-dead' : ''}`} onClick={() => navigate(`/persons/${m.id}`)}>
                 <td>
                   <span className="plain" style={{ fontWeight: 700 }}>{m.name}</span>
                   {m.is_head && <span className="badge blue" style={{ marginInlineStart: 8 }}>رب العائلة</span>}
+                  {m.is_deceased && <span className="badge dead" style={{ marginInlineStart: 8 }} title={m.death_cause || ''}>{isFemale(m.relation) ? 'متوفاة' : 'متوفى'}{m.death_cause ? ` — ${m.death_cause}` : ''}</span>}
                 </td>
                 <td data-label="القرابة">{RELATIONS[m.relation]}</td>
                 <td data-label="الأب">{m.father_name || '—'}</td>
@@ -489,7 +491,7 @@ export default function FamilyDetail() {
                 <td data-label="الوضع">
                   {maritalOf(m) || '—'}
                   {m.lives_separately && <span className="badge" style={{ marginInlineStart: 6 }}>ساكن لحاله</span>}
-                  {m.has_chronic && <span className="badge warn" style={{ marginInlineStart: 6 }} title={m.chronic_notes || ''}>مرض مزمن</span>}
+                  {m.has_chronic && <span className="badge warn" style={{ marginInlineStart: 6 }} title={m.chronic_notes || ''}>مرض</span>}
                   {m.has_disability && <span className="badge warn" style={{ marginInlineStart: 6 }} title={m.disability_notes || ''}>إعاقة</span>}
                   {educationText(m) && <div className="ff-note">🎓 {educationText(m)}</div>}
                 </td>

@@ -729,6 +729,7 @@ export const DECISION_TYPES = {
   full_approval: 'موافقة كاملة',
   percentage: 'موافقة بنسبة %',
   fixed_amount: 'مبلغ مقطوع',
+  discount_only: 'حسم فقط',
   exemption: 'إعفاء',
   rejected: 'رفض',
   postponed: 'تأجيل',
@@ -740,7 +741,8 @@ export const PARTY_KINDS = {
   doctor: 'عيادة طبيب', center: 'مركز طبي', other: 'أخرى',
 }
 // القرارات التي فيها مال لجهة — تُوجَّه ويُطبع لها كتاب تحويل (مرآة REFERABLE_DECISIONS)
-export const REFERABLE_DECISIONS = ['full_approval', 'percentage', 'fixed_amount']
+// discount_only (discount-deceased): الجمعية ما بتدفع شي، بس بيتوجّه وبينطبعله كتاب فيه الحسم
+export const REFERABLE_DECISIONS = ['full_approval', 'percentage', 'fixed_amount', 'discount_only']
 // «بانتظار التوجيه»: قرار صرف صدر ولم تُثبَّت جهته بعد، ولم يُصرف عليه شيء
 // (ما صُرف عليه قبل وجود الجهات تجاوز هذه الخطوة — نفس شرط لوحة موظف الإدخال في الخادم)
 export const awaitingReferral = (r) => REFERABLE_DECISIONS.includes(r.decision_type) && !r.referred_at
@@ -896,7 +898,7 @@ export const committedFromDecision = (decisionType, decisionValue, expectedCost,
 // null إذا ما في كلفة أو القرار ما فيه دفع.
 export const costSplit = (decisionType, decisionValue, expectedCost, discount = 0, basis = 'full') => {
   const cost = Number(expectedCost) || 0
-  if (cost <= 0 || !['full_approval', 'percentage', 'fixed_amount'].includes(decisionType)) return null
+  if (cost <= 0 || !['full_approval', 'percentage', 'fixed_amount', 'discount_only'].includes(decisionType)) return null
   const doctor = Math.min(Number(discount) || 0, cost)
   const charity = Math.min(committedFromDecision(decisionType, decisionValue, cost, doctor, basis), cost - doctor)
   return { cost, doctor, charity, patient: Math.max(cost - doctor - charity, 0) }
