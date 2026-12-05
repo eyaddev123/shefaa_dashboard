@@ -35,6 +35,9 @@ function SessionLine({ s }) {
 
 // أسماء قصيرة لأزرار نوع القرار (العمود ضيّق)
 const DECISION_SHORT = { full_approval: 'موافقة كاملة', percentage: 'بنسبة %', fixed_amount: 'مبلغ مقطوع' }
+// «إعفاء» شيل من شباك القرار (2026-12-05، طلب المستخدم): ما انستعمل أبداً، ولا معنى محدّد له، ولا يُصرف عليه
+// فكان يعلق للأبد بـ«بانتظار التنفيذ». يبقى بـ DECISION_TYPES ليُعرض أيّ قرارٍ قديم أو مستورد به.
+const DECISION_CHOICES = Object.entries(DECISION_TYPES).filter(([k]) => k !== 'exemption')
 
 function DecisionForm({ request, onSaved, editing, onCancel }) {
   // تعديل قرار بنفس الجلسة: يبدأ بالقرار المحفوظ
@@ -102,7 +105,7 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
   return (
     <form id="decision-form" className="rx-form" onSubmit={submit}>
       <div className="rx-seg" role="radiogroup" aria-label="نوع القرار">
-        {Object.entries(DECISION_TYPES).map(([k, v]) => (
+        {(form.decision_type === 'exemption' ? Object.entries(DECISION_TYPES) : DECISION_CHOICES).map(([k, v]) => (
           <label key={k} className={type === k ? 'on' : ''}>
             <input type="radio" name="decision_type" value={k} checked={type === k}
                    onChange={() => setForm((f) => ({ ...f, decision_type: k }))} />

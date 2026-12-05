@@ -7482,10 +7482,13 @@ button.fm-both.on { background: var(--primary); color: #fff; border-color: var(-
 .rx-row { display: flex; gap: 8px; }
 .rx-row .field { flex: 1; min-width: 0; }
 .rx-row .field input { width: 100%; min-width: 0; }
-.rx-seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--grid); border-radius: 10px; overflow: hidden; }
+.rx-seg { display: grid; grid-template-columns: repeat(6, 1fr); border: 1px solid var(--grid); border-radius: 10px; overflow: hidden; }
 .rx-seg > label { position: relative; text-align: center; font-size: 12.5px; font-weight: 700; padding: 8px 4px; color: var(--text-secondary);
   cursor: pointer; border-inline-start: 1px solid var(--grid); border-top: 1px solid var(--grid); }
 .rx-seg > label:nth-child(-n+3) { border-top: none; }
+/* ستّ أعمدة: ثلاث خانات بالصفّ الأوّل، وخانتا الصفّ الثاني (رفض · تأجيل) بنصفه لكلٍّ — بعد شيل «إعفاء» 2026-12-05 */
+.rx-seg > label { grid-column: span 2; }
+.rx-seg > label:nth-child(4):nth-last-child(2), .rx-seg > label:nth-child(5):last-child { grid-column: span 3; }
 .rx-seg > label:nth-child(3n+1) { border-inline-start: none; }
 .rx-seg > label.on { background: var(--primary); color: #fff; }
 .rx-seg > label:focus-within { outline: 2px solid var(--primary); outline-offset: -2px; }
