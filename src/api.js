@@ -366,6 +366,7 @@ export const api = {
     addCampaign: (body) => http('/clinic/campaigns', { method: 'POST', body: JSON.stringify(body) }),
     updateCampaign: (id, body) => http(`/clinic/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
     cancelCampaign: (id, reason) => http(`/clinic/campaigns/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
+    setCampaignVolunteers: (id, doctorIds) => http(`/clinic/campaigns/${id}/volunteers`, { method: 'PUT', body: JSON.stringify({ doctor_ids: doctorIds }) }),
     addReferralSource: (body) => http('/clinic/referral-sources', { method: 'POST', body: JSON.stringify(body) }),
     updateReferralSource: (id, body) =>
       http(`/clinic/referral-sources/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),

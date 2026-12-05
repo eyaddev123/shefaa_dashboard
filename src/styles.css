@@ -7906,6 +7906,12 @@ button.ghost.cmp-cancel:hover { background: var(--status-bad-bg); }
 .cmp-doc-spec { margin-inline-start: auto; font-size: 12px; color: var(--text-secondary); font-weight: 400; }
 .cmp-doc-empty { padding: 8px; }
 .cmp-preview { margin: 16px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--primary-soft); font-size: 13.5px; line-height: 1.8; }
+/* المتبرّعون (2026-12-05): وسم بجانب كل دكتور — «متبرّع» بلون الحملة، و«المركز يدفع» محايد */
+.cmp-vol-tag { margin-inline-start: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+  color: var(--text-secondary); background: var(--surface-2, var(--primary-soft)); }
+.cmp-vol-tag.is-on { color: var(--status-good); background: var(--status-good-bg); }
+.cmp-doctors.cmp-vol li > label .cmp-doc-spec { margin-inline-start: auto; }
+.modal-card:has(> .cmp-vol) { max-width: 560px; }
 .cmp-report { width: 100%; }
 .cmp-report tfoot td { font-weight: 800; border-top: 2px solid var(--grid); }
 
