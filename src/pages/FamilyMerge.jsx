@@ -17,6 +17,7 @@ import { fmtYmd, isFemale, isWife, WIVES, FATHER_STATUS } from '../family-file.j
 // المكرّر بعدها يختفي من القوائم ورقمه يوصل للباقي (قرار المستخدم).
 
 const FIELDS = [
+  ['surname', 'الكنية'],
   ['opened_at', 'تاريخ فتح الملف', 'opened_ymd'],
   ['mobile', 'الجوال (واتساب)'], ['phone', 'هاتف أرضي'],
   ['current_address', 'العنوان الحالي'], ['previous_address', 'العنوان في داريا سابقاً'],

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { memberWork } from '../family/MemberDrawer.jsx'
 import { Link } from 'react-router-dom'
 import { AID_TYPES, DECISION_TYPES, MARITAL_STATUS, PARTY_KINDS, RELATIONS, SERVICE_UNITS, STATUSES, fmtDate, fmtDateTime, fmtMoney, NUM_LOCALE, todayLocal } from '../../api.js'
 import { CONDITIONS, FURNITURE, HOUSING_OWNERSHIP, familyNumbers, fmtYmd, isFemale, isStudying, educationText, fatherText } from '../../family-file.js'
@@ -325,7 +326,8 @@ export function PeoplePane({ r, fam, study }) {
     ['شغّالين', n.earners],
     ['متقاعد', living.filter((m) => num(m.pension_amount) > 0).length],
     ['ما بيشتغل', living.filter((m) => idleKind(m) === 'idle').length],
-    ['بيدرسوا', living.filter((m) => idleKind(m) === 'study').length],
+    // الطالب اللي بيشتغل كمان (members-drawer: «بيدرس» و«بيشتغل» مع بعض)
+    ['بيدرسوا', living.filter((m) => idleKind(m) === 'study' || (m.employment_status === 'working' && isStudying(m))).length],
     ['مرض', members.filter((m) => m.has_chronic).length],
     ['إعاقة', members.filter((m) => m.has_disability).length],
     study && ['مدخّنين', (study.smoker_ids || []).length],
@@ -344,7 +346,7 @@ export function PeoplePane({ r, fam, study }) {
         <div className="rx-grp">متوفون</div>
         <div className="rx-dead">{dead.map((m) => (
           <Link key={m.id} className="plain" to={`/persons/${m.id}`}>
-            <b>{m.name}</b> <small>{RELATIONS[m.relation]}{m.death_cause ? ` · ${m.death_cause}` : ''}</small>
+            <b>{m.name}</b> <small>{[RELATIONS[m.relation], m.birth_year && `مواليد ${m.birth_year}`, memberWork(m), m.has_chronic && (m.chronic_notes ? `مرض: ${m.chronic_notes}` : 'مرض'), m.has_disability && 'إعاقة', m.death_cause && `الوفاة: ${m.death_cause}`].filter(Boolean).join(' · ')}</small>
           </Link>))}
         </div>
       </>}

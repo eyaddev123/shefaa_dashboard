@@ -56,6 +56,38 @@ export const ageOf = (birthYear) => {
 // الاسم الأول — «أحمد محمود الخطيب» ⇒ «أحمد» (اسم الأب للأولاد)
 export const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || ''
 
+// ═══ الاسم الكامل من أجزائه (members-drawer) ═══
+// رب الأسرة بتلات خانات (الاسم · اسم الأب · الكنية) والكنية بتنحفظ على الملف (families.surname)؛
+// الولد الجديد بينكتب اسمه الأول بس: «عمر» ⇒ «عمر سامر الحلبي». أسماء الولاد القديمة ما بتتغيّر.
+const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean)
+export const joinName = (...parts) => parts.map((p) => String(p || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ')
+// «أبو لطيف»، «الشيخ خليل»، «عبد الرحمن»، «نور الدين» — كلمتين مع بعض
+const NAME_PREFIX = new Set(['عبد', 'أبو', 'ابو', 'آل', 'بن', 'الشيخ', 'شيخ'])
+const NAME_SUFFIX = new Set(['الدين', 'الله'])
+// تخمين للملفات القديمة اللي ما إلها كنية محفوظة — آخر كلمة (أو كلمتين بعد «أبو/الشيخ…»)
+export function guessSurname(name) {
+  const w = words(name)
+  if (w.length < 2) return ''
+  const i = w.length >= 3 && NAME_PREFIX.has(w[w.length - 2]) ? w.length - 2 : w.length - 1
+  return w.slice(i).join(' ')
+}
+export function guessFirst(name) {
+  const w = words(name)
+  if (w.length > 1 && (NAME_PREFIX.has(w[0]) || NAME_SUFFIX.has(w[1]))) return w.slice(0, 2).join(' ')
+  return w[0] || ''
+}
+// أجزاء اسم رب الأسرة: من المحفوظ إذا الاسم = الاسم + اسم الأب + الكنية، وإلا تخمين
+export function splitHeadName(name, father, surname) {
+  const full = joinName(name)
+  const tail = joinName(father, surname)
+  if (tail && full.endsWith(' ' + tail) && full.length > tail.length + 1)
+    return { first: full.slice(0, -(tail.length + 1)), father: joinName(father), surname: joinName(surname) }
+  const sur = joinName(surname) && full.endsWith(' ' + joinName(surname)) ? joinName(surname) : guessSurname(full)
+  const rest = sur ? full.slice(0, -(sur.length + 1)) : full
+  const first = guessFirst(rest)
+  return { first, father: joinName(rest.slice(first.length)), surname: sur }
+}
+
 // مبلغ من خانة: «600,000» ⇒ 600000؛ الفارغ ⇒ null
 export const parseAmount = (v) => {
   if (v == null || v === '') return null

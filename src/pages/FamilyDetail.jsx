@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, RELATIONS, STATUSES, MARITAL_STATUS, fmtDate, fmtDateTime, fmtMoney, todayLocal, cleanMobile } from '../api.js'
-import MemberFields, { memberPayload } from '../components/family/MemberFields.jsx'
+import { memberPayload } from '../components/family/MemberFields.jsx'
+import MemberDrawer, { MemberCard, relationChoices } from '../components/family/MemberDrawer.jsx'
 import { AssetsTables } from '../components/family/StudyAssets.jsx'
 import ArchiveIssues from '../components/family/ArchiveIssues.jsx'
 import { CHILD_RELATIONS, HOUSING_OWNERSHIP, RESOURCE_KINDS, PROPERTY_OWNERSHIP, CONDITIONS, EMPLOYMENT,
-  firstName, fmtAmount, fmtYmd, isFemale, isWife, nextWife, workText, FATHER_STATUS, EDUCATION_LEVELS, educationText } from '../family-file.js'
+  firstName, fmtAmount, fmtYmd, isFemale, isWife, nextWife, workText, FATHER_STATUS, EDUCATION_LEVELS, educationText, splitHeadName } from '../family-file.js'
 import Combobox from '../components/Combobox.jsx'
 import { useRole } from '../RoleContext.jsx'
 
@@ -19,71 +20,51 @@ function statusBadge(status) {
   return <span className={`badge ${cls}`}>{STATUSES[status] || status}</span>
 }
 
-// ═══ إضافة فرد لملف قائم — السطر نفسه الذي في «فتح ملف» ═══
+// ═══ إضافة فرد لملف قائم — نافذة جانبية، فرد واحد بالمرّة (members-drawer) ═══
 // اسم الأب والأم للأولاد من رب الأسرة والزوجة الأولى تلقائياً.
-function AddMember({ familyId, members, onCreated }) {
-  const [row, setRow] = useState(null)          // null = مغلق
-  const [edited, setEdited] = useState({})
+export const blankPerson = (relation) => ({
+  relation, name: '', father_name: '', mother_name: '', birth_year: '',
+  marital_status: relation.startsWith('wife') || relation === 'head' ? 'married' : relation === 'son' || relation === 'daughter' ? 'single' : '',
+  sons_count: '', daughters_count: '', occupation: '', monthly_wage: '', workplace: '', lives_separately: false,
+  employment_status: null, previous_occupation: '', not_working_reason: '', pension_amount: '',
+  education_level: '', education_notes: '', has_chronic: false, chronic_notes: '', medication_cost: '',
+  has_disability: false, disability_notes: '', is_deceased: false, death_cause: '',
+  fatherEdited: false, motherEdited: false,
+})
+
+function AddMember({ familyId, family, members, onCreated, onClose }) {
+  const [n, setN] = useState(0)                 // يتغيّر بعد «حفظ وإضافة تاني» ⇒ نافذة فاضية جديدة
+  const [rel, setRel] = useState('son')
+  const [saved, setSaved] = useState([])
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const head = members.find((m) => m.is_head)
   const wife1 = members.find((m) => m.relation === 'wife_1')
-  const wifeSlot = nextWife(members)
   const wifeNames = members.filter((m) => isWife(m.relation)).map((m) => firstName(m.name))
-  const open = (relation) => {
-    setErr(null); setEdited({})
-    setRow({ relation, name: '', father_name: '', mother_name: '', birth_year: '',
-      marital_status: relation.startsWith('wife') ? 'married' : relation === 'son' || relation === 'daughter' ? 'single' : '', sons_count: '', daughters_count: '',
-      occupation: '', monthly_wage: '', workplace: '', lives_separately: false,
-      employment_status: null, previous_occupation: '', not_working_reason: '', pension_amount: '' })
-  }
-  const isChild = row && CHILD_RELATIONS.has(row.relation)
-  const eff = row && (isChild ? {
-    ...row,
-    father_name: edited.father ? row.father_name : firstName(head?.name),
-    mother_name: edited.mother ? row.mother_name : firstName(wife1?.name),
-  } : row)
-  const change = (field, value) => {
-    if (field === 'father_name') setEdited((e) => ({ ...e, father: true }))
-    if (field === 'mother_name') setEdited((e) => ({ ...e, mother: true }))
-    setRow((r) => ({ ...r, [field]: value }))
-  }
-  const save = async () => {
+  // الكنية المحفوظة على الملف، أو تخمين من اسم رب الأسرة للملفات القديمة
+  const headParts = splitHeadName(head?.name, head?.father_name, family.surname)
+  const surname = family.surname || headParts.surname
+  const save = async (m, { again }) => {
     setErr(null); setBusy(true)
     try {
-      await api.addPerson(familyId, { ...memberPayload(eff), is_head: false })
-      setRow(null)
+      await api.addPerson(familyId, { ...memberPayload(m), is_head: false })
       onCreated()
+      if (again) { setSaved((x) => [...x, firstName(m.name)]); setRel(isWife(m.relation) ? 'son' : m.relation); setN((x) => x + 1) } else onClose()
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
-  if (!row) {
-    return (
-      <div className="ff-add-row" style={{ marginTop: 14 }}>
-        <button type="button" className="ff-btn-soft" onClick={() => open('son')}>+ ابن</button>
-        <button type="button" className="ff-btn-soft" onClick={() => open('daughter')}>+ ابنة</button>
-        {wifeSlot && <button type="button" className="ff-btn-soft" onClick={() => open(wifeSlot)}>+ زوجة</button>}
-        <button type="button" className="ff-btn-soft" onClick={() => open('other')}>+ فرد آخر</button>
-      </div>
-    )
-  }
   return (
-    <div style={{ marginTop: 14 }}>
-      <MemberFields idx="new" m={eff} onChange={change}
-        auto={{ father: isChild && !edited.father && !!head, mother: isChild && !edited.mother && !!wife1 }}
-        motherOptions={wifeNames}
-        error={err} />
-      <div className="ff-add-row" style={{ marginTop: 10 }}>
-        <button type="button" disabled={busy || !row.name.trim()} onClick={save}>{busy ? 'جارٍ الحفظ…' : 'حفظ الفرد'}</button>
-        <button type="button" className="ghost" onClick={() => setRow(null)}>إلغاء</button>
-      </div>
-    </div>
+    <MemberDrawer key={n} initial={blankPerson(rel)} mode="add"
+      familyLabel={<>{`عائلة ${family.head_name} · ملف ${family.file_number}`}{saved.length > 0 && <span className="md-saved"> · ✓ انحفظ: {saved.join('، ')}</span>}</>}
+      parents={{ father: headParts.first, mother: firstName(wife1?.name) }} surname={surname} surnameGuessed={!family.surname && !!surname}
+      motherOptions={wifeNames}
+      relations={relationChoices(members)} onSave={save} onCancel={onClose} busy={busy} error={err} />
   )
 }
 
 // ═══ رأس الملف — عرض وتعديل (نافذة) ═══
 const HEADER_FIELDS = [
   ['file_number', 'رقم الملف', { dir: 'ltr' }], ['serial_no', 'المسلسل', { dir: 'ltr' }],
-  ['opened_at', 'تاريخ فتح الملف', { type: 'date' }], ['family_card_no', 'رقم البطاقة العائلية', { dir: 'ltr' }],
+  ['surname', 'الكنية', {}], ['opened_at', 'تاريخ فتح الملف', { type: 'date' }], ['family_card_no', 'رقم البطاقة العائلية', { dir: 'ltr' }],
   ['family_card_date', 'تاريخ البطاقة', { type: 'date' }], ['civil_registry', 'مكان ورقم القيد', {}],
   ['current_address', 'العنوان الحالي', { wide: true }], ['previous_address', 'العنوان في داريا سابقاً', { wide: true }],
   ['mobile', 'الجوال (واتساب)', { dir: 'ltr' }], ['phone', 'هاتف أرضي', { dir: 'ltr' }],
@@ -193,7 +174,14 @@ function StudiesCard({ familyId, studies, canEdit }) {
         {canEdit && <Link className="ff-btn-soft" to={`/families/${familyId}/study/new`}>+ دراسة جديدة</Link>}
       </div>
       {studies.length === 0
-        ? <p className="ff-empty">ما في دراسة اجتماعية لهالعائلة بعد.{canEdit ? ' ضيفيها لما ترجع ورقة اللجنة.' : ''}</p>
+        ? (
+          <div className="st-empty">
+            <div className="st-empty-ic" aria-hidden="true">📋</div>
+            <div>
+              <p><b>ما في دراسة لهالعائلة بعد.</b> لما ترجع ورقة اللجنة، كل شي بينكتب بمكان واحد جوّا الدراسة:</p>
+              <div className="st-chips"><span>السكن والإيجار</span><span>الأولاد الساكنين لحالهم</span><span>المساعدات من برّا</span><span>الأملاك</span><span>اقتراح اللجنة</span></div>
+            </div>
+          </div>)
         : (
           <table className="rtable" style={{ marginTop: 10 }}>
             <thead><tr><th>التاريخ</th><th>السكن</th><th>مساعدة الأبناء الساكنين لحالهم</th></tr></thead>
@@ -217,7 +205,7 @@ const FIELD_LABEL = {
   file_number: 'رقم الملف', serial_no: 'المسلسل', opened_at: 'تاريخ الفتح', applicant_name: 'مقدّم الطلب',
   applicant_phone: 'هاتف مقدّم الطلب', current_address: 'العنوان الحالي', previous_address: 'العنوان السابق',
   phone: 'الهاتف', mobile: 'الجوال', family_card_no: 'رقم البطاقة', family_card_date: 'تاريخ البطاقة',
-  civil_registry: 'مكان ورقم القيد', notes: 'ملاحظات',
+  civil_registry: 'مكان ورقم القيد', notes: 'ملاحظات', surname: 'الكنية',
   father_status: 'وضع الأب', father_status_year: 'سنة وضع الأب', father_status_notes: 'ملاحظة عن الأب',
   has_chronic: 'مرض', chronic_notes: 'وصف المرض', medication_cost: 'كلفة الدوا', has_disability: 'إعاقة',
   disability_notes: 'وصف الإعاقة', education_level: 'الدراسة', education_notes: 'تفاصيل الدراسة',
@@ -307,6 +295,7 @@ export default function FamilyDetail() {
   const [headChange, setHeadChange] = useState(null)   // آخر تعديل هوية رب الأسرة (للتعليق)
   const [revoking, setRevoking] = useState(null)
   const [confirming, setConfirming] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   const [params] = useSearchParams()
   const load = useCallback(() => api.family(id).then(setH), [id])
@@ -470,50 +459,34 @@ export default function FamilyDetail() {
         </div>
       )}
 
-      <div className="card">
-        <h3>أفراد العائلة — انقر على الفرد لعرض سجل مساعداته وتعديله</h3>
-        <table className="rtable">
-          <thead>
-            <tr><th>الاسم</th><th>القرابة</th><th>الأب</th><th>الأم</th><th>التولّد</th><th>الوضع</th><th style={{ minWidth: 150 }}>الشغل</th><th>الدخل الشهري</th><th>مكان العمل</th><th>طلباته</th></tr>
-          </thead>
-          <tbody>
-            {h.members.map((m) => (
-              <tr key={m.id} className={`clickable${m.is_deceased ? ' row-dead' : ''}`} onClick={() => navigate(`/persons/${m.id}`)}>
-                <td>
-                  <span className="plain" style={{ fontWeight: 700 }}>{m.name}</span>
-                  {m.is_head && <span className="badge blue" style={{ marginInlineStart: 8 }}>رب العائلة</span>}
-                  {m.is_deceased && <span className="badge dead" style={{ marginInlineStart: 8 }} title={m.death_cause || ''}>{isFemale(m.relation) ? 'متوفاة' : 'متوفى'}{m.death_cause ? ` — ${m.death_cause}` : ''}</span>}
-                </td>
-                <td data-label="القرابة">{RELATIONS[m.relation]}</td>
-                <td data-label="الأب">{m.father_name || '—'}</td>
-                <td data-label="الأم">{m.mother_name || '—'}</td>
-                <td data-label="التولّد" className="num">{m.birth_year || '—'}</td>
-                <td data-label="الوضع">
-                  {maritalOf(m) || '—'}
-                  {m.lives_separately && <span className="badge" style={{ marginInlineStart: 6 }}>ساكن لحاله</span>}
-                  {m.has_chronic && <span className="badge warn" style={{ marginInlineStart: 6 }} title={m.chronic_notes || ''}>مرض</span>}
-                  {m.has_disability && <span className="badge warn" style={{ marginInlineStart: 6 }} title={m.disability_notes || ''}>إعاقة</span>}
-                  {educationText(m) && <div className="ff-note">🎓 {educationText(m)}</div>}
-                </td>
-                <td data-label="الشغل">{workText(m)}</td>
-                <td data-label="الدخل" className="num">
-                  {m.employment_status === 'not_working' ? (m.pension_amount ? '' : '—') : fmtAmount(m.monthly_wage)}
-                  {m.pension_amount != null && Number(m.pension_amount) > 0 && <div className="ff-note">تقاعد {fmtAmount(m.pension_amount)}</div>}
-                </td>
-                <td data-label="مكان العمل">{m.workplace || '—'}</td>
-                <td data-label="طلباته" className="num">
-                  {m.requests_count > 0
-                    ? <span className="badge good">{m.requests_count} طلب</span>
-                    : <span style={{ color: 'var(--muted)' }}>—</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {canEdit && <AddMember familyId={id} members={h.members} onCreated={load} />}
-      </div>
+      <section className="card" aria-labelledby="fd-mem-h">
+        <div className="ff-sec-row">
+          <div>
+            <h3 id="fd-mem-h" className="ff-sec-h" style={{ margin: 0 }}>أفراد العائلة</h3>
+            <p className="ff-sec-sub" style={{ margin: '2px 0 0' }}>{(() => {
+              const alive = h.members.filter((m) => !m.is_deceased)
+              const home = alive.filter((m) => !m.lives_separately).length
+              const earners = alive.filter((m) => !m.lives_separately && (m.employment_status === 'working' || (m.employment_status !== 'not_working' && Number(m.monthly_wage) > 0))).length
+              return `${alive.length} ${alive.length >= 3 && alive.length <= 10 ? 'أفراد' : 'فرد'} · ${home} بالبيت · ${earners} ${earners === 1 ? 'شغّال' : 'شغّالين'} — كبسة على الفرد بتفتح سجلّه وتعديله`
+            })()}</p>
+          </div>
+          {canEdit && <button type="button" onClick={() => setAdding(true)}>+ إضافة فرد</button>}
+        </div>
+        <div className="mc-grid">
+          {[...h.members].sort((a, b) => Number(!!a.is_deceased) - Number(!!b.is_deceased)).map((m) => (
+            <MemberCard key={m.id} m={m} onClick={() => navigate(`/persons/${m.id}`)} />
+          ))}
+          {canEdit && (
+            <button type="button" className="mc mc-add" onClick={() => setAdding(true)}>
+              <span className="mc-add-t">+ إضافة فرد</span><span className="mc-add-s">ابن، ابنة، زوجة، أب، أم…</span>
+            </button>
+          )}
+        </div>
+        {adding && <AddMember familyId={id} family={h} members={h.members}
+          onCreated={() => load().then(() => {})} onClose={() => setAdding(false)} />}
+      </section>
 
-      <AssetsCard familyId={id} resources={h.resources || []} properties={h.properties || []} latest={h.studies?.[0]} canEdit={canEdit} />
+      {(h.studies || []).length > 0 && <AssetsCard familyId={id} resources={h.resources || []} properties={h.properties || []} latest={h.studies?.[0]} canEdit={canEdit} />}
       <StudiesCard familyId={id} studies={h.studies || []} canEdit={canEdit} />
       {h.merged_from?.length > 0 && (
         <section className="card" aria-labelledby="fm-from-h">

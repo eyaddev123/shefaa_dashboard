@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, todayLocal, mobileError, cleanMobile } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import useDraft, { fmtDraftTime } from '../useDraft.js'
-import MemberFields, { memberPayload } from '../components/family/MemberFields.jsx'
+import { memberPayload } from '../components/family/MemberFields.jsx'
+import MemberDrawer, { MemberCard, relationChoices } from '../components/family/MemberDrawer.jsx'
 import { SimilarCard } from '../components/family/FamilyAside.jsx'
 import Combobox from '../components/Combobox.jsx'
-import { CHILD_RELATIONS, ageOf, firstName, isWife, nextWife, renumberWives, FATHER_STATUS } from '../family-file.js'
+import { CHILD_RELATIONS, ageOf, firstName, isWife, nextWife, renumberWives, FATHER_STATUS, joinName, guessFirst, splitHeadName } from '../family-file.js'
 
 // ═══ فتح ملف عائلة جديد — كل معلومة مرّة واحدة ═══
 // اسم الأب والأم للأولاد من الزوج والزوجة (الغلاف والمجاميع أُزيلا — study-assets)؛
@@ -16,10 +17,14 @@ let seq = 0
 const key = () => `k${Date.now().toString(36)}${(seq++).toString(36)}`
 const blankMember = (relation) => ({
   key: key(), relation, name: '', father_name: '', mother_name: '', birth_year: '',
+  // first/surname: أجزاء الاسم (رب الأسرة بتلات خانات، والولد اسمه الأول بس) — nameEdited: الاسم الكامل بالإيد
+  first: '', surname: '', nameEdited: false,
   // الزوجان متزوجان والأولاد عزّاب افتراضياً — الموظفة تغيّر الاستثناء فقط
   marital_status: relation === 'head' || relation.startsWith('wife') ? 'married' : relation === 'son' || relation === 'daughter' ? 'single' : '',
   sons_count: '', daughters_count: '', occupation: '', monthly_wage: '', workplace: '',
   employment_status: null, previous_occupation: '', not_working_reason: '', pension_amount: '',
+  education_level: '', education_notes: '', has_chronic: false, chronic_notes: '', medication_cost: '',
+  has_disability: false, disability_notes: '', is_deceased: false, death_cause: '',
   lives_separately: false, fatherEdited: false, motherEdited: false,
 })
 const BLANK = () => ({
@@ -52,6 +57,8 @@ export default function NewFamily() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)            // { message, field, index }
   const [similar, setSimilar] = useState([])
+  // النافذة الجانبية: { key } لفرد موجود، أو { relation } لفرد جديد؛ n يتغيّر بعد «حفظ وإضافة تاني»
+  const [drawer, setDrawer] = useState(null)
   const errRef = useRef(null)
   // المساعدات والأملاك صارت بالدراسة (study-assets) — فتح الملف بلاها
   const { form, members } = state
@@ -68,7 +75,10 @@ export default function NewFamily() {
 
   const head = members.find((m) => m.relation === 'head')
   const wife1 = members.find((m) => m.relation === 'wife_1')
-  const autoFather = firstName(head?.name)
+  // الكنية من خانة رب الأسرة (ومسودة قديمة بلا خانات ⇒ تخمين من اسمه)
+  const headParts = head?.first != null && head.first !== '' ? { first: head.first, surname: head.surname || '' } : splitHeadName(head?.name)
+  const autoFather = headParts.first || guessFirst(head?.name)
+  const familySurname = headParts.surname || ''
   const autoMother = firstName(wife1?.name)
 
   // اسم مشابه بملف آخر — بعد توقّف الكتابة
@@ -89,11 +99,17 @@ export default function NewFamily() {
   }
 
   // القيم الفعلية لسطر: الأولاد يأخذون اسم الأب/الأم تلقائياً ما لم تُعدَّل الخانة
-  const effective = (m) => (!CHILD_RELATIONS.has(m.relation) ? m : {
-    ...m,
-    father_name: m.fatherEdited ? m.father_name : autoFather,
-    mother_name: m.motherEdited ? m.mother_name : autoMother,
-  })
+  // والاسم الكامل للولد بيتبع رب الأسرة كمان: «عمر» + اسم الأب + الكنية
+  const effective = (m) => {
+    if (!CHILD_RELATIONS.has(m.relation)) return m
+    const father = m.fatherEdited ? m.father_name : autoFather
+    return {
+      ...m,
+      father_name: father,
+      mother_name: m.motherEdited ? m.mother_name : autoMother,
+      name: m.nameEdited || !m.first ? m.name : joinName(m.first, father, familySurname),
+    }
+  }
   const effMembers = members.map(effective)
 
   const setForm = (k) => (e) => {
@@ -105,28 +121,21 @@ export default function NewFamily() {
       return { ...s, form: f }
     })
   }
-  const setMember = (k) => (field, value) => setState((s) => ({
-    ...s,
-    members: s.members.map((m) => {
-      if (m.key !== k) return m
-      const next = { ...m, [field]: value }
-      // أوّل كتابة بخانة الأب/الأم تفكّها عن التعبئة التلقائية
-      if (field === 'father_name') next.fatherEdited = true
-      if (field === 'mother_name') next.motherEdited = true
-      return next
-    }),
-  }))
-  // «+ زوجة» تأخذ الترتيب التالي الفارغ (الثانية، الثالثة، الرابعة)
-  const addMember = (relation) => setState((s) => {
-    const rel = relation === 'wife' ? nextWife(s.members) : relation
-    if (!rel) return s
-    // الزوجة الجديدة بعد آخر زوجة، لا في آخر القائمة بعد الأولاد
-    const lastWife = s.members.map((m) => isWife(m.relation)).lastIndexOf(true)
-    const at = rel.startsWith('wife') ? Math.max(lastWife, s.members.findIndex((m) => m.relation === 'head')) + 1 : s.members.length
-    return { ...s, members: [...s.members.slice(0, at), blankMember(rel), ...s.members.slice(at)] }
+  // حفظ فرد من النافذة: موجود ⇒ مكانه، جديد ⇒ الزوجة بعد آخر زوجة والباقي بالآخر
+  const putMember = (k, m) => setState((s) => {
+    const row = { ...m, key: k || key() }
+    // الأولاد: اسم الأب/الأم التلقائي ما بينحفظ كقيمة — بيضل يتبع الزوج والزوجة لحدّ ما ينعدّل
+    if (CHILD_RELATIONS.has(row.relation)) {
+      if (!row.fatherEdited) row.father_name = ''
+      if (!row.motherEdited) row.mother_name = ''
+    }
+    if (k) return { ...s, members: renumberWives(s.members.map((x) => (x.key === k ? row : x))) }
+    const lastWife = s.members.map((x) => isWife(x.relation)).lastIndexOf(true)
+    const at = isWife(row.relation) ? Math.max(lastWife, s.members.findIndex((x) => x.relation === 'head')) + 1 : s.members.length
+    return { ...s, members: renumberWives([...s.members.slice(0, at), row, ...s.members.slice(at)]) }
   })
   const removeMember = (k) => setState((s) => ({ ...s, members: renumberWives(s.members.filter((m) => m.key !== k)) }))
-  const canAddWife = !!nextWife(members)
+  const relationsFor = relationChoices
   const wifeNames = effMembers.filter((m) => isWife(m.relation) && m.name.trim()).map((m) => firstName(m.name))
   const applicantOptions = effMembers.filter((m) => m.name.trim() && isAdult(m))
   const applicantName = form.applicant === 'other'
@@ -156,6 +165,7 @@ export default function NewFamily() {
         father_status: form.father_status || null,
         father_status_year: form.father_status && form.father_status !== 'present' && form.father_status_year ? Number(form.father_status_year) : null,
         father_status_notes: form.father_status && form.father_status !== 'present' ? form.father_status_notes || null : null,
+        surname: familySurname || null,
         members: rows.map(memberPayload),
       }
       const created = await api.addFamily(body)
@@ -298,25 +308,39 @@ export default function NewFamily() {
                 <h3 id="ff-s3" className="ff-sec-h"><span className="ff-num">3</span>أفراد العائلة</h3>
                 <p className="ff-sec-sub">اسم الأب والأم للأولاد بيتعبّوا من الزوج والزوجة — عدّليهم إذا اختلفوا</p>
               </div>
-              <div className="ff-add-row">
-                <button type="button" className="ff-btn-soft" onClick={() => addMember('son')}>+ ابن</button>
-                <button type="button" className="ff-btn-soft" onClick={() => addMember('daughter')}>+ ابنة</button>
-                {canAddWife && <button type="button" className="ff-btn-soft" onClick={() => addMember('wife')}>+ زوجة</button>}
-                <button type="button" className="ff-btn-soft" onClick={() => addMember('other')}>+ فرد آخر</button>
-              </div>
+              <button type="button" onClick={() => setDrawer({ relation: 'son', n: 0 })}>+ إضافة فرد</button>
             </div>
-            <div className="ff-members">
-              {members.map((m, i) => {
-                const isChild = CHILD_RELATIONS.has(m.relation)
-                return (
-                  <MemberFields key={m.key} idx={i} m={effective(m)}
-                    auto={{ father: isChild && !m.fatherEdited && !!autoFather, mother: isChild && !m.motherEdited && !!autoMother }}
-                    onChange={setMember(m.key)} motherOptions={wifeNames}
-                    onRemove={m.relation === 'head' ? null : () => removeMember(m.key)}
-                    error={err && err.index === i ? err.message : null} />
-                )
-              })}
+            <div className="mc-grid">
+              {members.map((m, i) => (
+                <MemberCard key={m.key} m={effective(m)} empty={!m.name.trim()}
+                  error={err && err.index === i ? err.message : null}
+                  onClick={() => setDrawer({ key: m.key })} />
+              ))}
+              <button type="button" className="mc mc-add" onClick={() => setDrawer({ relation: 'son', n: 0 })}>
+                <span className="mc-add-t">+ إضافة فرد</span><span className="mc-add-s">ابن، ابنة، زوجة، أب، أم…</span>
+              </button>
             </div>
+            {drawer && (() => {
+              const cur = drawer.key ? members.find((x) => x.key === drawer.key) : null
+              const idx = cur ? members.indexOf(cur) : -1
+              const initial = cur ? effective(cur) : blankMember(drawer.relation)
+              const others = members.filter((x) => x.key !== drawer.key)
+              const relations = !cur ? relationsFor(others, null)
+                : cur.relation === 'head' ? [] : relationsFor(others, cur.relation)
+              return (
+                <MemberDrawer key={drawer.key || `new-${drawer.n}`} initial={{ ...initial, fatherEdited: cur?.fatherEdited, motherEdited: cur?.motherEdited }}
+                  mode={cur ? 'edit' : 'add'} familyLabel={drawer.saved?.length ? <span className="md-saved">✓ انضاف: {drawer.saved.join('، ')}</span> : 'ملف جديد'}
+                  parents={{ father: autoFather, mother: autoMother }} surname={familySurname} motherOptions={wifeNames} relations={relations}
+                  error={cur && err && err.index === idx ? err.message : null}
+                  onRemove={cur && cur.relation !== 'head' ? () => { removeMember(cur.key); setDrawer(null) } : null}
+                  onCancel={() => setDrawer(null)}
+                  onSave={(m, { again }) => {
+                    putMember(cur?.key, m)
+                    if (err && err.index === idx) setErr(null)
+                    setDrawer(again ? { relation: isWife(m.relation) ? 'son' : m.relation, n: (drawer.n || 0) + 1, saved: [...(drawer.saved || []), firstName(m.name)] } : null)
+                  }} />
+              )
+            })()}
           </section>
 
           <section className="card ff-cta" aria-labelledby="ff-s5">
