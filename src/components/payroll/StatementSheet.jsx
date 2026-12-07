@@ -1,6 +1,6 @@
 import { fmtMoney, fmtDay } from '../../api.js'
 import { procSummary } from './proc-summary.js'
-import { workedDays, procOnlyOfNote } from '../../pay-parts.js'
+import { workedDays, procOnlyOfNote, unpaidDayLabel } from '../../pay-parts.js'
 
 // ═══ ورقة كشف أجور الدكتور — A4 ═══
 // مكوّنٌ واحد للشاشة والـ PDF (payroll-pdf.js يصوّره): ألوانٌ ثابتة فاتحة لا رموز السمة — الورقة تُطبع
@@ -128,14 +128,14 @@ export default function StatementSheet({ st, printedAt, layout }) {
 
       {st.shifts.length > 0 && (
         <>
-          <h2 className="pay-h2" data-unit>أيام الدوام ({n(workedDays(d.attendance))} يوم · {hm(d.attendance.minutes)} ساعة{d.attendance.procOnlyDays > 0 ? ` · ${procOnlyOfNote(d.attendance.procOnlyDays)}` : ''})</h2>
+          <h2 className="pay-h2" data-unit>أيام الدوام ({n(workedDays(d.attendance))} يوم · {hm(d.attendance.minutes)} ساعة{d.attendance.procOnlyDays > 0 ? ` · ${procOnlyOfNote(d.attendance.procOnlyDays, d.attendance.campaignDays)}` : ''})</h2>
           <table className="pay-table pay-shifts">
             <thead><tr data-unit><th>التاريخ</th><th>الوصول</th><th>الانصراف</th><th>الساعات</th></tr></thead>
             <tbody>
               {st.shifts.map((s, i) => (
                 <tr key={i} data-unit><td className="pay-date">{day(s.date)}</td><td>{s.arrived}</td>
                   <td>{s.departed || (s.procOnly ? '—' : 'لم يُسجَّل')}</td>
-                  <td>{s.procOnly ? 'إجراءات فقط — لا تُحسب' : hm(s.minutes)}</td></tr>
+                  <td>{s.procOnly ? `${unpaidDayLabel(s.campaign)} — لا تُحسب` : hm(s.minutes)}</td></tr>
               ))}
             </tbody>
           </table>

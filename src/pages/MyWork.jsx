@@ -228,7 +228,7 @@ function DutyCard({ punct, sal, mode, from, to }) {
                     {t?.minutes != null && <>، {fmtDuration(t.minutes)}</>}
                   </>}
                   {/* يوم «إجراءات فقط» (2026-11-30): علّمته المشرفة — حصّته من الإجراءات وحدها */}
-                  {t?.procOnly && <span className="dd-day-po">{' · '}إجراءات فقط — بلا يومية ولا ساعات</span>}
+                  {t?.procOnly && <span className="dd-day-po">{' · '}{t.campaign ? `حملة «${t.campaign}»` : 'إجراءات فقط'} — بلا يومية ولا ساعات</span>}
                 </div>
               </li>
             )

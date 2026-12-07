@@ -8,7 +8,7 @@ import { PeriodBar } from './DoctorAccounts.jsx'
 import ProcedureEarnings from './ProcedureEarnings.jsx'
 import { matchesAr } from '../arabic-search.js'
 import { procSummary } from '../components/payroll/proc-summary.js'
-import { workedDays, procOnlyOfNote } from '../pay-parts.js'
+import { workedDays, procOnlyOfNote, unpaidDayLabel } from '../pay-parts.js'
 
 // ═══ الرواتب والأجور (طلب المستخدم 2026-11-18) ═══
 // «صفحة مالية مخصّصة: رواتب الدكتور وأجوره وأجوره من الإجراءات» — و«المستحقات» خرجت من صفحة الإجراءات
@@ -80,7 +80,7 @@ function StatementBody({ st }) {
           <span className="dr-stat-lbl">الدوام</span>
           <strong className="dr-stat-val">{n(workedDays(d.attendance))} يوم</strong>
           <span className="dr-stat-sub">{d.attendance.minutes ? `${hm(d.attendance.minutes)} ساعة` : 'لا ساعات مسجّلة'}
-            {d.attendance.procOnlyDays > 0 && <> · {procOnlyOfNote(d.attendance.procOnlyDays)}</>}</span>
+            {d.attendance.procOnlyDays > 0 && <> · {procOnlyOfNote(d.attendance.procOnlyDays, d.attendance.campaignDays)}</>}</span>
         </div>
         <div className="dr-stat">
           <span className="dr-stat-lbl">المرضى</span>
@@ -153,14 +153,14 @@ function StatementBody({ st }) {
 
       {st.shifts.length > 0 && (
         <section className="card pr-section">
-          <h3>أيام الدوام ({n(workedDays(d.attendance))}{d.attendance.procOnlyDays > 0 ? ` · ${procOnlyOfNote(d.attendance.procOnlyDays)}` : ''})</h3>
+          <h3>أيام الدوام ({n(workedDays(d.attendance))}{d.attendance.procOnlyDays > 0 ? ` · ${procOnlyOfNote(d.attendance.procOnlyDays, d.attendance.campaignDays)}` : ''})</h3>
           <table className="rtable pr-table">
             <thead><tr><th>التاريخ</th><th>الوصول</th><th>الانصراف</th><th className="num">الساعات</th></tr></thead>
             <tbody>
               {st.shifts.map((x, i) => (
                 <tr key={i} className={x.procOnly ? 'pr-proc-only' : undefined}>
                   <td className="rt-title">{dayOf(x.date)}
-                    {x.procOnly && <span className="pr-po-tag" title="علّمته المشرفة من «الدكاترة والاعتذارات»">إجراءات فقط</span>}</td>
+                    {x.procOnly && <span className="pr-po-tag" title={x.campaign ? 'الدكتور متبرّع بالحملة — الحملة تحذف اليومية والساعات' : 'علّمته المشرفة من «الدكاترة والاعتذارات»'}>{unpaidDayLabel(x.campaign)}</span>}</td>
                   <td data-label="الوصول">{x.arrived}</td>
                   <td data-label="الانصراف">{x.departed || <span className="muted">{x.procOnly ? '—' : 'لم يُسجَّل'}</span>}</td>
                   <td data-label="الساعات" className="num">{x.procOnly ? <span className="muted">بلا يومية ولا ساعات</span> : x.minutes === null ? '—' : hm(x.minutes)}</td>
@@ -419,7 +419,7 @@ function StatementsTab({ showToast, dayOnly = false }) {
                         <td data-label="الدوام">{workedDays(d.attendance) > 0
                           ? <>{n(workedDays(d.attendance))} {workedDays(d.attendance) === 1 ? 'يوم' : 'أيام'}{d.attendance.minutes > 0 && <span className="muted"> · {hm(d.attendance.minutes)}</span>}</>
                           : <span className="muted">—</span>}
-                          {d.attendance.procOnlyDays > 0 && <small className="pr-po-note">{procOnlyOfNote(d.attendance.procOnlyDays)}</small>}</td>
+                          {d.attendance.procOnlyDays > 0 && <small className="pr-po-note">{procOnlyOfNote(d.attendance.procOnlyDays, d.attendance.campaignDays)}</small>}</td>
                         <td data-label="المرضى" className="num">{n(d.patients)}</td>
                         <td data-label="الإجراءات" className="num">{d.procedures ? n(d.procedures) : <span className="muted">—</span>}</td>
                         <td data-label="المستحقّ" className="num pr-due">{d.payableNoHours != null

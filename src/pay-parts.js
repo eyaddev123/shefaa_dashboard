@@ -89,9 +89,19 @@ export function accountLines(src, q) {
 // ═══ يوم «إجراءات فقط» (2026-11-30): حضر الطبيب للإجراءات وحدها ⇒ لا يومية ولا ساعات لذلك اليوم ═══
 /** «يوم واحد»، «يومان»، «3 أيام»، «11 يوماً» — كـ procOnlyDaysText في الخادم */
 export const daysCountAr = (k) => (k === 1 ? 'يوم واحد' : k === 2 ? 'يومان' : k <= 10 ? `${k} أيام` : `${k} يوماً`)
-/** «+ يومان إجراءات فقط» أو '' */
-export const procOnlyNote = (k) => (k > 0 ? `+ ${daysCountAr(k)} إجراءات فقط` : '')
+// ويوم حملةٍ تبرّع فيها الدكتور مثله (2026-12-06: «الحملة بتحذف اليوم مع اليومية مع الساعات»):
+// procOnlyDays يشمل أيام الحملة، وcampaignDays عددها منها — كـ unpaidDayParts في الخادم
+const unpaidParts = (k, camp = 0) => {
+  const c = Math.min(Number(camp) || 0, k), p = k - c
+  return [...(p > 0 ? [[p, 'إجراءات فقط']] : []), ...(c > 0 ? [[c, 'حملة متبرَّع بها']] : [])]
+}
+/** «+ يومان إجراءات فقط» / «+ يوم واحد حملة متبرَّع بها» أو '' */
+export const procOnlyNote = (k, camp = 0) => (k > 0
+  ? `+ ${unpaidParts(k, camp).map(([n, w]) => `${daysCountAr(n)} ${w}`).join(' و')}` : '')
+/** وسم يومٍ واحد: «حملة «عيد التحرير»» أو «إجراءات فقط» */
+export const unpaidDayLabel = (campaign) => (campaign ? `حملة «${campaign}» متبرَّع بها` : 'إجراءات فقط')
 /** أيام الحضور كلّها: المحسوبة (days) + «إجراءات فقط» — «داوم 3 أيام» لا «يومان» (طلب المستخدم 2026-11-30) */
 export const workedDays = (a) => (a?.days || 0) + (a?.procOnlyDays || 0)
 /** «منها يوم إجراءات فقط» / «منها يومان إجراءات فقط» / «منها 3 أيام إجراءات فقط» أو '' */
-export const procOnlyOfNote = (k) => (k > 0 ? `منها ${k === 1 ? 'يوم' : daysCountAr(k)} إجراءات فقط` : '')
+export const procOnlyOfNote = (k, camp = 0) => (k > 0
+  ? `منها ${unpaidParts(k, camp).map(([n, w], i) => `${i === 0 && n === 1 ? 'يوم' : daysCountAr(n)} ${w}`).join(' و')}` : '')

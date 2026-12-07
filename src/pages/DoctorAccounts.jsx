@@ -227,6 +227,7 @@ function Summary({ data, active }) {
   const appt = active.filter((d) => d.p?.appointmentsBased).length
   const days = active.reduce((s, d) => s + workedDays(d.attendance), 0)
   const procOnly = active.reduce((s, d) => s + (d.attendance.procOnlyDays || 0), 0)
+  const campDays = active.reduce((s, d) => s + (d.attendance.campaignDays || 0), 0)
   const minutes = active.reduce((s, d) => s + d.attendance.minutes, 0)
   const present = active.filter((d) => workedDays(d.attendance) > 0).length
   return (
@@ -235,7 +236,7 @@ function Summary({ data, active }) {
         <span className="dr-stat-lbl">الحضور</span>
         <strong className="dr-stat-val">{days ? daysText(days) : '—'}</strong>
         <span className="dr-stat-sub" title={minutes ? clockTitle(minutes) : undefined}>{minutes ? `${hoursText(minutes)} عمل` : 'لا ساعات مسجّلة'}
-          {procOnly > 0 && <> · {procOnlyOfNote(procOnly)}</>}</span>
+          {procOnly > 0 && <> · {procOnlyOfNote(procOnly, campDays)}</>}</span>
         {present > 0 && <span className="dr-stat-foot">حضر {present === 1 ? 'دكتورٌ واحد' : present === 2 ? 'دكتوران' : `${fmtNum(present)} ${present <= 10 ? 'دكاترة' : 'دكتوراً'}`}</span>}
       </div>
       <div className="dr-stat">
@@ -344,7 +345,7 @@ function DoctorCard({ d, share, link }) {
           <span className="dr-fig-lbl">الحضور</span>
           <strong>{workedDays(a) ? daysText(workedDays(a)) : '—'}</strong>
           <span className="dr-fig-sub" title={a.minutes ? clockTitle(a.minutes) : undefined}>{a.minutes ? hoursText(a.minutes) : workedDays(a) ? 'بلا ساعات' : 'لم يحضر'}
-            {a.procOnlyDays > 0 && <> · {procOnlyOfNote(a.procOnlyDays)}</>}</span>
+            {a.procOnlyDays > 0 && <> · {procOnlyOfNote(a.procOnlyDays, a.campaignDays)}</>}</span>
         </div>
         <div className="dr-fig">
           <span className="dr-fig-lbl">المرضى</span>

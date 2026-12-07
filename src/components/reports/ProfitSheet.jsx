@@ -122,7 +122,8 @@ export default function ProfitSheet({ data, rows, printedAt }) {
             <ul>
               {donors.map((d) => (
                 <li key={`${d.campaign}-${d.doctorId}`}>
-                  {d.doctor} — {n(d.patients)} {d.patients === 1 ? 'مريض' : 'مرضى'} في «{d.campaign}»
+                  {d.doctor} — {[d.patients ? `${n(d.patients)} ${d.patients === 1 ? 'مريض' : 'مرضى'}` : null,
+                    d.days ? (d.days === 1 ? 'يوم دوام' : `${n(d.days)} أيام دوام`) : null].filter(Boolean).join(' و')} في «{d.campaign}»
                   {d.donated > 0 ? <> ({n(d.donated)} ل.س)</> : null}
                 </li>
               ))}

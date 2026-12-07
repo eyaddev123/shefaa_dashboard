@@ -72,10 +72,11 @@ export function pastPaidText(list) {
   if (!list?.length) return null
   return list.map((p) => {
     const when = `${patientsText(p.patients)} حضروا ${p.days.map(dayShort).join('، ')}`
-    if (!p.amount) return `${p.doctor_name}: ${when} — أجره ليس بعدد المرضى، فحسابه لا يتغيّر.`
+    if (!p.amount) return `${p.doctor_name}: ${when} — حسابه لا يتغيّر.`
+    // المبلغ = سعر مرضاه + يومية تلك الأيام وساعاتها (الحملة تحذف اليوم — 2026-12-06)
     return p.volunteer
-      ? `${p.doctor_name}: ${when}. إذا كان قبض حقّه عنهم، فقد أخذ ${fmtNum(p.amount)} ل.س زيادة.`
-      : `${p.doctor_name}: ${when}. إذا كان انحاسب بدونهم، فله ${fmtNum(-p.amount)} ل.س.`
+      ? `${p.doctor_name}: ${when}. إذا كان قبض عن تلك الأيام، فقد أخذ ${fmtNum(p.amount)} ل.س زيادة.`
+      : `${p.doctor_name}: ${when}. إذا كان انحاسب بدونها، فله ${fmtNum(-p.amount)} ل.س.`
   }).join('\n\n')
 }
 

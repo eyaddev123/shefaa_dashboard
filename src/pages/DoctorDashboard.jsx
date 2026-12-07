@@ -46,7 +46,7 @@ function FinanceCard({ f }) {
           <div className="label">الراتب</div>
           <div className="value">{f.salary === null ? '—' : <Money value={f.salary} />}</div>
           <div className="pn-sub">{salaryNote}
-            {a.procOnlyDays > 0 && <><br /><span className="dd-day-po">{procOnlyNote(a.procOnlyDays)} — بلا يومية ولا ساعات</span></>}</div>
+            {a.procOnlyDays > 0 && <><br /><span className="dd-day-po">{procOnlyNote(a.procOnlyDays, a.campaignDays)} — بلا يومية ولا ساعات</span></>}</div>
         </div>
         {f.diff === null ? (
           <div className="tile"><div className="label">الربح / الخسارة</div><div className="value">—</div>
@@ -89,7 +89,7 @@ function DayAccounts({ days, f }) {
             <button type="button" className="dd-day-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : d.date)}>
               <span className="dd-day-date">{dayName(d.date)}</span>
               <span title={a.minutes ? clockTitle(a.minutes) : undefined}>
-                {a.procOnlyDays ? <span className="dd-day-po">إجراءات فقط</span>
+                {a.procOnlyDays ? <span className="dd-day-po">{a.campaignDays ? 'يوم حملة' : 'إجراءات فقط'}</span>
                   : a.days ? (a.minutes ? `${fmtClock(a.minutes)} ساعة` : a.onDuty ? 'في الدوام' : 'بلا انصراف') : '—'}</span>
               <span>{d.patients ? fmtNum(d.patients) : '—'}</span>
               <span>{d.procedures || d.ironCount ? fmtNum(d.procedures + d.ironCount) : '—'}</span>
@@ -98,8 +98,8 @@ function DayAccounts({ days, f }) {
             {isOpen && (
               <div className="dd-day-body">
                 <ul className="dr-due-lines">
-                  {a.procOnlyDays > 0 && <li className="is-muted"><span className="dr-due-k">إجراءات فقط</span>
-                    <span className="dr-due-q">علّمته المشرفة — بلا يومية ولا ساعات لهذا اليوم</span><b>—</b></li>}
+                  {a.procOnlyDays > 0 && <li className="is-muted"><span className="dr-due-k">{a.campaignDays ? 'يوم حملة' : 'إجراءات فقط'}</span>
+                    <span className="dr-due-q">{a.campaignDays ? 'متبرّع بالحملة' : 'علّمته المشرفة'} — بلا يومية ولا ساعات لهذا اليوم</span><b>—</b></li>}
                   {f.noPay && <li className="is-muted"><span className="dr-due-k">الراتب</span><span className="dr-due-q">لم يُضبط بعد</span><b>—</b></li>}
                   {!partsOf(f) && f.payKind === 'fixed' && <li className="is-muted"><span className="dr-due-k">راتب شهري ثابت</span>
                     <span className="dr-due-q">لا يُقسَم على الأيام</span><b>—</b></li>}

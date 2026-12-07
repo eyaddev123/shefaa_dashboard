@@ -109,7 +109,7 @@ export default function DoctorTimesCard({ doctorId, period, from, to, canFix, on
               <tbody>
                 {shown.sessions.map((s) => {
                   // يوم «إجراءات فقط» (2026-11-30): لا يومية ولا ساعات ⇒ لا تنبيه انصراف، والشارة تقول ذلك
-                  const st = s.proc_only && s.state !== 'on_duty' ? ['blue', 'إجراءات فقط — لا تُحسب ساعاته'] : STATE[s.state]
+                  const st = s.proc_only && s.state !== 'on_duty' ? ['blue', s.campaign ? `حملة «${s.campaign}» متبرَّع بها — لا تُحسب ساعاته` : 'إجراءات فقط — لا تُحسب ساعاته'] : STATE[s.state]
                   return (
                     <tr key={s.id} className={s.state === 'no_departure' && !s.proc_only ? 'dt-row-warn' : undefined}>
                       <td className="rt-title" dir="ltr">{s.date}</td>
