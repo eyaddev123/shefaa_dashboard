@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import FamilyCombobox from '../components/FamilyCombobox.jsx'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, AID_TYPES, PARTY_KINDS, RELATIONS, SERVICE_UNITS, fmtMoney } from '../api.js'
+import { api, AID_TYPES, PARTY_KINDS, RELATIONS, fmtMoney } from '../api.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
 import DiscountInput from '../components/DiscountInput.jsx'
 import PhoneCapture from '../components/PhoneCapture.jsx'
 import { useRole } from '../RoleContext.jsx'
-import useDraft, { fmtDraftTime } from '../useDraft.js'
+import { fmtDraftTime } from '../useDraft.js'
+import useServerDraft from '../useServerDraft.js'
 
 // صفحة تقديم طلب مساعدة جديد — يدعم ?family=<id> للقدوم من صفحة العائلة
 // ونفسها «تعديل الطلب» على /requests/:id/edit: معبّاة من الطلب، العيلة مقفلة، بلا مسودة،
@@ -28,21 +29,15 @@ export default function NewRequest() {
   const [selected, setSelected] = useState([])
   const [aidType, setAidType] = useState('treatment')
   const [description, setDescription] = useState('')
-  const [files, setFiles] = useState([])
-  // صور الموبايل (QR): الجلسة تبقى طول النموذج، وصورها تصير مرفقات لما ينحفظ الطلب
-  const [capture, setCapture] = useState(null)        // { id }
-  const [captured, setCaptured] = useState([])
+  // ملفات الطلب (كمبيوتر أو موبايل) بتنرفع فوراً لسلّة المسودة على الخادم — ما عاد تستنّى التقديم
   const [capturing, setCapturing] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   const fileInput = useRef(null)
-  // الكلفة المتوقعة من الكتالوج
-  const [catalog, setCatalog] = useState({ diseases: [], services: [] })
-  const [diseaseId, setDiseaseId] = useState('')
-  const [serviceId, setServiceId] = useState('')
-  const [quantity, setQuantity] = useState(1)
+  // الكلفة المتوقعة: بتنكتب باليد من ورقة المشفى. المرض والخدمة والكمية انشالوا من النموذج
+  // (2026-12-09، ما حدا كان يعبّيهن والكتالوج فاضي) — الطلبات القديمة بتحتفظ بقيمها.
   const [expectedCost, setExpectedCost] = useState('')
-  const [costTouched, setCostTouched] = useState(false)
   // حسم الطبيب (اختياري): من ورقة التسعيرة — المجلس يقدر يضيفه أو يعدّله عند القرار
   const [discount, setDiscount] = useState('')
   // الجهة المقترحة: المريض غالباً جاء من المشفى ومعه السعر — تُثبَّت بعد القرار
@@ -51,8 +46,8 @@ export default function NewRequest() {
   const [addingParty, setAddingParty] = useState(false)
   const loadParties = () => api.parties().then((d) => setParties(d.parties)).catch(() => {})
 
-  useEffect(() => { api.catalog().then(setCatalog); loadParties() }, [])
-  // تعديل: نعبّي النموذج من الطلب. الكلفة «ملموسة» كي لا يكتب فوقها سعر الكتالوج.
+  useEffect(() => { loadParties() }, [])
+  // تعديل: نعبّي النموذج من الطلب
   useEffect(() => {
     if (!editing) return
     api.request(editId).then((r) => {
@@ -62,10 +57,7 @@ export default function NewRequest() {
       setSelected(r.beneficiaries.map((b) => b.id))
       setAidType(r.aid_type)
       setDescription(r.description || '')
-      setServiceId(r.service_id ? String(r.service_id) : '')
-      setQuantity(r.quantity || 1)
       setExpectedCost(r.expected_cost != null ? String(Number(r.expected_cost)) : '')
-      setCostTouched(true)
       setPartyId(r.party_id ? String(r.party_id) : '')
       setDiscount(r.provider_discount != null ? String(Number(r.provider_discount)) : '')
     }).catch((e) => setErr(e.message))
@@ -80,28 +72,30 @@ export default function NewRequest() {
     else { setMembers([]); setFamilyObj(null) }
   }, [familyId])
 
-  // حفظ تلقائي للمسودة (الملفات لا تُحفظ — يعاد إرفاقها عند الاستعادة)
+  // مسودة على الخادم (request-drafts، 2026-12-09): بتنحفظ أوّل بأوّل مع ملفاتها، لصاحبتها بس،
+  // وبتلاقيها بقائمة الطلبات تحت «مسوداتي». كانت بالمتصفح وبلا ملفات فراحت أوراق 2026-12-07.
   const draftState = useMemo(
-    () => ({ familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched, partyId, discount }),
-    [familyId, selected, aidType, description, diseaseId, serviceId, quantity, expectedCost, costTouched, partyId, discount])
-  const { savedAt, restored, clearDraft } = useDraft(
-    editing ? null : 'draft:new-request',
-    draftState,
-    (d) => {
-      setFamilyId(d.familyId || '')
+    () => ({ familyId, selected, aidType, description, expectedCost, partyId, discount }),
+    [familyId, selected, aidType, description, expectedCost, partyId, discount])
+  const draft = useServerDraft({
+    enabled: !editing && role === 'officer',
+    draftId: params.get('draft'),
+    state: draftState,
+    familyId,
+    apply: (d) => {
+      setFamilyId(d.familyId ? String(d.familyId) : '')
       setSelected(d.selected || [])
       setAidType(d.aidType || 'treatment')
       setDescription(d.description || '')
-      setDiseaseId(d.diseaseId || '')
-      setServiceId(d.serviceId || '')
-      setQuantity(d.quantity || 1)
       setExpectedCost(d.expectedCost || '')
-      setCostTouched(d.costTouched || false)
       setPartyId(d.partyId || '')
       setDiscount(d.discount || '')
     },
-    (s) => !s.familyId && !s.description.trim() && s.selected.length === 0,
-  )
+    // العيلة لحالها ما بتعمل مسودة (فتح «طلب جديد» من صفحة العيلة وتركه) — الوصف أو مستفيد أو ملف بيعمل
+    isEmpty: (st, n) => !st.description.trim() && st.selected.length === 0 && n === 0,
+    onUrl: (id) => navigate(id ? `/requests/new?draft=${id}` : '/requests/new', { replace: true }),
+  })
+  const draftFiles = draft.files
 
   // اختيار عائلة مختلفة يُفرغ المستفيدين المحددين (وليس عند استعادة المسودة)
   const prevFamily = useRef(familyId)
@@ -110,16 +104,6 @@ export default function NewRequest() {
     prevFamily.current = familyId
   }, [familyId])
 
-  const visibleServices = useMemo(
-    () => catalog.services.filter((s) => (s.is_active || String(s.id) === serviceId) && (!diseaseId || String(s.disease_id) === diseaseId)),
-    [catalog.services, diseaseId, serviceId])
-  const service = catalog.services.find((s) => String(s.id) === serviceId)
-
-  // سعر × كمية تلقائياً ما لم يعدّل الموظف الكلفة يدوياً
-  useEffect(() => {
-    if (!costTouched)
-      setExpectedCost(service ? String(Number(service.unit_price) * (Number(quantity) || 1)) : '')
-  }, [service, quantity, costTouched])
 
   if (role !== 'officer') {
     return (
@@ -145,14 +129,18 @@ export default function NewRequest() {
   const toggle = (id) =>
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
 
-  const addFiles = (e) => {
-    // نلتقط الملفات فوراً: FileList حيّ ومرتبط بالحقل، وتفريغ الحقل أدناه
-    // يُفرغه قبل أن تنفّذ React دالة التحديث المؤجّلة
+  const addFiles = async (e) => {
+    // نلتقط الملفات فوراً: FileList حيّ ومرتبط بالحقل، وتفريغ الحقل أدناه يُفرغه
     const picked = Array.from(e.target.files || [])
-    setFiles((f) => [...f, ...picked])
     e.target.value = ''
+    if (!picked.length) return
+    setErr(null); setUploading(true)
+    try { await draft.upload(picked) } catch (x) { setErr(x.message) } finally { setUploading(false) }
   }
-  const removeFile = (i) => setFiles((f) => f.filter((_, idx) => idx !== i))
+  const removeFile = async (f) => {
+    setErr(null)
+    try { await draft.removeFile(f) } catch (x) { setErr(x.message) }
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -161,8 +149,9 @@ export default function NewRequest() {
       try {
         await api.updateRequest(editId, {
           aid_type: aidType, description, beneficiary_ids: selected,
-          service_id: serviceId ? Number(serviceId) : null,
-          quantity: Number(quantity) || 1,
+          // الخدمة والكمية ما عاد بالنموذج: منرجّع القديمة متل ما هي كي ما تنمسح
+          service_id: orig?.service_id ?? null,
+          quantity: orig?.quantity || 1,
           expected_cost: expectedCost === '' ? null : Number(expectedCost),
           party_id: partyId ? Number(partyId) : null,
           provider_discount: Number(discount) > 0 ? Number(discount) : null,
@@ -173,63 +162,77 @@ export default function NewRequest() {
       return
     }
     try {
+      draft.pause()
+      const draftId = await draft.flush()
       const created = await api.addRequest({
         family_id: Number(familyId),
         aid_type: aidType,
         description,
         beneficiary_ids: selected,
-        ...(serviceId ? { service_id: Number(serviceId) } : {}),
-        quantity: Number(quantity) || 1,
         ...(expectedCost ? { expected_cost: Number(expectedCost) } : {}),
         ...(partyId ? { party_id: Number(partyId) } : {}),
         ...(Number(discount) > 0 ? { provider_discount: Number(discount) } : {}),
-        ...(capture?.id && captured.length ? { capture_session_id: capture.id } : {}),
-      }, files)
-      clearDraft()
+        ...(draftId ? { draft_id: draftId } : {}),
+      }, [])
+      draft.forget()
       navigate(`/requests/${created.id}`)
-    } catch (e) { setErr(e.message); setBusy(false) }
+    } catch (e) { draft.resume(); setErr(e.message); setBusy(false) }
   }
+
+  // الخطوات: مكتملة ⇒ ✓ بدل الرقم، والملخّص الجانبي بيقول شو ناقص قبل التقديم
+  const people = members.filter((m) => selected.includes(m.id))
+  const discountBad = Number(discount) > 0 && !(Number(discount) <= Number(expectedCost))
+  const steps = {
+    who: !!familyId && selected.length > 0,
+    what: !!description.trim(),
+    cost: Number(expectedCost) > 0,
+    files: !editing && draftFiles.length > 0,
+  }
+  const missing = [
+    !familyId && 'اختيار العائلة',
+    familyId && selected.length === 0 && 'مستفيد واحد على الأقل',
+    !description.trim() && 'وصف الطلب',
+    discountBad && 'الحسم أكبر من الكلفة',
+    editing && !reason.trim() && 'سبب التعديل',
+  ].filter(Boolean)
+  const canSubmit = !busy && missing.length === 0
+  const net = Number(expectedCost) > 0 ? Number(expectedCost) - (Number(discount) > 0 ? Number(discount) : 0) : null
 
   return (
     <>
-      {editing ? (
-        <>
-          <h2>تعديل الطلب {orig.id} — ملف {orig.file_number}</h2>
+      <div className="nr-head">
+        <div>
+          <Link className="nr-back" to={editing ? `/requests/${editId}` : '/requests'}>→ {editing ? `الطلب ${orig.id}` : 'الطلبات'}</Link>
+          <h2>{editing ? <>تعديل الطلب <span className="num">{orig.id}</span></> : 'طلب مساعدة جديد'}</h2>
           <p className="subtitle">
-            <Link className="plain" to={`/requests/${editId}`}>← رجوع للطلب بلا حفظ</Link>
-            {' · '}صحّحي اللي غلط واكتبي السبب تحت — كل تعديل بينكتب بسجلّ الطلب
+            {editing ? 'صحّحي ما يلزم واكتبي سبب التعديل — كل تعديل يُسجَّل في سجلّ الطلب'
+              : 'يُحفظ تلقائياً كمسودة مع أوراقه — إن خرجتِ تجدينه في «مسوداتي» بصفحة الطلبات'}
           </p>
-        </>
-      ) : (
-        <>
-          <h2>تقديم طلب مساعدة جديد</h2>
-          <p className="subtitle">
-            <Link className="plain" to="/requests">← عودة إلى الطلبات</Link>
-            {' · '}يُحفظ النموذج تلقائياً كمسودة — الرجوع بالخطأ لا يُضيع شيئاً
-          </p>
-        </>
-      )}
+        </div>
+        {!editing && <DraftStatus draft={draft} />}
+      </div>
 
-      {restored && (
+      {draft.missing && (
+        <div className="draft-bar rd-missing">
+          هذه المسودة غير موجودة — ربّما قُدِّمت أو حُذفت.
+          <button type="button" onClick={() => navigate('/requests')}>العودة إلى الطلبات</button>
+        </div>
+      )}
+      {draft.restored && (
         <div className="draft-bar">
-          📝 استُعيدت مسودة محفوظة تلقائياً {savedAt && `(آخر حفظ ${fmtDraftTime(savedAt)})`} — لم يضِع شيء.
-          {files.length === 0 && ' أعد إرفاق الملفات إن وُجدت (لا تُحفظ في المسودة).'}
-          <button type="button" onClick={() => { clearDraft(); navigate(0) }}>تجاهل المسودة والبدء من جديد</button>
+          📝 أكملي من حيث توقّفتِ — المسودة محفوظة {draft.savedAt && `(آخر حفظ ${fmtDraftTime(draft.savedAt)})`}
+          {draftFiles.length > 0 && ` ومعها ${draftFiles.length} ${draftFiles.length === 1 ? 'ملف' : 'ملفات'}`}.
         </div>
       )}
 
-      <form onSubmit={submit}>
-        {/* 1 — بيانات الطلب */}
-        <div className="card">
-          <h3 style={{ justifyContent: 'space-between' }}>
-            1 · بيانات الطلب
-            {savedAt && !restored && <span className="draft-saved">يُحفظ تلقائياً ✓ {fmtDraftTime(savedAt)}</span>}
-          </h3>
-          <div className="inline" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-            <div className="field" style={{ minWidth: 280 }}>
-              <label>العائلة (الملف)</label>
+      <form onSubmit={submit} className="nr-grid">
+        <div className="nr-main">
+          {/* 1 — العائلة والمستفيدون */}
+          <Step n={1} done={steps.who} title="العائلة والمستفيدون" hint={editing ? 'العائلة ثابتة بالتعديل — يمكن تغيير المستفيدين' : 'اختاري ملف العائلة، ثمّ من يخصّه الطلب من أفرادها'}>
+            <div className="field nr-family">
+              <label>العائلة</label>
               {editing ? (
-                <div className="er-family" title="العيلة ما بتتغيّر بالتعديل — إذا الطلب على ملف غلط، ألغيه وقدّميه عالملف الصح">
+                <div className="er-family" title="العائلة لا تتغيّر بالتعديل — إن كان الطلب على ملف خاطئ فألغيه وقدّميه على الملف الصحيح">
                   ملف {orig.file_number} — {orig.head_name} <span>🔒</span>
                 </div>
               ) : (
@@ -237,162 +240,202 @@ export default function NewRequest() {
                   onChange={(fam) => { setFamilyObj(fam); setFamilyId(fam ? String(fam.id) : ''); setSelected([]) }} />
               )}
             </div>
-            <div className="field">
-              <label>نوع المساعدة</label>
-              <select value={aidType} onChange={(e) => setAidType(e.target.value)}>
-                {Object.entries(AID_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            </div>
-            <div className="field" style={{ flex: 1, minWidth: 280 }}>
-              <label>وصف الطلب</label>
-              <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
-                        placeholder="المريض مصاب بـ… / أرجو مساعدتي في…" required />
-            </div>
-          </div>
-        </div>
+            {familyId && membersFor !== String(familyId) && <p className="nr-empty">جارٍ تحميل الأفراد…</p>}
+            {familyId && membersFor === String(familyId) && members.length === 0 && <p className="nr-empty">لا أفراد مسجّلين على هذا الملف</p>}
+            {members.length > 0 && (
+              <>
+                <div className="nr-label">المستفيدون <small>— فرد أو أكثر</small></div>
+                <div className="nr-people" role="group" aria-label="المستفيدون">
+                  {members.map((m) => {
+                    const on = selected.includes(m.id)
+                    return (
+                      <label key={m.id} className={`nr-person${on ? ' on' : ''}`}>
+                        <input type="checkbox" checked={on} onChange={() => toggle(m.id)} />
+                        <span className="nr-tick" aria-hidden="true">{on ? '✓' : ''}</span>
+                        <span className="nr-pname">{m.name}</span>
+                        <small>{RELATIONS[m.relation] || m.relation}</small>
+                      </label>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+          </Step>
 
-        {/* 2 — المستفيدون */}
-        <div className="card">
-          <h3>2 · المستفيدون — فرد أو أكثر</h3>
-          {!familyId && <p className="empty">اختر العائلة أولاً لعرض أفرادها</p>}
-          {familyId && membersFor !== String(familyId) && <p className="empty">جارٍ تحميل الأفراد…</p>}
-          {familyId && membersFor === String(familyId) && members.length === 0 && <p className="empty">لا أفراد مسجّلين على هذا الملف</p>}
-          {members.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              {members.map((m) => (
-                <label key={m.id}
-                       style={{
-                         display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 600,
-                         padding: '8px 14px', borderRadius: 10, cursor: 'pointer',
-                         border: `1.5px solid ${selected.includes(m.id) ? 'var(--brand-500)' : 'var(--grid)'}`,
-                         background: selected.includes(m.id) ? 'var(--primary-soft)' : 'transparent',
-                       }}>
-                  <input type="checkbox" style={{ minWidth: 'auto' }}
-                         checked={selected.includes(m.id)} onChange={() => toggle(m.id)} />
-                  {m.name}
-                  <span style={{ color: 'var(--muted)', fontWeight: 500 }}>({RELATIONS[m.relation]})</span>
-                </label>
-              ))}
+          {/* 2 — الطلب */}
+          <Step n={2} done={steps.what} title="ما المطلوب؟" hint="اكتبي الحالة كما في الورقة: المرض، وما يحتاجه المريض">
+            <div className="nr-what">
+              <div className="field">
+                <label htmlFor="np-type">نوع المساعدة</label>
+                <Combobox id="np-type" search={false} value={aidType} onChange={(v) => setAidType(v || 'treatment')}
+                  options={Object.entries(AID_TYPES).map(([k, v]) => ({ value: k, label: v }))} />
+              </div>
+              <div className="field nr-desc">
+                <label htmlFor="np-desc">وصف الطلب</label>
+                <textarea id="np-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
+                          placeholder="مثلاً: فتق إربي يحتاج عملية حسب تقرير الجراح" required />
+              </div>
             </div>
+          </Step>
+
+          {/* 3 — الكلفة والجهة */}
+          <Step n={3} done={steps.cost} title="الكلفة والجهة" hint="الكلفة الكاملة من ورقة المشفى — عليها يُبنى قرار المجلس">
+            <div className="nr-cost">
+              <div className="field">
+                <label htmlFor="np-cost">الكلفة المتوقعة</label>
+                <div className="nr-money">
+                  <input id="np-cost" type="number" min="0" inputMode="numeric" value={expectedCost} placeholder="0"
+                         onChange={(e) => setExpectedCost(e.target.value)} />
+                  <span>ل.س</span>
+                </div>
+                {Number(expectedCost) > 0 && <small className="nr-said">{fmtMoney(expectedCost)}</small>}
+              </div>
+              {/* حسم الطبيب: الكلفة فوق هي الكاملة قبل الحسم */}
+              <DiscountInput id="np-disc" cost={expectedCost} value={discount} onChange={setDiscount}
+                hint="إن حسم الطبيب أو المشفى مبلغاً للجمعية فاكتبيه هنا، وإلا فاتركيه — يستطيع المجلس إضافته." />
+            </div>
+            <div className="nr-party">
+              <div className="field">
+                <label htmlFor="np-party">الجهة التي سيُحوَّل إليها <small>— إن كانت معروفة</small></label>
+                <div className="nr-party-row">
+                  <Combobox id="np-party" value={partyId} onChange={setPartyId} placeholder="لم تُحدَّد بعد"
+                    emptyText="لا جهات بعد — أضيفي واحدة"
+                    options={[{ value: '', label: 'لم تُحدَّد بعد' },
+                      ...parties.filter((p) => p.is_active).sort(byNameAr)
+                        .map((p) => ({ value: String(p.id), label: p.name, meta: PARTY_KINDS[p.kind] }))]} />
+                  <button type="button" className="ghost" onClick={() => setAddingParty(true)}>＋ جهة جديدة</button>
+                </div>
+                <small className="nr-help">مقترحة — تُثبَّت بعد قرار المجلس، ويمكن تغييرها حينها.</small>
+              </div>
+            </div>
+          </Step>
+
+          {/* 4 — الأوراق (بالتعديل: من صفحة الطلب) */}
+          {editing ? (
+            <Step n={4} title="الأوراق">
+              <p className="er-note">الأوراق تُضاف أو تُحذف من صفحة الطلب: افتحي الورقة واضغطي «🗑 مسح».</p>
+            </Step>
+          ) : (
+            <Step n={4} done={steps.files} optional title="الأوراق" hint="تقارير طبية، وصفات، فواتير — كل ورقة تُحفظ مع المسودة لحظة إضافتها">
+              <div className="nr-drop">
+                <button type="button" className="nr-src" disabled={uploading} onClick={() => fileInput.current?.click()}>
+                  <span className="nr-src-ico" aria-hidden="true">📎</span>
+                  <b>{uploading ? 'جارٍ الرفع…' : 'من الكمبيوتر'}</b>
+                  <small>صور أو PDF</small>
+                </button>
+                <input ref={fileInput} type="file" multiple accept="image/*,.pdf" hidden onChange={addFiles} />
+                <button type="button" className="nr-src" disabled={!familyId}
+                        title={familyId ? undefined : 'اختاري العائلة أوّلاً'}
+                        onClick={async () => {
+                          setErr(null)
+                          try { await draft.ensure(); setCapturing(true) } catch (x) { setErr(x.message) }
+                        }}>
+                  <span className="nr-src-ico" aria-hidden="true">📱</span>
+                  <b>تصوير بالموبايل</b>
+                  <small>{familyId ? 'امسحي الرمز بكاميرا الموبايل' : 'بعد اختيار العائلة'}</small>
+                </button>
+              </div>
+              {draftFiles.length > 0 && (
+                <ul className="nr-files">
+                  {draftFiles.map((f) => (
+                    <li key={f.id}>
+                      <span aria-hidden="true">{/\.pdf$/i.test(f.original_name || '') ? '📄' : '🖼'}</span>
+                      <span className="nr-fname" title={f.original_name}>{f.original_name}</span>
+                      <button type="button" onClick={() => removeFile(f)} title="إزالة" aria-label={`إزالة ${f.original_name}`}>×</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Step>
+          )}
+
+          {editing && (
+            <Step n={5} done={!!reason.trim()} title={<>سبب التعديل <span className="er-req">إجباري</span></>} className="er-reason">
+              <textarea id="er-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required
+                placeholder="مثلاً: كُتبت الكلفة خطأً — في ورقة المشفى 450,000 لا 540,000" />
+            </Step>
           )}
         </div>
 
-        {/* 3 — الجهة والكلفة المتوقعة */}
-        <div className="card">
-          <h3>3 · الجهة والكلفة المتوقعة <span style={{ fontWeight: 500, fontSize: 12, color: 'var(--muted)' }}>(الكلفة أساس قرار المجلس وحسابات الخزينة)</span></h3>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end', marginBottom: 12 }}>
-            <div className="field" style={{ minWidth: 280 }}>
-              <label htmlFor="np-party">الجهة التي سيُحوَّل إليها (إن كانت معروفة)</label>
-              <Combobox id="np-party" value={partyId} onChange={setPartyId} placeholder="— لم تُحدَّد بعد —"
-                emptyText="لا جهات بعد — أضف واحدة"
-                options={[{ value: '', label: '— لم تُحدَّد بعد —' },
-                  ...parties.filter((p) => p.is_active).sort(byNameAr)
-                    .map((p) => ({ value: String(p.id), label: p.name, meta: PARTY_KINDS[p.kind] }))]} />
-            </div>
-            <button type="button" className="ghost" style={{ marginBottom: 2 }} onClick={() => setAddingParty(true)}>＋ جهة جديدة</button>
-            <span style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
-              مقترحة — يثبّتها موظف الإدخال بعد قرار المجلس، ويمكن تغييرها حينها.
-            </span>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
-            <div className="field">
-              <label>المرض</label>
-              <select value={diseaseId} onChange={(e) => { setDiseaseId(e.target.value); setServiceId(''); setCostTouched(false) }}>
-                <option value="">— الكل —</option>
-                {catalog.diseases.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-            </div>
-            <div className="field">
-              <label>الخدمة (عملية / دواء / جلسة)</label>
-              <select value={serviceId} onChange={(e) => { setServiceId(e.target.value); setCostTouched(false) }}>
-                <option value="">— بدون خدمة من الكتالوج —</option>
-                {visibleServices.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name} — {fmtMoney(s.unit_price)} / {SERVICE_UNITS[s.unit]}</option>
-                ))}
-              </select>
-            </div>
-            {service && service.unit !== 'once' && (
-              <div className="field">
-                <label>{service.unit === 'month' ? 'عدد الأشهر' : 'عدد الجلسات'}</label>
-                <input type="number" min="1" style={{ width: 110, minWidth: 0 }} value={quantity}
-                       onChange={(e) => { setQuantity(e.target.value); setCostTouched(false) }} />
+        {/* الملخّص: ثابت جنب النموذج، فيه زر التقديم وما ينقص */}
+        <aside className="nr-side">
+          <div className="card nr-sum">
+            <h3>ملخّص الطلب</h3>
+            <dl>
+              <dt>العائلة</dt>
+              <dd>{familyObj ? <>{familyObj.head_name} <small>ملف <span className="num">{familyObj.file_number}</span></small></> : <i>لم تُختر</i>}</dd>
+              <dt>المستفيدون</dt>
+              <dd>{people.length ? people.map((m) => m.name).join('، ') : <i>لم يُحدَّد أحد</i>}</dd>
+              <dt>النوع</dt>
+              <dd>{AID_TYPES[aidType]}</dd>
+              <dt>الكلفة</dt>
+              <dd className="num">{Number(expectedCost) > 0 ? fmtMoney(expectedCost) : <i>لم تُكتب</i>}</dd>
+              {Number(discount) > 0 && <><dt>حسم الطبيب</dt><dd className="num nr-minus">− {fmtMoney(discount)}</dd></>}
+              {net != null && Number(discount) > 0 && !discountBad && <><dt>بعد الحسم</dt><dd className="num nr-net">{fmtMoney(net)}</dd></>}
+              {!editing && <><dt>الأوراق</dt><dd>{draftFiles.length ? `${draftFiles.length} ${draftFiles.length === 1 ? 'ورقة' : draftFiles.length === 2 ? 'ورقتان' : 'أوراق'}` : <i>لا شيء بعد</i>}</dd></>}
+            </dl>
+            {missing.length > 0 && (
+              <div className="nr-missing">
+                <b>{editing ? 'ينقص للحفظ:' : 'ينقص للتقديم:'}</b>
+                <ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul>
               </div>
             )}
-            <div className="field">
-              <label>الكلفة المتوقعة (ل.س) — قابلة للتعديل</label>
-              <input type="number" min="0" value={expectedCost}
-                     onChange={(e) => { setExpectedCost(e.target.value); setCostTouched(true) }} />
-            </div>
-            {expectedCost && <span className="badge blue" style={{ marginBottom: 8 }}>≈ {fmtMoney(expectedCost)}</span>}
-          </div>
-          {/* حسم الطبيب: الكلفة فوق هي الكاملة قبل الحسم */}
-          <DiscountInput id="np-disc" cost={expectedCost} value={discount} onChange={setDiscount}
-            hint="إذا الطبيب أو المشفى حسم شي للجمعية، اكتبيه هون. إذا ما بتعرفي، اتركيه — المجلس بيقدر يضيفه." />
-        </div>
-
-        {/* 4 — المرفقات (بالتعديل: من صفحة الطلب) */}
-        {editing ? (
-          <div className="card">
-            <h3>4 · المرفقات</h3>
-            <p className="er-note">المرفقات بتنزاد أو بتنمسح من صفحة الطلب: افتحي الورقة الغلط واكبسي «🗑 مسح».</p>
-          </div>
-        ) : (
-        <div className="card">
-          <h3>4 · المرفقات — تقارير طبية، وصفات، فواتير</h3>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-            <button type="button" className="ghost" style={{ padding: '8px 16px', fontSize: 13 }}
-                    onClick={() => fileInput.current?.click()}>
-              📎 إضافة ملفات…
+            {err && <p className="error nr-err">{err}</p>}
+            <button type="submit" className="nr-submit" disabled={!canSubmit}>
+              {editing ? (busy ? 'جارٍ الحفظ…' : '✓ حفظ التعديل') : (busy ? 'جارٍ التقديم…' : '✓ تقديم الطلب')}
             </button>
-            <input ref={fileInput} type="file" multiple accept="image/*,.pdf"
-                   style={{ display: 'none' }} onChange={addFiles} />
-            <button type="button" className="ghost" style={{ padding: '8px 16px', fontSize: 13 }}
-                    disabled={!familyId} title={familyId ? undefined : 'اختاري العائلة أوّلاً'}
-                    onClick={() => setCapturing(true)}>
-              📱 صوّري بالموبايل
+            <button type="button" className="ghost nr-leave" onClick={() => navigate(editing ? `/requests/${editId}` : '/requests')}>
+              {editing ? 'رجوع بلا حفظ' : draft.id ? 'خروج — المسودة محفوظة' : 'إلغاء'}
             </button>
-            {captured.map((f, i) => (
-              <span key={`c${f.id}`} className="file-chip">📷 صورة {i + 1} من الموبايل</span>
-            ))}
-            {files.map((f, i) => (
-              <span key={i} className="file-chip">
-                {f.name}
-                <button type="button" onClick={() => removeFile(i)} title="إزالة">×</button>
-              </span>
-            ))}
-            {files.length === 0 && captured.length === 0 && <span style={{ fontSize: 12, color: 'var(--muted)' }}>لم تُضف ملفات بعد — تُرفع مع الطلب بعملية واحدة</span>}
+            {!editing && draft.id && <div className="nr-del"><DeleteDraft draft={draft} onDone={() => navigate('/requests')} /></div>}
           </div>
-        </div>
-        )}
-
-        {editing && (
-          <div className="card er-reason">
-            <h3>5 · ليش عم تعدّلي؟ <span className="er-req">إجباري</span></h3>
-            <textarea id="er-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required
-              placeholder="مثلاً: كتبت الكلفة غلط — بورقة المشفى 450,000 مش 540,000" />
-          </div>
-        )}
-
-        {/* التقديم */}
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 30 }}>
-          <button type="submit" disabled={busy || !familyId || selected.length === 0 || (Number(discount) > 0 && !(Number(discount) <= Number(expectedCost))) || (editing && !reason.trim())} style={{ padding: '12px 32px', fontSize: 15 }}>
-            {editing ? (busy ? 'جارٍ الحفظ…' : '✓ حفظ التعديل') : (busy ? 'جارٍ التقديم…' : '✓ تقديم الطلب')}
-          </button>
-          <button type="button" className="ghost" onClick={() => navigate(editing ? `/requests/${editId}` : '/requests')}>{editing ? 'رجوع بلا حفظ' : 'إلغاء'}</button>
-          {editing && !reason.trim() && <span style={{ fontSize: 12.5, color: 'var(--status-pending)' }}>اكتبي سبب التعديل</span>}
-          {!familyId && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>اختر العائلة للمتابعة</span>}
-          {familyId && selected.length === 0 && <span style={{ fontSize: 12.5, color: 'var(--status-pending)' }}>حدّد مستفيداً واحداً على الأقل</span>}
-          {err && <span className="error" style={{ margin: 0 }}>{err}</span>}
-        </div>
+        </aside>
       </form>
       {addingParty && (
         <PartyDialog onClose={() => setAddingParty(false)}
           onSaved={async (p) => { setAddingParty(false); await loadParties(); setPartyId(String(p.id)) }} />
       )}
-      {capturing && (
-        <PhoneCapture familyId={familyId} session={capture} onSession={setCapture}
-          onChange={setCaptured} onClose={(f) => { setCaptured(f); setCapturing(false) }} />
+      {capturing && draft.id && (
+        <PhoneCapture draftId={draft.id}
+          onChange={() => draft.reloadFiles()} onClose={() => { draft.reloadFiles(); setCapturing(false) }} />
       )}
     </>
+  )
+}
+
+// قسم مرقّم: الرقم بيصير ✓ لما يكتمل. برّا المكوّن كي ما تنعاد تركيب الخانات مع كل حرف
+const Step = ({ n, done, title, hint, optional, children, className = '' }) => (
+  <section className={`card nr-sec ${className}`}>
+    <header className="nr-sec-head">
+      <span className={`nr-step${done ? ' done' : ''}`} aria-hidden="true">{done ? '✓' : n}</span>
+      <div>
+        <h3>{title}{optional && <span className="nr-opt">اختياري</span>}</h3>
+        {hint && <p>{hint}</p>}
+      </div>
+    </header>
+    {children}
+  </section>
+)
+
+
+// حالة الحفظ جنب عنوان النموذج: «محفوظ كمسودة ✓ 13:05» / «جارٍ الحفظ…» / «ما انحفظ»
+function DraftStatus({ draft }) {
+  if (draft.state === 'error') return <span className="nr-saved err">⚠ لم يُحفظ — تحقّقي من الإنترنت، سنعيد المحاولة</span>
+  if (draft.state === 'saving') return <span className="nr-saved busy">جارٍ الحفظ…</span>
+  if (draft.savedAt) return <span className="nr-saved">✓ محفوظ كمسودة · {fmtDraftTime(draft.savedAt)}</span>
+  return null
+}
+
+function DeleteDraft({ draft, onDone }) {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  if (!asking) return <button type="button" className="ghost danger-text" onClick={() => setAsking(true)}>🗑 حذف المسودة</button>
+  return (
+    <span className="rd-confirm">
+      تُحذف مع أوراقها؟
+      <button type="button" className="danger" disabled={busy}
+        onClick={async () => { setBusy(true); try { await draft.remove(); onDone() } finally { setBusy(false) } }}>نعم، احذفيها</button>
+      <button type="button" className="ghost" onClick={() => setAsking(false)}>لا</button>
+    </span>
   )
 }

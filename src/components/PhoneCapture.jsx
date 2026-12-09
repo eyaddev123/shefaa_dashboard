@@ -2,6 +2,7 @@
 // الأوراق ورقية بيد صاحب الطلب والموظفة على اللابتوب: بدل تصوير ونقل، QR ⇒ موبايل الموظفة
 // يفتح صفحة كاميرا مربوطة بهالطلب ⇒ الصور تطلع هون لحالها (سؤالٌ كلّ ثانيتين).
 // session: جلسة قائمة (طلبٌ جديد صوّرت له قبل) تُجدَّد برمزٍ جديد؛ وإلا تُفتح جلسة.
+// draftId: مسودة طلب (request-drafts) — الخادم بيرجّع جلسة المسودة نفسها برمز جديد.
 import { useEffect, useRef, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import { api } from '../api.js'
@@ -16,7 +17,8 @@ function QrSvg({ text }) {
 
 const left = (iso) => Math.max(0, Math.round((new Date(iso) - Date.now()) / 60000))
 
-export default function PhoneCapture({ requestId, familyId, session, onSession, onChange, onClose }) {
+// docTarget: وثيقة عيلة { doc_type, doc_other, person_id } — كل صورة بتصير وثيقة بنوعها (family-documents)
+export default function PhoneCapture({ requestId, draftId, familyId, docTarget, session, onSession, onChange, onClose, title }) {
   const [link, setLink] = useState(null)       // { id, path, expires_at }
   const [files, setFiles] = useState([])
   const [thumbs, setThumbs] = useState({})     // id ⇒ objectURL
@@ -25,12 +27,16 @@ export default function PhoneCapture({ requestId, familyId, session, onSession, 
   const thumbsRef = useRef({})
   const sigRef = useRef(null)
 
-  // فتح الجلسة أو تجديد رمزها
+  // فتح الجلسة أو تجديد رمزها — طلبٌ واحد للنافذة: كل تجديد بيقتل الرمز اللي قبله، فطلبين
+  // ورا بعض (StrictMode بيركّب الأثر مرتين) كانوا يعرضوا QR لرمز ميّت على جلسة المسودة
+  const startRef = useRef(null)
   useEffect(() => {
     let alive = true
-    const p = session?.id ? api.captureRenew(session.id)
-      : api.captureStart(requestId ? { request_id: requestId } : { family_id: familyId })
-    p.then((s) => { if (alive) { setLink(s); onSession?.(s) } }).catch((e) => alive && setErr(e.message))
+    if (!startRef.current) {
+      startRef.current = session?.id ? api.captureRenew(session.id)
+        : api.captureStart(requestId ? { request_id: requestId } : draftId ? { draft_id: draftId } : { family_id: familyId, ...(docTarget || {}) })
+    }
+    startRef.current.then((s) => { if (alive) { setLink(s); onSession?.(s) } }).catch((e) => alive && setErr(e.message))
     return () => { alive = false }
   }, []) // eslint-disable-line
 
@@ -83,7 +89,7 @@ export default function PhoneCapture({ requestId, familyId, session, onSession, 
   return (
     <div className="modal-backdrop modal-sheet" onMouseDown={(e) => { if (e.target === e.currentTarget) done() }}>
       <div className="modal-card pc-modal" role="dialog" aria-modal="true" aria-labelledby="pc-h">
-        <h3 id="pc-h">صوّري الأوراق بالموبايل</h3>
+        <h3 id="pc-h">{title || 'صوّري الأوراق بالموبايل'}</h3>
         <div className="pc-body">
           <div className="pc-left">
             {link ? <QrSvg text={url} /> : <div className="pc-qr pc-qr-ph">{err ? '—' : 'جارٍ التحضير…'}</div>}

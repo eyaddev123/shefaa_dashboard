@@ -22,17 +22,18 @@ function TreasuryTiles({ treasury }) {
   )
 }
 
-function Tiles({ d }) {
+// money=false: بلا «إجمالي المصروف» — لوحة موظف الإدخال (المال للمحاسب، 2026-12-09)
+function Tiles({ d, money = true }) {
   return (
     <div className="tiles">
       <div className="tile"><div className="label">العائلات (الملفات)</div><div className="value">{d.families}</div></div>
       <div className="tile"><div className="label">الأفراد المسجّلون</div><div className="value">{d.persons}</div></div>
       <div className="tile"><div className="label">إجمالي الطلبات</div><div className="value">{d.requests}</div></div>
-      <div className="tile">
+      {money && <div className="tile">
         <div className="label">إجمالي المصروف</div>
         <div className="value" style={{ fontSize: 22 }}>{fmtMoney(d.vouchersTotal)}</div>
         <div className="hint">{d.vouchersCount} سند صرف</div>
-      </div>
+      </div>}
     </div>
   )
 }
@@ -136,17 +137,13 @@ function AidDashboard() {
         <h2>لوحة القيادة — موظف الإدخال</h2>
         <p className="subtitle">أهلاً {user.display_name}</p>
         <DecisionsInbox rows={d.decisionsInbox || []} />
-        <Tiles d={d} />
+        <Tiles d={d} money={false} />
+        {/* مطابقة الأمين صارت للمحاسب وحده (2026-12-09) — ما بقى إلها مربّع هون */}
         <div className="tiles">
           <div className="tile alert">
             <div className="label">طلبات بلا مرفقات</div>
             <div className="value">{d.missingAttachments}</div>
             <div className="hint">أكمل صور التقارير والوصفات</div>
-          </div>
-          <div className="tile alert">
-            <div className="label">معتمدة لم تُطابَق مع الأمين</div>
-            <div className="value">{d.awaitingFulfillment}</div>
-            <div className="hint"><Link className="plain" to="/reconciliation">صفحة المطابقة</Link></div>
           </div>
         </div>
         <div className="grid2">

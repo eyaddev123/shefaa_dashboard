@@ -7,9 +7,11 @@ import { getToken } from '../api.js'
 
 // ذاكرة مشتركة بين الصور المصغّرة والعارض: كل مرفق يُجلب مرّة
 const cache = new Map()
-export function attachmentBlob(id) {
+// a: مرفق طلب (id) أو أيّ ملف إله file_url (وثائق العيلة — family-documents)
+export function attachmentBlob(a) {
+  const id = a && typeof a === 'object' ? (a.file_url || `/api/attachments/${a.id}/file`) : `/api/attachments/${a}/file`
   if (!cache.has(id)) {
-    cache.set(id, fetch(`/api/attachments/${id}/file`, { headers: { Authorization: `Bearer ${getToken()}` } })
+    cache.set(id, fetch(id, { headers: { Authorization: `Bearer ${getToken()}` } })
       .then(async (res) => {
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'تعذّر فتح المرفق')
         const blob = await res.blob()
@@ -71,11 +73,11 @@ export default function AttachmentViewer({ items, index: start = 0, onClose, onD
   useEffect(() => {
     let alive = true
     setFile(null); setRot(0); setZoom(1)
-    attachmentBlob(a.id).then((f) => alive && setFile(f)).catch((e) => alive && setFile({ error: e.message }))
+    attachmentBlob(a).then((f) => alive && setFile(f)).catch((e) => alive && setFile({ error: e.message }))
     // الورقة التالية جاهزة قبل ما تنطلب
-    if (items[i + 1]) attachmentBlob(items[i + 1].id).catch(() => {})
+    if (items[i + 1]) attachmentBlob(items[i + 1]).catch(() => {})
     return () => { alive = false }
-  }, [a?.id]) // eslint-disable-line
+  }, [a?.file_url || a?.id]) // eslint-disable-line
 
   const go = useCallback((d) => setI((x) => Math.min(items.length - 1, Math.max(0, x + d))), [items.length])
   useEffect(() => {
@@ -100,7 +102,7 @@ export default function AttachmentViewer({ items, index: start = 0, onClose, onD
          onMouseDown={(e) => { if (e.target === e.currentTarget || e.target.classList.contains('av-stage') || e.target.classList.contains('av-body')) onClose() }}>
       <div className="av-top">
         <div className="av-title">
-          <b>{a.original_name}</b>
+          <b>{a.title || a.original_name}</b>
           {items.length > 1 && <span>ورقة {i + 1} من {items.length}</span>}
         </div>
         <div className="av-tools">
@@ -113,7 +115,7 @@ export default function AttachmentViewer({ items, index: start = 0, onClose, onD
           )}
           {file?.url && <a className="av-dl" href={file.url} download={a.original_name}>تحميل</a>}
           {onDelete && (
-            <button type="button" className="av-del" title="مسح هالورقة من الطلب"
+            <button type="button" className="av-del" title={a.file_url ? 'حذف الوثيقة من ملف العائلة' : 'مسح هالورقة من الطلب'}
               onClick={async () => { paused.current = true; try { await onDelete(a) } finally { paused.current = false } }}>🗑 مسح</button>
           )}
           <button type="button" className="av-close" onClick={onClose} title="سكّر (Esc)" aria-label="سكّر">×</button>
@@ -155,9 +157,9 @@ export function Thumb({ a, small }) {
   useEffect(() => {
     if (kind !== 'image') return
     let alive = true
-    attachmentBlob(a.id).then((f) => alive && setUrl(f.url)).catch(() => {})
+    attachmentBlob(a).then((f) => alive && setUrl(f.url)).catch(() => {})
     return () => { alive = false }
-  }, [a.id, kind])
+  }, [a.file_url || a.id, kind])
   if (kind === 'image') return url ? <img className="av-thumb" src={url} alt="" /> : <span className="av-thumb ph" />
   const ext = kind === 'pdf' ? 'PDF' : ((a.original_name || '').split('.').pop() || 'ملف').slice(0, 4).toUpperCase()
   return <span className={`av-thumb doc${small ? ' small' : ''}`}>{ext}</span>

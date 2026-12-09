@@ -140,6 +140,12 @@ export const canSeeDoctorScreen = (role) => role === 'doctor'
 
 // الجهات الخارجية لطلبات المساعدة: موظف الإدخال والمحاسب يضيفان ويعدّلان (PARTY_WRITERS في الخادم)،
 // وبقية قسم المساعدات يطالعون. والتوجيه وكتاب التحويل لموظف الإدخال وحده.
+// سندات الصرف والخزينة والإيرادات: للمحاسب والمجلس والإدارة — مش لموظف الإدخال (طلب المستخدم 2026-12-09)
+export const canSeeAidFinance = (role) => canReadAid(role) && role !== 'officer'
+// الأسعار الطبية (الصفحة): نفس المال — مش لموظف الإدخال؛ نموذج الطلب بيقرأ الكتالوج عادي
+export const canSeeCatalogPage = canSeeAidFinance
+// مطابقة الأمين: للمحاسب وحده (كانت للمحاسب وموظف الإدخال)
+export const canSeeReconciliation = (role) => role === 'accountant'
 export const canWriteParties = (role) => role === 'officer' || role === 'accountant'
 export const canReferRequest = (role) => role === 'officer'
 

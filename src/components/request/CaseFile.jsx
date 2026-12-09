@@ -1,3 +1,4 @@
+import FamilyDocuments from '../family/FamilyDocuments.jsx'
 import { useState } from 'react'
 import { memberWork } from '../family/MemberDrawer.jsx'
 import { Link } from 'react-router-dom'
@@ -202,6 +203,8 @@ export function RequestPane({ r, fam, canUpload, onUpload, onPhoneCapture, onDel
           </label>
         )}
       </div>
+      {/* وثائق العيلة (هوية، دفتر عائلة…) — مرفوعة على الملف، بتبيّن مع كل طلب */}
+      <FamilyDocuments familyId={r.family_id} compact />
       {viewing != null && <AttachmentViewer items={r.attachments} index={viewing} onClose={() => setViewing(null)}
         onDelete={onDeleteAttachment ? async (a) => { if (await onDeleteAttachment(a)) setViewing(null) } : null} />}
       {lockNote && <p className="er-lock small">🔒 {lockNote}</p>}

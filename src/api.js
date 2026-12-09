@@ -101,6 +101,13 @@ export const api = {
     const qs = p.toString()
     return http(`/families${qs ? '?' + qs : ''}`)
   },
+  // صفحات بـ50 (2026-12-09): { rows, total, page, limit, counts: { all, issues }, searching }
+  familiesPage: ({ page = 1, issues, by, q } = {}) => {
+    const p = new URLSearchParams({ page: String(page) })
+    if (issues) p.set('issues', '1')
+    if (by && q) { p.set('by', by); p.set('q', q) }
+    return http(`/families?${p}`)
+  },
 
   // مراجعة جودة البيانات المستوردة من الأرشيف
   dqSummary: () => http('/data-quality/summary'),
@@ -122,6 +129,45 @@ export const api = {
   // قائمة الطلبات مع بحث خادمي محدَّد بربع: by=name|phone|request_no
   requests: (by, q) => http('/requests' + (by && q ? `?by=${by}&q=${encodeURIComponent(q)}` : '')),
   request: (id) => http(`/requests/${id}`),
+  // القائمة بصفحات (request-drafts): scope = new | archive، 50 بالصفحة، البحث بالاتنين
+  requestsPage: ({ scope = 'new', page = 1, status = '', by = null, q = '' } = {}) => {
+    const sp = new URLSearchParams({ scope, page: String(page) })
+    if (status) sp.set('status', status)
+    if (by && q) { sp.set('by', by); sp.set('q', q) }
+    return http(`/requests?${sp}`)
+  },
+  // مسودة الطلب على الخادم مع ملفاتها — لصاحبتها بس (request-drafts.js)
+  requestDrafts: () => http('/request-drafts'),
+  requestDraft: (id) => http(`/request-drafts/${id}`),
+  createRequestDraft: (body) => http('/request-drafts', { method: 'POST', body: JSON.stringify(body) }),
+  updateRequestDraft: (id, body) => http(`/request-drafts/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteRequestDraft: (id) => http(`/request-drafts/${id}`, { method: 'DELETE' }),
+  uploadDraftFiles: async (id, files) => {
+    const form = new FormData()
+    for (const f of files) form.append('files', f)
+    const res = await fetch(`/api/request-drafts/${id}/files`, {
+      method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: form,
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+    return data
+  },
+  // وثائق العائلة (family-documents): على الملف لا على الطلب
+  familyDocuments: (familyId) => http(`/families/${familyId}/documents`),
+  uploadFamilyDocuments: async (familyId, files, { doc_type, doc_other, person_id }) => {
+    const form = new FormData()
+    form.append('doc_type', doc_type)
+    if (doc_other) form.append('doc_other', doc_other)
+    if (person_id) form.append('person_id', person_id)
+    for (const f of files) form.append('files', f)
+    const res = await fetch(`/api/families/${familyId}/documents`, {
+      method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: form,
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+    return data
+  },
+  deleteFamilyDocument: (id, reason) => http(`/family-documents/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
   boardQueue: () => http('/board-queue'),
   vouchers: () => http('/vouchers'),
   boardMembers: () => http('/board-members'),
@@ -682,7 +728,7 @@ export const ROLE_LABELS = {
 // شرح ما يفتحه كل دور — يُعرض تحت قائمة الأدوار في نموذج إنشاء الموظف
 // كي يعرف المشرف ما الذي يمنحه فعلاً قبل أن يمنحه.
 export const ROLE_DESCRIPTIONS = {
-  officer: 'يُدخل العائلات والطلبات والمرفقات، ويصدر سندات الصرف، ويطابق كشوف الأمين.',
+  officer: 'يُدخل العائلات والطلبات والمرفقات.',
   accountant: 'الخزينة والإيرادات وأسعار الكتالوج وسندات الصرف ومطابقة الأمين.',
   board: 'يطالع الطلبات والعائلات والخزينة والسندات — بلا العيادات. المدير المسؤول (أو نائبه) يفتح جلسة المجلس ويدخل القرار.',
   clinic_admin: 'الدكاترة وجداول الدوام وتوليد الجلسات والإعدادات، مع كامل لوحة العيادات.',

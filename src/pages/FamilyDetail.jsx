@@ -6,6 +6,7 @@ import { memberPayload } from '../components/family/MemberFields.jsx'
 import MemberDrawer, { MemberCard, relationChoices } from '../components/family/MemberDrawer.jsx'
 import { AssetsTables } from '../components/family/StudyAssets.jsx'
 import ArchiveIssues from '../components/family/ArchiveIssues.jsx'
+import FamilyDocuments from '../components/family/FamilyDocuments.jsx'
 import { CHILD_RELATIONS, HOUSING_OWNERSHIP, RESOURCE_KINDS, PROPERTY_OWNERSHIP, CONDITIONS, EMPLOYMENT,
   firstName, fmtAmount, fmtYmd, isFemale, isWife, nextWife, workText, FATHER_STATUS, EDUCATION_LEVELS, educationText, splitHeadName } from '../family-file.js'
 import Combobox from '../components/Combobox.jsx'
@@ -200,7 +201,7 @@ function StudiesCard({ familyId, studies, canEdit }) {
 }
 
 // ═══ سجلّ التعديلات — كل تغيير على الملف وأفراده وموارده وأملاكه ودراساته ═══
-const ENTITY_LABEL = { family: 'بيانات الملف', resource: 'مورد', property: 'ملك', study: '', person: '' }
+const ENTITY_LABEL = { family: 'بيانات الملف', resource: 'مورد', property: 'ملك', study: '', person: '', document: '' }
 const FIELD_LABEL = {
   file_number: 'رقم الملف', serial_no: 'المسلسل', opened_at: 'تاريخ الفتح', applicant_name: 'مقدّم الطلب',
   applicant_phone: 'هاتف مقدّم الطلب', current_address: 'العنوان الحالي', previous_address: 'العنوان السابق',
@@ -486,6 +487,8 @@ export default function FamilyDetail() {
           onCreated={() => load().then(() => {})} onClose={() => setAdding(false)} />}
       </section>
 
+      <FamilyDocuments familyId={id} members={h.members} canEdit={canEdit} />
+
       {(h.studies || []).length > 0 && <AssetsCard familyId={id} resources={h.resources || []} properties={h.properties || []} latest={h.studies?.[0]} canEdit={canEdit} />}
       <StudiesCard familyId={id} studies={h.studies || []} canEdit={canEdit} />
       {h.merged_from?.length > 0 && (
@@ -516,8 +519,8 @@ export default function FamilyDetail() {
           </thead>
           <tbody>
             {h.requests.map((r) => (
-              <tr key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
-                <td className="num">طلب {r.id}</td>
+              <tr key={r.id} className={`clickable${r.source_ref ? ' rq-archive' : ''}`} onClick={() => navigate(`/requests/${r.id}`)}>
+                <td className="num">طلب {r.id}{r.source_ref && <span className="rq-arch-chip">أرشيف</span>}</td>
                 <td>{AID_TYPES[r.aid_type]}</td>
                 <td>
                   {r.beneficiaries.map((b, i) => (

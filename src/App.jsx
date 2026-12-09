@@ -5,6 +5,7 @@ import {
   canManageUsers, canReadAid, canSearchAid, canSeeClinicBoard, canSeeCashReport, canSeeDoctorsPage,
   canSeeDoctorScreen, canSeeSettings, canSeeBoardSessions, canSeeProceduresPage, canSeePrinterSetup, canSeeInventory, canWriteInventory, canSeeReferralsPage, canSeeCampaignsPage, homePathFor,
   canTakePayment, canAnswerNurseCall, canSeeClinicFunds, canSeePayroll, canReadClinic, canSeeDoctorDashboard, canSeeIronLog,
+  canSeeAidFinance, canSeeReconciliation, canSeeCatalogPage,
 } from './permissions.js'
 import { ROLE_LABELS, api } from './api.js'
 import ThemeToggle from './components/ThemeToggle.jsx'
@@ -150,10 +151,10 @@ function Sidebar({ onNavigate }) {
         {aid && <NavLink to="/parties">{I.parties} الجهات الخارجية</NavLink>}
         {aid && <NavLink to="/families">{I.families} العائلات (الملفات)</NavLink>}
         {aid && <NavLink to="/data-quality">{I.quality} مراجعة البيانات</NavLink>}
-        {aid && <NavLink to="/vouchers">{I.vouchers} سندات الصرف</NavLink>}
-        {aid && <NavLink to="/treasury">{I.treasury} الخزينة والإيرادات</NavLink>}
-        {aid && <NavLink to="/catalog">{I.catalog} الأسعار الطبية</NavLink>}
-        {(role === 'officer' || role === 'accountant') && <NavLink to="/reconciliation">{I.sync} مطابقة الأمين</NavLink>}
+        {canSeeAidFinance(role) && <NavLink to="/vouchers">{I.vouchers} سندات الصرف</NavLink>}
+        {canSeeAidFinance(role) && <NavLink to="/treasury">{I.treasury} الخزينة والإيرادات</NavLink>}
+        {canSeeCatalogPage(role) && <NavLink to="/catalog">{I.catalog} الأسعار الطبية</NavLink>}
+        {canSeeReconciliation(role) && <NavLink to="/reconciliation">{I.sync} مطابقة الأمين</NavLink>}
         {/* العيادات: اليوميّ أولاً، ثمّ الإدارة (الدكاترة، الإجراءات، الإحالات)، ثمّ المال والتقارير. */}
         {canReadClinic(clinicRole) && <div className="nav-section">العيادات</div>}
         {canSeeClinicBoard(clinicRole) && <NavLink to="/clinic/board">{I.clinic} اللوحة اليومية</NavLink>}
@@ -269,11 +270,11 @@ function Shell() {
           <Route path="/social-studies/:sid" element={aid(<SocialStudy />)} />
           <Route path="/persons/:id" element={aid(<PersonDetail />)} />
           <Route path="/data-quality" element={aid(<DataQuality />)} />
-          <Route path="/vouchers" element={aid(<Vouchers />)} />
-          <Route path="/treasury" element={aid(<Treasury />)} />
-          <Route path="/catalog" element={aid(<Catalog />)} />
+          <Route path="/vouchers" element={<Guard allow={canSeeAidFinance}><Vouchers /></Guard>} />
+          <Route path="/treasury" element={<Guard allow={canSeeAidFinance}><Treasury /></Guard>} />
+          <Route path="/catalog" element={<Guard allow={canSeeCatalogPage}><Catalog /></Guard>} />
           <Route path="/reconciliation" element={
-            <Guard allow={(r) => r === 'officer' || r === 'accountant'}><Reconciliation /></Guard>} />
+            <Guard allow={canSeeReconciliation}><Reconciliation /></Guard>} />
           <Route path="/clinic/doctors" element={
             <Guard allow={canSeeDoctorsPage}><ClinicDoctors /></Guard>} />
           <Route path="/clinic/doctors/:id" element={
