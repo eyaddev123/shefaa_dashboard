@@ -4,6 +4,7 @@ import { api, fmtMoney, todayLocal } from '../api.js'
 import RoomBadge from '../components/RoomBadge.jsx'
 import { TimelineDrawer } from '../components/VisitTimeline.jsx'
 import { useToast } from '../action-feedback.jsx'
+import { DayBar } from '../components/PeriodBar.jsx'
 import { useRole } from '../RoleContext.jsx'
 import { canSeeVisitAudit } from '../permissions.js'
 
@@ -369,8 +370,7 @@ export default function CashReport() {
           </p>
         </div>
         <div className="cash-head-actions">
-          <input type="date" aria-label="التاريخ" value={date} max={today}
-            onChange={(e) => setDate(e.target.value)} />
+          <DayBar day={date} onChange={setDate} max={today} />
           <button type="button" className="ghost" disabled={downloading || !data} onClick={download}>
             {downloading ? 'جارٍ التحضير…' : '⬇ تحميل Excel'}
           </button>

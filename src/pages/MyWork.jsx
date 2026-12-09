@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { api, fmtMoney, openStaffStream, todayLocal, fmtDay, fmtMonth } from '../api.js'
+import { api, fmtMoney, openStaffStream, fmtDay, fmtMonth } from '../api.js'
 import { useDialogs } from '../dialogs.jsx'
 import { useToast } from '../action-feedback.jsx'
 import { fmtDuration, fmtMinutes, clockTitle } from '../components/Punctuality.jsx'
-import { PeriodBar, weekStartOf, shiftDay } from './DoctorAccounts.jsx'
+import { PeriodBar, usePeriodParams } from '../components/PeriodBar.jsx'
 import { partLines, partsOf } from '../pay-parts.js'
 import { useFeeMode } from '../fee-mode.js'
 
@@ -24,33 +23,8 @@ import { useFeeMode } from '../fee-mode.js'
 // الشكل محايد: بطاقات بحدٍّ رفيع، أرقامٌ بلون النصّ، ولا ألوان إلا لتنبيهٍ حقيقيّ.
 // ═══════════════════════════════════════════════════════════════════
 
-// شريط الفترة كصفحة الأجور (طلب المستخدم 2026-11-18): يوم ثمّ أسبوع (من السبت) ثمّ شهر ثمّ فترة، بأسهم.
-// كلّها مدى من–إلى للخادم (أعمالي والتزامي وراتبي)، والفترة في الرابط. الافتراضيّ اليوم.
-const MODES = [['day', 'يوم'], ['week', 'أسبوع'], ['month', 'شهر'], ['custom', 'فترة']]
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/, MONTH_RE = /^\d{4}-\d{2}$/
-const monthSpan = (m) => {
-  const [y, mo] = m.split('-').map(Number)
-  return { from: `${m}-01`, to: `${m}-${String(new Date(y, mo, 0).getDate()).padStart(2, '0')}` }
-}
-function usePeriod() {
-  const [params, setParams] = useSearchParams()
-  const today = todayLocal()
-  const get = (k, re) => (re.test(params.get(k) || '') ? params.get(k) : null)
-  const from = get('from', DAY_RE), to = get('to', DAY_RE) || from
-  const week = get('week', DAY_RE) && weekStartOf(get('week', DAY_RE))
-  const month = get('month', MONTH_RE), day = get('day', DAY_RE) || today
-  const mode = from ? 'custom' : week ? 'week' : month ? 'month' : 'day'
-  const range = mode === 'custom' ? { from, to } : mode === 'week' ? { from: week, to: shiftDay(week, 6) }
-    : mode === 'month' ? monthSpan(month) : { from: day, to: day }
-  // من PeriodBar: { day } | { week } | { month } | { from, to } | {} (شهر ⇒ الجاري)
-  const set = (p) => {
-    const next = new URLSearchParams()
-    const patch = Object.keys(p).length === 0 ? { month: today.slice(0, 7) } : p
-    for (const [k, v] of Object.entries(patch)) if (v) next.set(k, v)
-    setParams(next, { replace: true })
-  }
-  return { mode, range, today, day, week, month: month || today.slice(0, 7), from, to, set }
-}
+// شريط الفترة الموحّد: يوم · شهر · سنة · فترة («أسبوع» انشال 2026-12-09). كلّها مدى من–إلى للخادم
+// (أعمالي والتزامي وراتبي — سنةٌ على الأكثر)، والفترة في الرابط. الافتراضيّ اليوم.
 const rangeTitle = (r) => (r.from === r.to ? fmtDay(`${r.from}T12:00:00`, { weekday: true, year: false })
   : `من ${fmtDay(`${r.from}T12:00:00`, { year: false })} إلى ${fmtDay(`${r.to}T12:00:00`, { year: false })}`)
 const n = (x) => Number(x || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })
@@ -287,7 +261,8 @@ function useLoad(fn, deps) {
 export default function MyWorkPage() {
   const dialogs = useDialogs()
   const [toast, showToast] = useToast()
-  const { mode, range, today, day, week, month, from, to, set } = usePeriod()
+  const p = usePeriodParams({ dflt: 'day' })
+  const { mode, range } = p
   const rk = `${range.from}|${range.to}`
   const [profile, setProfile] = useState(null)
   const [mine, setMine] = useState(null)
@@ -342,8 +317,7 @@ export default function MyWorkPage() {
         </div>
       </div>
       <div className="dw-period">
-        <PeriodBar mode={mode} cur={month} curDay={mode === 'week' ? week : day} from={from} to={to}
-          data={{ today, from: range.from, to: range.to }} set={set} modes={MODES} />
+        <PeriodBar p={p} />
       </div>
       {toast}
       {W.err ? failed(W.err) : !work ? <p className="empty">جارٍ التحميل…</p> : <WorkCard work={work} withProcedures={withProcedures} />}

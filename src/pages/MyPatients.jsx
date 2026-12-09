@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, VISIT_TYPES, todayLocal, fmtDay } from '../api.js'
+import { api, VISIT_TYPES, fmtDay } from '../api.js'
 import { AttendanceBadge, usePolling } from '../attendance-ui.jsx'
 import BottomSheet from '../components/BottomSheet.jsx'
+import { PeriodBar, usePeriodParams } from '../components/PeriodBar.jsx'
 
 // ═══════════════════════════════════════════════════════════════════
 // «مرضاي» — مرضى الطبيب (doctor-pages-redesign، قرارات المستخدم 2026-11-15)
@@ -24,12 +25,8 @@ const PATIENTS = ['مريض واحد', 'مريضان', 'مرضى', 'مريضاً
 const AGE = ['سنة واحدة', 'سنتان', 'سنوات', 'سنة']
 const TIMES = ['مرّة واحدة', 'مرّتين', 'مرّات', 'مرّة']
 const GENDER = { male: 'ذكر', female: 'أنثى' }
-const PERIODS = [['today', 'اليوم'], ['week', 'هذا الأسبوع'], ['month', 'هذا الشهر'], ['custom', 'مدّة']]
 const FILTERS = [['all', 'الكل'], ['consultation', 'معاينات'], ['followup', 'مراجعات'], ['procedure_only', 'إجراء فقط']]
 const who = (p) => [GENDER[p.gender], p.age != null && (p.age < 1 ? 'أقلّ من سنة' : count(p.age, AGE))].filter(Boolean).join('، ')
-const minus = (ymd, days) => {
-  const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - days); return d.toISOString().slice(0, 10)
-}
 
 function Summary({ patients }) {
   const by = (k) => patients.filter((p) => p.visit_type === k).length
@@ -99,10 +96,10 @@ function HistorySheet({ patientId, onClose }) {
 }
 
 export default function MyPatientsPage() {
-  const today = todayLocal()
-  const [period, setPeriod] = useState('today')
-  const [from, setFrom] = useState(minus(today, 6))
-  const [to, setTo] = useState(today)
+  // الشريط الموحّد (يوم · شهر · سنة · فترة) والفترة في الرابط؛ الافتراضيّ اليوم
+  const period = usePeriodParams({ dflt: 'day' })
+  const { from, to } = period.range
+  const isToday = from === period.today && to === period.today
   const [data, setData] = useState(null)
   const [err, setErr] = useState(null)
   const [filter, setFilter] = useState('all')
@@ -110,13 +107,13 @@ export default function MyPatientsPage() {
   const [found, setFound] = useState(null)
   const [open, setOpen] = useState(null)       // patient_id سجلّه مفتوح
 
-  const key = period === 'custom' ? `${from}|${to}` : period
-  const load = useCallback(() => api.clinic.myPatients(period === 'custom' ? { from, to } : { period })
+  const key = `${from}|${to}`
+  const load = useCallback(() => api.clinic.myPatients({ from, to })
     .then((d) => { setData({ key, d }); setErr(null) })
     .catch((e) => setErr(e.message)), [key])  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setFilter('all'); load() }, [load])
   const shown = data?.key === key ? data.d : null
-  usePolling(load, period === 'today', 30000)
+  usePolling(load, isToday, 30000)
 
   // البحث وهو يكتب (حرفان فأكثر)، بمهلةٍ قصيرة
   useEffect(() => {
@@ -145,18 +142,7 @@ export default function MyPatientsPage() {
           onChange={(e) => setQ(e.target.value)} aria-label="البحث عن مريض" />
         {!searching && (
           <div className="mp-bar-row">
-            <div className="dp-period" role="group" aria-label="الفترة">
-              {PERIODS.map(([k, label]) => (
-                <button key={k} type="button" aria-pressed={period === k} className={period === k ? 'is-on' : ''}
-                  onClick={() => setPeriod(k)}>{label}</button>
-              ))}
-            </div>
-            {period === 'custom' && (
-              <div className="mp-range">
-                <label>من <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></label>
-                <label>إلى <input type="date" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} /></label>
-              </div>
-            )}
+            <PeriodBar p={period} max={period.today} />
           </div>
         )}
       </div>

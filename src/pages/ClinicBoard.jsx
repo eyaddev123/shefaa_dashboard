@@ -9,6 +9,7 @@ import RoomPicker from '../components/RoomPicker.jsx'
 import CloseSweepDialog from '../components/CloseSweepDialog.jsx'
 import { Modal } from '../components/inventory/shared.jsx'
 import { useToast } from '../action-feedback.jsx'
+import { DayBar, Chevron } from '../components/PeriodBar.jsx'
 import { nowHHMM, roomOccupants } from '../room-occupancy.js'
 import { generateLabel, generateSummary } from '../generate-summary.js'
 
@@ -753,6 +754,9 @@ export default function ClinicBoard() {
   const tab = tabs.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'clinics'
   const setTab = (k) => setParams(k === 'clinics' ? {} : { tab: k }, { replace: true })
 
+  // من شريط التاريخ: يومٌ خارج الأسبوع المعروض يحرّك شريط الأيام إليه
+  const pickDay = (d) => { setDate(d); if (d < weekStart || d > addDays(weekStart, 6)) setWeekStart(d) }
+
   const load = () => api.clinic.sessions(date).then(setSessions).catch((e) => setErr(e.message))
   useEffect(() => { setSessions(null); load() }, [date])
 
@@ -772,7 +776,7 @@ export default function ClinicBoard() {
           <p className="subtitle">عيادات اليوم المختار ودور كلّ دكتور — تنقّلي بالأيام للحجز المسبق</p>
         </div>
         <div className="board-head-actions" style={{ display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0 }}>
-          <input type="date" value={date} aria-label="اليوم" onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <DayBar day={date} onChange={pickDay} />
           {canCashReport && (
             <button type="button" className="ghost" style={{ whiteSpace: 'nowrap' }}
               onClick={() => navigate(`/clinic/cash-report${date < today ? `?date=${date}` : ''}`,
@@ -783,7 +787,7 @@ export default function ClinicBoard() {
 
       {/* شريط الأيام: الماضي للاطّلاع، القادم للحجز المسبق */}
       <div className="day-strip">
-        <button className="day-nav" onClick={() => setWeekStart(addDays(weekStart, -7))} title="الأسبوع السابق">‹</button>
+        <button className="day-nav" onClick={() => setWeekStart(addDays(weekStart, -7))} title="الأسبوع السابق" aria-label="الأسبوع السابق"><Chevron dir="right" /></button>
         <div className="day-strip-days">
           {days.map((d) => {
             const { weekday, day, month } = dayLabel(d)
@@ -800,7 +804,7 @@ export default function ClinicBoard() {
             )
           })}
         </div>
-        <button className="day-nav" onClick={() => setWeekStart(addDays(weekStart, 7))} title="الأسبوع التالي">›</button>
+        <button className="day-nav" onClick={() => setWeekStart(addDays(weekStart, 7))} title="الأسبوع التالي" aria-label="الأسبوع التالي"><Chevron dir="left" /></button>
         {date !== today && (
           <button className="ghost day-back" onClick={() => { setDate(today); setWeekStart(today) }}>ارجع لليوم</button>
         )}

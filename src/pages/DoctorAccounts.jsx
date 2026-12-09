@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, todayLocal, fmtDay, fmtMonth } from '../api.js'
+import { Link, useNavigate } from 'react-router-dom'
+import { api, fmtDay } from '../api.js'
 import { matchesAr } from '../arabic-search.js'
 import { fmtClock, clockTitle } from '../components/Punctuality.jsx'
 import { accountLines, partsOf, salaryPatientsOf, workedDays, procOnlyOfNote } from '../pay-parts.js'
 import { useToast } from '../action-feedback.jsx'
+import { PeriodBar, usePeriodParams, periodSearch } from '../components/PeriodBar.jsx'
 
 // ═══ حسابات الدكاترة — لشهر أو يوم أو فترة ═══
 // صفحة «تقارير الدكاترة» وتبويب «حسابات الدكاترة» في صندوق العيادات يعرضان هذا نفسه.
@@ -26,25 +27,6 @@ const countText = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : `
 const procText = (n) => (n ? countText(n, 'إجراء واحد', 'إجراءان', 'إجراءات', 'إجراءً') : 'بلا إجراءات')
 const initial = (name) => String(name || '').replace(/^د\.\s*/, '').trim().charAt(0) || '؟'
 
-export const shiftMonth = (m, n) => {
-  const [y, mm] = m.split('-').map(Number)
-  const d = new Date(Date.UTC(y, mm - 1 + n, 1))
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
-}
-// السبت الذي يبدأ أسبوع اليوم (الأسبوع من السبت — قرار المستخدم 2026-10-30)
-export const weekStartOf = (day) => shiftDay(day, -((new Date(`${day}T12:00:00Z`).getUTCDay() + 1) % 7))
-export const shiftDay = (day, n) => {
-  const [y, m, d] = day.split('-').map(Number)
-  const x = new Date(Date.UTC(y, m - 1, d + n))
-  return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}-${String(x.getUTCDate()).padStart(2, '0')}`
-}
-const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')
-// «تشرين الثاني ٢٠٢٦» و«الأربعاء ١١ تشرين الثاني» — منتصف النهار UTC فلا يقفز اليوم بفرق التوقيت
-const monthLabel = (m) => fmtMonth(m)
-const dayLabel = (d) => fmtDay(`${d}T12:00:00Z`, { weekday: true, year: false, utc: true })
-const shortDay = (d) => fmtDay(`${d}T12:00:00Z`, { year: false, utc: true })
-
-const MODES = [['month', 'شهر'], ['day', 'يوم'], ['custom', 'فترة']]
 const SORTS = [
   ['profit', 'الأعلى ربحاً', (a, b) => (b.diff ?? -Infinity) - (a.diff ?? -Infinity)],
   ['patients', 'الأكثر مرضى', (a, b) => b.patients - a.patients],
@@ -127,94 +109,6 @@ function useAccounts(query) {
     return () => { live = false }
   }, [key])
   return [loaded && loaded.key === key ? loaded.d : null, err]
-}
-
-// حقل تاريخٍ بنصٍّ عربيّ: الحقل الأصليّ شفّافٌ فوق النصّ، والضغط يفتح منتقي المتصفّح
-export function DateField({ type, value, label, onChange, min }) {
-  return (
-    <label className="dr-date">
-      <span>{label}</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-        <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
-      <input type={type} value={value || ''} min={min} aria-label={label}
-        onClick={(e) => { try { e.currentTarget.showPicker?.() } catch { /* متصفّحٌ قديم: الحقل نفسه يكفي */ } }}
-        onChange={(e) => e.target.value && onChange(e.target.value)} />
-    </label>
-  )
-}
-
-// modes: الأوضاع المعروضة (الرواتب والأجور: شهر وفترة وحدهما)
-// 'week' (أعمالي عند الطبيب، 2026-11-18): curDay = سبت الأسبوع، والسهمان ±7، والمنتقي أيّ يومٍ ⇒ سبته
-// 'year' (جلسات المجلس، 2026-12-04): curYear = '2026'، والسهمان ±سنة
-export function PeriodBar({ mode, cur, curDay, curYear, from, to, data, set, modes = MODES }) {
-  const pickMode = (m) => set(m === 'day' ? { day: data?.today || todayLocal() }
-    : m === 'year' ? { year: (data?.today || todayLocal()).slice(0, 4) }
-    : m === 'week' ? { week: weekStartOf(data?.today || todayLocal()) }
-    : m === 'custom' ? { from: data?.from || todayLocal(), to: data?.to || todayLocal() } : {})
-  if (mode === 'year') return (
-    <div className="dr-period">
-      <div className="dr-seg" role="group" aria-label="الفترة">
-        {modes.map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={mode === k} className={mode === k ? 'is-on' : ''}
-            onClick={() => pickMode(k)}>{label}</button>
-        ))}
-      </div>
-      <div className="dr-nav" role="group" aria-label="السنة">
-        <button type="button" className="dr-step" onClick={() => set({ year: String(+curYear - 1) })} aria-label="السنة السابقة">›</button>
-        <span className="dr-date dr-year"><span>{curYear}</span></span>
-        <button type="button" className="dr-step" onClick={() => set({ year: String(+curYear + 1) })} aria-label="السنة التالية">‹</button>
-      </div>
-    </div>
-  )
-  if (mode === 'week') return (
-    <div className="dr-period">
-      <div className="dr-seg" role="group" aria-label="الفترة">
-        {modes.map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={mode === k} className={mode === k ? 'is-on' : ''}
-            onClick={() => pickMode(k)}>{label}</button>
-        ))}
-      </div>
-      <div className="dr-nav" role="group" aria-label="الأسبوع">
-        <button type="button" className="dr-step" disabled={!curDay} onClick={() => set({ week: shiftDay(curDay, -7) })}
-          aria-label="الأسبوع السابق">›</button>
-        <DateField type="date" value={curDay} label={curDay ? `${shortDay(curDay)} – ${shortDay(shiftDay(curDay, 6))}` : '…'}
-          onChange={(v) => set({ week: weekStartOf(v) })} />
-        <button type="button" className="dr-step" disabled={!curDay} onClick={() => set({ week: shiftDay(curDay, 7) })}
-          aria-label="الأسبوع التالي">‹</button>
-      </div>
-    </div>
-  )
-  return (
-    <div className="dr-period">
-      <div className="dr-seg" role="group" aria-label="الفترة">
-        {modes.map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={mode === k} className={mode === k ? 'is-on' : ''}
-            onClick={() => pickMode(k)}>{label}</button>
-        ))}
-      </div>
-      {mode !== 'custom' ? (
-        <div className="dr-nav" role="group" aria-label={mode === 'day' ? 'اليوم' : 'الشهر'}>
-          <button type="button" className="dr-step" disabled={!(mode === 'day' ? curDay : cur)}
-            onClick={() => set(mode === 'day' ? { day: shiftDay(curDay, -1) } : { month: shiftMonth(cur, -1) })}
-            aria-label={mode === 'day' ? 'اليوم السابق' : 'الشهر السابق'}>›</button>
-          {mode === 'day'
-            ? <DateField type="date" value={curDay} label={curDay ? dayLabel(curDay) : '…'} onChange={(v) => set({ day: v })} />
-            : <DateField type="month" value={cur} label={cur ? monthLabel(cur) : '…'} onChange={(v) => set({ month: v })} />}
-          <button type="button" className="dr-step" disabled={!(mode === 'day' ? curDay : cur)}
-            onClick={() => set(mode === 'day' ? { day: shiftDay(curDay, 1) } : { month: shiftMonth(cur, 1) })}
-            aria-label={mode === 'day' ? 'اليوم التالي' : 'الشهر التالي'}>‹</button>
-        </div>
-      ) : (
-        <div className="dr-nav dr-range">
-          <span className="dr-range-lbl">من</span>
-          <DateField type="date" value={from} label={from ? shortDay(from) : '…'}
-            onChange={(v) => set({ from: v, to: v > to ? v : to })} />
-          <span className="dr-range-lbl">إلى</span>
-          <DateField type="date" value={to} min={from} label={to ? shortDay(to) : '…'} onChange={(v) => set({ from, to: v })} />
-        </div>
-      )}
-    </div>
-  )
 }
 
 function Summary({ data, active }) {
@@ -412,27 +306,14 @@ function ProfitPdfButton({ data }) {
 }
 
 export function DoctorsTab({ canWrite, linkDashboard = false, profitPdf = false }) {
-  const [params, setParams] = useSearchParams()
-  const month = /^\d{4}-\d{2}$/.test(params.get('month') || '') ? params.get('month') : null
-  const day = isDay(params.get('day')) ? params.get('day') : null
-  const from = isDay(params.get('from')) ? params.get('from') : null
-  const to = isDay(params.get('to')) ? params.get('to') : from
-  const mode = from ? 'custom' : day ? 'day' : 'month'
-  const query = mode === 'custom' ? { from, to } : mode === 'day' ? { from: day, to: day } : { month }
+  const p = usePeriodParams({ dflt: 'month' })
+  // الشهر يُرسل ?month= كما كان (الخادم يرجّع data.month للرابط والـ PDF)، والباقي من–إلى
+  const query = p.mode === 'month' ? { month: p.month } : p.range
   const [data, err] = useAccounts(query)
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('profit')
 
-  const set = (patch) => {
-    const next = new URLSearchParams(params)
-    for (const k of ['month', 'day', 'from', 'to']) next.delete(k)
-    for (const [k, v] of Object.entries(patch)) if (v) next.set(k, v)
-    setParams(next, { replace: true })
-  }
-  const cur = data?.month || month
-  const curDay = day || data?.from
-  const dashQuery = mode === 'month' && data?.month === todayLocal().slice(0, 7)
-    ? 'period=month' : `period=custom&from=${data?.from}&to=${data?.to}`
+  const dashQuery = periodSearch(p)
   const linkOf = (d) => (linkDashboard ? `/clinic/doctors/${d.doctorId}/dashboard?${dashQuery}`
     : canWrite ? `/clinic/doctors/${d.doctorId}` : null)
 
@@ -452,7 +333,7 @@ export function DoctorsTab({ canWrite, linkDashboard = false, profitPdf = false 
 
   return (
     <div className="dr">
-      <PeriodBar mode={mode} cur={cur} curDay={curDay} from={from} to={to} data={data} set={set} />
+      <PeriodBar p={p} />
 
       {err ? <p className="error">{err}</p> : !data ? <p className="empty">جارٍ التحميل…</p>
         : data.doctors.length === 0 ? <p className="empty">لا دكاترة في هذه الفترة.</p> : (

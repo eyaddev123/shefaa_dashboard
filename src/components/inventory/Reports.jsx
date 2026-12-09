@@ -1,19 +1,22 @@
 import { useEffect, useState } from 'react'
-import { api, fmtMoney, todayLocal } from '../../api.js'
+import { api, fmtMoney } from '../../api.js'
+import { PeriodBar, readPeriod } from '../PeriodBar.jsx'
 import { EmptyState, costText, fmtDay, fmtQty, fmtSignedMoney, materialsCount } from './shared.jsx'
 
-const monthStart = () => `${todayLocal().slice(0, 8)}01`
 const GROUPS = [['material', 'المادة'], ['doctor', 'الدكتور'], ['procedure', 'الإجراء']]
 
-function Range({ from, to, setFrom, setTo, children }) {
+// الفترة بالشريط الموحّد (يوم · شهر · سنة · فترة)، لكلّ تقريرٍ فترته في الصفحة، والافتراضيّ الشهر الجاري
+function usePeriodState() {
+  const [patch, setPatch] = useState({})
+  const p = readPeriod(new URLSearchParams(patch), { dflt: 'month' })
+  return { ...p, set: setPatch }
+}
+
+function Range({ p, children }) {
   return (
-    <div className="inline inv-range">
-      <div className="field"><label>من</label>
-        <input type="date" value={from} max={todayLocal()}
-          onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value) }} /></div>
-      <div className="field"><label>إلى</label>
-        <input type="date" value={to} min={from} max={todayLocal()} onChange={(e) => setTo(e.target.value)} /></div>
-      {children}
+    <div className="inv-range-bar">
+      <PeriodBar p={p} max={p.today} />
+      {children && <div className="inline inv-range">{children}</div>}
     </div>
   )
 }
@@ -35,8 +38,8 @@ function useReport(load, deps) {
 // الشراء (بسعر شراء المادة المعروض في بطاقتها)، والهامش بينهما — الفرق معلومةٌ لا تقريران يتناقضان.
 // المجلس (withCost=false) يرى الكمّية وقيمة البيع وحدهما، والخادم يحذف الباقي أصلاً.
 function Consumption({ showToast, withCost }) {
-  const [from, setFrom] = useState(monthStart)
-  const [to, setTo] = useState(() => todayLocal())
+  const p = usePeriodState()
+  const { from, to } = p.range
   const [group, setGroup] = useState('material')
   const [busy, setBusy] = useState(false)
   const [data, err] = useReport(() => api.inventory.consumption({ from, to, group }), [from, to, group])
@@ -54,7 +57,7 @@ function Consumption({ showToast, withCost }) {
         <button type="button" className="ghost" disabled={busy || !data || data.rows.length === 0} onClick={exportX}>
           {busy ? 'جارٍ التصدير…' : '⬇ Excel'}</button>
       </div>
-      <Range from={from} to={to} setFrom={setFrom} setTo={setTo}>
+      <Range p={p}>
         <div className="field"><label htmlFor="cons-group">تجميع حسب</label>
           <select id="cons-group" value={group} onChange={(e) => setGroup(e.target.value)}>
             {GROUPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -131,8 +134,8 @@ function Consumption({ showToast, withCost }) {
 }
 
 function Purchases({ showToast }) {
-  const [from, setFrom] = useState(monthStart)
-  const [to, setTo] = useState(() => todayLocal())
+  const p = usePeriodState()
+  const { from, to } = p.range
   const [busy, setBusy] = useState(false)
   const [data, err] = useReport(() => api.inventory.purchases({ from, to }), [from, to])
   const exportX = async () => {
@@ -147,7 +150,7 @@ function Purchases({ showToast }) {
         <button type="button" className="ghost" disabled={busy || !data || data.rows.length === 0} onClick={exportX}>
           {busy ? 'جارٍ التصدير…' : '⬇ Excel'}</button>
       </div>
-      <Range from={from} to={to} setFrom={setFrom} setTo={setTo} />
+      <Range p={p} />
       {err ? <p className="error">{err}</p>
         : !data ? <p className="empty">جارٍ التحميل…</p>
         : data.rows.length === 0 ? <EmptyState text="لا مشتريات في هذا المدى." />

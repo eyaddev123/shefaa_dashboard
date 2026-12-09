@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, todayLocal, fmtDay } from '../api.js'
+import { Link, useParams } from 'react-router-dom'
+import { api, fmtDay } from '../api.js'
+import { PeriodBar, usePeriodParams } from '../components/PeriodBar.jsx'
 import { PunctualityTiles, DutyCalendar, AttendanceLog, fmtMinutes, AppointmentsBadge, fmtClock, clockTitle } from '../components/Punctuality.jsx'
 import DoctorTimesCard from '../components/DoctorTimesCard.jsx'
 import { partLines, partsOf, salaryPatientsOf, accountLines, procOnlyNote } from '../pay-parts.js'
@@ -11,16 +12,14 @@ import { useRole } from '../RoleContext.jsx'
 // صفحةٌ لكلّ دكتور (من قائمة الدكاترة)، للمشرفة والمدير والمشرف العام — قراءة وحدها.
 // الحساب كلّه في الخادم (GET /api/clinic/doctors/:id/dashboard): الالتزام بالدوام بتعريفاته،
 // والمال من حسابات الدكاترة الشهرية نفسها (buildDoctorAccounts) — فـ«هالشهر» هنا = تقرير الدكاترة حرفياً.
-// الفترة chips فورية: هالأسبوع (من السبت) · هالشهر · حرّ — وفي الرابط، فزرّ الرجوع يعود إليها.
+// الفترة بالشريط الموحّد (يوم · شهر · سنة · فترة) وفي الرابط، فزرّ الرجوع يعود إليها.
 
-const PERIODS = [['week', 'هالأسبوع'], ['month', 'هالشهر'], ['custom', 'حرّ']]
 const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })
 function Money({ value }) {
   return <>{fmtNum(value)}<span className="cash-unit">ل.س</span></>
 }
 // الإشارة نصّاً: toLocaleString يسبق السالب بعلامة اتجاه تُرسم شرطةً ثانية
 const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtNum(Math.abs(n))}`
-const rangeText = (d) => (d.from === d.to ? d.from : `${d.from} ← ${d.to}`)
 
 function FinanceCard({ f }) {
   const a = f.attendance
@@ -153,14 +152,13 @@ function TopProcedures({ list }) {
 export default function DoctorDashboard() {
   const { id } = useParams()
   const { clinicRole: role } = useRole()
-  const [params, setParams] = useSearchParams()
-  const period = PERIODS.some(([k]) => k === params.get('period')) ? params.get('period') : 'week'
-  const from = params.get('from') || todayLocal()
-  const to = params.get('to') || from
+  // الشريط الموحّد (2026-12-09): «هالأسبوع» انشال، والافتراضيّ الشهر الجاري. الخادم يأخذ المدى period=custom
+  const p = usePeriodParams({ dflt: 'month' })
+  const period = 'custom', { from, to } = p.range
   const [data, setData] = useState(null)
   const [err, setErr] = useState(null)
   const [reload, setReload] = useState(0)
-  const key = `${id}|${period}|${period === 'custom' ? `${from}|${to}` : ''}`
+  const key = `${id}|${from}|${to}`
 
   useEffect(() => {
     let alive = true
@@ -170,15 +168,6 @@ export default function DoctorDashboard() {
       .catch((e) => { if (alive) setErr(e.message) })
     return () => { alive = false }
   }, [key, reload])
-
-  const update = (patch) => {
-    const next = new URLSearchParams(params)
-    for (const [k, v] of Object.entries(patch)) { if (v == null || v === '') next.delete(k); else next.set(k, v) }
-    setParams(next, { replace: true })
-  }
-  const pick = (k) => update(k === 'custom'
-    ? { period: 'custom', from: data?.from || todayLocal(), to: data?.to || todayLocal() }
-    : { period: k === 'week' ? null : k, from: null, to: null })
 
   const shown = data?.key === key ? data : null
   const doc = shown?.doctor || data?.doctor
@@ -193,23 +182,7 @@ export default function DoctorDashboard() {
         {doc && <> <Link to={`/clinic/doctors/${doc.id}`}>البروفايل والدوام</Link></>}
       </p>
 
-      <div className="earn-periods" role="group" aria-label="الفترة">
-        {PERIODS.map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={period === k}
-            className={`rev-flag${period === k ? ' is-on' : ''}`} onClick={() => pick(k)}>{label}</button>
-        ))}
-      </div>
-      {period === 'custom' && (
-        <div className="inline rev-filters earn-custom">
-          <div className="field"><label htmlFor="dd-from">من</label>
-            <input id="dd-from" type="date" value={from}
-              onChange={(e) => e.target.value && update({ from: e.target.value, to: e.target.value > to ? e.target.value : to })} /></div>
-          <div className="field"><label htmlFor="dd-to">إلى</label>
-            <input id="dd-to" type="date" value={to} min={from}
-              onChange={(e) => e.target.value && update({ to: e.target.value })} /></div>
-        </div>
-      )}
-      {shown && <p className="earn-range">الفترة: <span dir="ltr">{rangeText(shown)}</span></p>}
+      <div className="dd-period"><PeriodBar p={p} /></div>
 
       {err ? <p className="error">{err}</p> : !shown ? <p className="empty">جارٍ التحميل…</p> : (
         <>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
-import { api, fmtDateTime, todayLocal, toLatinDigits } from '../api.js'
+import { api, fmtDateTime, fmtMonth, toLatinDigits } from '../api.js'
+import { PeriodBar, usePeriodParams, patchOf } from '../components/PeriodBar.jsx'
 import { useRole } from '../RoleContext.jsx'
 import { useToast } from '../action-feedback.jsx'
 import { canWriteClinicFunds } from '../permissions.js'
@@ -20,58 +21,25 @@ import { NowCard, PeriodCard, ProfitCard, Movements, MovesStrip, GROUPS } from '
 // «المستهلكات» أُزيل من هنا (قراره: تُتابَع من المخزون، وشراؤها يظهر في الحركة). ?tab=profit القديم يفتح الملخّص،
 // و?tab=doctors القديم ينقل إلى «تقارير الدكاترة» بفترته.
 const TABS = [['fund', 'حركة الصندوق'], ['summary', 'ملخّص الصندوق']]
-const PERIODS = [
-  { key: 'today', label: 'اليوم' },
-  { key: 'week', label: 'هالأسبوع' },
-  { key: 'month', label: 'هالشهر' },
-  { key: 'custom', label: 'من — إلى' },
-]
-// صفحة الصندوق بالفصحى (طلب المستخدم 2026-11-14) — والحديد يبقى بكلامه
-const FORMAL = { today: 'اليوم', week: 'هذا الأسبوع', month: 'هذا الشهر', custom: 'من — إلى' }
-
 const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })
-const rangeText = (d) => (d.from === d.to ? d.from : `${d.from} ← ${d.to}`)
 
-// ═══ الفترة: أزرارٌ وحقلا تاريخ، والحالة في الرابط ═══
+// ═══ الفترة: الشريط الموحّد (يوم · شهر · سنة · فترة)، والحالة في الرابط — يستعمله الحديد أيضاً ═══
+// dflt: 'day' | 'month'. ('today' القديمة = 'day'.) الخادم يأخذها كلّها من–إلى.
 export function usePeriod(dflt = 'month') {
-  const [params, setParams] = useSearchParams()
-  const period = PERIODS.some((p) => p.key === params.get('period')) ? params.get('period') : dflt
-  const from = params.get('from') || todayLocal()
-  const to = params.get('to') || from
-  const query = period === 'custom' ? { from, to } : { period }
-  const set = (patch) => {
-    const next = new URLSearchParams(params)
-    for (const [k, v] of Object.entries(patch)) { if (v == null || v === '') next.delete(k); else next.set(k, v) }
-    setParams(next, { replace: true })
-  }
-  return { period, from, to, query, key: JSON.stringify(query), set }
+  const p = usePeriodParams({ dflt: dflt === 'today' ? 'day' : dflt })
+  return { ...p, query: p.range }
 }
 
-export function PeriodPicker({ p, data, formal = false }) {
-  const pick = (key) => p.set(key === 'custom'
-    ? { period: 'custom', from: data?.from || todayLocal(), to: data?.to || todayLocal() }
-    : { period: key, from: null, to: null })
-  return (
-    <>
-      <div className="earn-periods" role="group" aria-label="الفترة">
-        {PERIODS.map((x) => (
-          <button key={x.key} type="button" aria-pressed={p.period === x.key}
-            className={`rev-flag${p.period === x.key ? ' is-on' : ''}`} onClick={() => pick(x.key)}>{formal ? FORMAL[x.key] : x.label}</button>
-        ))}
-      </div>
-      {p.period === 'custom' && (
-        <div className="inline rev-filters earn-custom">
-          <div className="field"><label htmlFor="fund-from">من</label>
-            <input id="fund-from" type="date" value={p.from}
-              onChange={(e) => e.target.value && p.set({ from: e.target.value, to: e.target.value > p.to ? e.target.value : p.to })} /></div>
-          <div className="field"><label htmlFor="fund-to">إلى</label>
-            <input id="fund-to" type="date" value={p.to} min={p.from}
-              onChange={(e) => e.target.value && p.set({ to: e.target.value })} /></div>
-        </div>
-      )}
-      {data && <p className="earn-range">الفترة: <span dir="ltr">{rangeText(data)}</span>{p.period === 'week' && ' (الأسبوع يبدأ السبت)'}</p>}
-    </>
-  )
+// «اليوم» · «هذا الشهر» · «هذه السنة» حين تكون الجارية، وإلّا الفترة نفسها
+export function periodWord(p) {
+  if (p.mode === 'day') return p.day === p.today ? 'اليوم' : `يوم ${fmtDay(p.day)}`
+  if (p.mode === 'month') return p.month === p.today.slice(0, 7) ? 'هذا الشهر' : `شهر ${fmtMonth(p.month)}`
+  if (p.mode === 'year') return p.year === p.today.slice(0, 4) ? 'هذه السنة' : `سنة ${p.year}`
+  return 'الفترة المحدّدة'
+}
+
+export function PeriodPicker({ p }) {
+  return <PeriodBar p={p} />
 }
 
 // تحميلٌ مرتبطٌ بمفتاحه: ردّ فترةٍ سابقة لا يُعرض تحت الفترة الجديدة
@@ -179,7 +147,6 @@ function OpeningHistory({ onClose }) {
 }
 
 // ═══════ الصندوق: تبويبان، لكلٍّ فترته (FundOverview.jsx) — طلب المستخدم 2026-11-14 ═══════
-const PERIOD_WORD = { today: 'اليوم', week: 'هذا الأسبوع', month: 'هذا الشهر', custom: 'الفترة المحدّدة' }
 
 // ١) «حركة الصندوق» — أوّل ما يُرى: الأرقام، والفلاتر، والحركات سطراً سطراً. والكتابة هنا (مصروف، الرصيد الافتتاحي)
 function MovesTab({ canWrite, showToast }) {
@@ -194,7 +161,7 @@ function MovesTab({ canWrite, showToast }) {
   return (
     <>
       <div className="fo-bar">
-        <div className="fo-bar-period"><PeriodPicker p={p} data={data} formal /></div>
+        <div className="fo-bar-period"><PeriodPicker p={p} /></div>
         {canWrite && data && (
           <div className="fo-bar-actions">
             <button type="button" onClick={() => setDialog('expense')}>+ مصروف جديد</button>
@@ -236,10 +203,10 @@ function SummaryTab({ onShowMoves }) {
   const [data, err] = useLoad(() => api.clinic.fund(p.query), p.key)
   const [profit, profitErr] = useLoad(() => api.clinic.materialsProfit(p.query), p.key)
   const [openMat, setOpenMat] = useState(null)
-  const word = PERIOD_WORD[p.period] || 'الفترة المحدّدة'
+  const word = periodWord(p)
   return (
     <>
-      <div className="fo-bar"><div className="fo-bar-period"><PeriodPicker p={p} data={data || profit} formal /></div></div>
+      <div className="fo-bar"><div className="fo-bar-period"><PeriodPicker p={p} /></div></div>
       {(err || profitErr) && <p className="error">{err || profitErr}</p>}
       {!data || !profit ? (!err && !profitErr && <p className="empty">جارٍ التحميل…</p>) : view === 'materials' ? (
         <MaterialsView data={profit} query={p.query} periodLabel={word} onBack={() => setView('overview')} />
@@ -269,11 +236,11 @@ export default function ClinicFunds() {
   // لكلّ تبويبٍ فترته: التبديل يبدأ بفترته الافتراضية
   const pickTab = (k) => setParams(k === 'fund' ? {} : { tab: k })
   // من «الملخّص»: الضغط على مصدرٍ أو وجه يفتح «حركة الصندوق» بالفترة نفسها مصفّاةً به
-  const showMoves = (filter, p) => setParams({ ...(p.period === 'custom' ? { period: 'custom', from: p.from, to: p.to } : { period: p.period }), filter })
+  const showMoves = (filter, p) => setParams({ ...patchOf(p), filter })
 
   if (params.get('tab') === 'doctors') {
     const keep = new URLSearchParams()
-    for (const k of ['month', 'day', 'from', 'to']) if (params.get(k)) keep.set(k, params.get(k))
+    for (const k of ['month', 'day', 'year', 'from', 'to']) if (params.get(k)) keep.set(k, params.get(k))
     const q = keep.toString()
     return <Navigate to={`/clinic/doctor-reports${q ? `?${q}` : ''}`} replace />
   }

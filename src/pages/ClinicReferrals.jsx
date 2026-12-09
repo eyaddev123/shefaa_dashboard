@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useDialogs } from '../dialogs.jsx'
 import { api, todayLocal, fmtDay } from '../api.js'
+import { PeriodBar, usePeriodParams } from '../components/PeriodBar.jsx'
 import { useToast } from '../action-feedback.jsx'
 import { useRole } from '../RoleContext.jsx'
 import { canWriteReferralSources } from '../permissions.js'
@@ -20,37 +21,17 @@ import { Modal } from '../components/inventory/shared.jsx'
 // الفترة والجهة والبحث في الرابط: زرّ الرجوع يعود، والرابط يُرسل كما هو.
 // القراءة: المشرفة والمدير والمشرف العام (REFERRAL_READERS)؛ الكتابة على الجهات للمشرفة وحدها.
 
-const PERIODS = [
-  { key: 'month', label: 'هذا الشهر' },
-  { key: 'last_month', label: 'الشهر الماضي' },
-  { key: 'week', label: 'هذا الأسبوع' },
-  { key: 'today', label: 'اليوم' },
-  { key: 'custom', label: 'من — إلى' },
-]
-
-// ── التواريخ بتقويم الجهاز المحلّي (todayLocal) — لا toISOString (انظر recurring-utc-date-bug)
-const pad = (n) => String(n).padStart(2, '0')
-const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const asDate = (s) => new Date(`${s}T00:00:00`)
-export function periodRange(key, today = todayLocal()) {
-  const t = asDate(today)
-  if (key === 'today') return { from: today, to: today }
-  // الأسبوع يبدأ السبت (قرار المستخدم في المستحقات) — getDay: السبت 6
-  if (key === 'week') { const s = new Date(t); s.setDate(t.getDate() - ((t.getDay() + 1) % 7)); return { from: ymd(s), to: today } }
-  if (key === 'last_month') {
-    const s = new Date(t.getFullYear(), t.getMonth() - 1, 1)
-    const e = new Date(t.getFullYear(), t.getMonth(), 0)
-    return { from: ymd(s), to: ymd(e) }
-  }
-  return { from: `${today.slice(0, 8)}01`, to: today }
-}
+// الفترة: الشريط الموحّد (يوم · شهر · سنة · فترة) — «الشهر الماضي» بسهم الرجوع، و«الأسبوع» انشال (2026-12-09)
 
 const fmtNum = (n) => Number(n || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })
 function Money({ value, className }) {
   return <span className={className}>{fmtNum(value)}<span className="cash-unit">ل.س</span></span>
 }
-const fmtLong = (d) => fmtDay(asDate(d), { year: false })
-const fmtWeekday = (d) => fmtDay(asDate(d), { weekday: true, year: false })
+const asDate = (s) => new Date(`${s}T00:00:00`)
+// السنة تظهر حين لا تكون الجارية (سهم السنة يرجع لسنواتٍ سابقة)
+const otherYear = (d) => d.slice(0, 4) !== todayLocal().slice(0, 4)
+const fmtLong = (d) => fmtDay(asDate(d), { year: otherYear(d) })
+const fmtWeekday = (d) => fmtDay(asDate(d), { weekday: true, year: otherYear(d) })
 const rangeWords = (from, to) => (from === to ? fmtWeekday(from) : `من ${fmtLong(from)} إلى ${fmtLong(to)}`)
 // «زيارة واحدة» · «زيارتان» · «٣ زيارات» · «١١ زيارة»
 function plural(n, one, two, few, many) {
@@ -206,10 +187,8 @@ export default function ClinicReferrals() {
   const [params, setParams] = useSearchParams()
   const [toast, showToast] = useToast()
   const canWrite = canWriteReferralSources(useRole().clinicRole)
-  const period = PERIODS.some((p) => p.key === params.get('period')) ? params.get('period') : 'month'
-  const range = period === 'custom'
-    ? (() => { const f = params.get('from') || todayLocal(); const t = params.get('to') || f; return { from: f, to: t < f ? f : t } })()
-    : periodRange(period)
+  const period = usePeriodParams({ dflt: 'month' })
+  const range = period.range
   const sourceId = params.get('source') || ''
   const q = params.get('q') || ''
   const missingOnly = params.get('missing') === '1'
@@ -308,10 +287,6 @@ export default function ClinicReferrals() {
       await sheetPdf(sheets, `${REFERRALS_TITLE.replace(/ /g, '-')}${kindPart}${who ? `-${who.replace(/[\\/:*?"<>|\s]+/g, '_')}` : ''}-${stampPart}.pdf`)
     } catch (ex) { showToast(`تعذّر إنشاء الـ PDF: ${ex.message}`) } finally { setPdfBusy(false) }
   }
-  const pick = (k) => set(k === 'custom'
-    ? { period: 'custom', from: range.from, to: range.to }
-    : { period: k === 'month' ? null : k, from: null, to: null })
-
   return (
     <div className="refx-page">
       <div className="refx-head">
@@ -325,22 +300,7 @@ export default function ClinicReferrals() {
       </div>
       {toast}
 
-      <div className="earn-periods refx-periods" role="group" aria-label="الفترة">
-        {PERIODS.map((p) => (
-          <button key={p.key} type="button" aria-pressed={period === p.key}
-            className={`rev-flag${period === p.key ? ' is-on' : ''}`} onClick={() => pick(p.key)}>{p.label}</button>
-        ))}
-      </div>
-      {period === 'custom' && (
-        <div className="inline rev-filters earn-custom">
-          <div className="field"><label htmlFor="ref-from">من</label>
-            <input id="ref-from" type="date" value={range.from}
-              onChange={(e) => e.target.value && set({ from: e.target.value, to: e.target.value > range.to ? e.target.value : range.to })} /></div>
-          <div className="field"><label htmlFor="ref-to">إلى</label>
-            <input id="ref-to" type="date" value={range.to} min={range.from}
-              onChange={(e) => e.target.value && set({ to: e.target.value })} /></div>
-        </div>
-      )}
+      <div className="refx-periods"><PeriodBar p={period} /></div>
 
       {err ? <p className="error">{err}</p> : !data ? <p className="empty">جارٍ التحميل…</p> : (
         <>

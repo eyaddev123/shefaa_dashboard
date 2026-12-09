@@ -4,7 +4,7 @@ import { api, fmtMoney, fmtDay, todayLocal, toLatinDigits } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import { useToast } from '../action-feedback.jsx'
 import { useDialogs } from '../dialogs.jsx'
-import { PeriodBar } from './DoctorAccounts.jsx'
+import { PeriodBar, usePeriodParams, DAY_ONLY } from '../components/PeriodBar.jsx'
 import ProcedureEarnings from './ProcedureEarnings.jsx'
 import { matchesAr } from '../arabic-search.js'
 import { procSummary } from '../components/payroll/proc-summary.js'
@@ -20,9 +20,6 @@ import { workedDays, procOnlyOfNote, unpaidDayLabel } from '../pay-parts.js'
 
 const TABS = [['statements', 'كشوف الأجور'], ['procedures', 'تفصيل الإجراءات']]
 // «يوم» كـ«تقارير الدكاترة» (طلب المستخدم 2026-11-18: «بدي يوم وشهر وفترة») — اليوم = من اليوم إلى اليوم نفسه
-const MODES = [['day', 'يوم'], ['month', 'شهر'], ['custom', 'فترة']]
-const DAY_ONLY = [['day', 'يوم']]   // الاستقبال: يوماً بيوم   // الترتيب بطلب المستخدم: يوم ثمّ شهر ثمّ فترة
-const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')
 const n = (v) => Number(v || 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })
 const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
 const stamp = () => {
@@ -43,19 +40,10 @@ async function downloadPdf(statements, filename, setBusy, showToast) {
 // dayOnly: الاستقبال يوماً بيوم (طلب المستخدم 2026-11-22) — لا شهر ولا فترة، وبلا يومٍ في الرابط = اليوم
 function usePeriod(dayOnly = false) {
   const [params, setParams] = useSearchParams()
-  const month = dayOnly ? null : /^\d{4}-\d{2}$/.test(params.get('month') || '') ? params.get('month') : null
-  const from = dayOnly ? null : isDay(params.get('from')) ? params.get('from') : null
-  const to = dayOnly ? null : isDay(params.get('to')) ? params.get('to') : from
-  const day = isDay(params.get('day')) ? params.get('day') : dayOnly ? todayLocal() : null
-  const mode = from ? 'custom' : day ? 'day' : 'month'
-  const query = mode === 'custom' ? { from, to } : mode === 'day' ? { from: day, to: day } : { month }
-  const set = (patch) => {
-    const next = new URLSearchParams(params)
-    for (const k of ['month', 'from', 'to', 'day']) next.delete(k)
-    for (const [k, v] of Object.entries(patch)) if (v) next.set(k, v)
-    setParams(next, { replace: true })
-  }
-  return { params, setParams, mode, month, day, from, to, query, set }
+  const p = usePeriodParams(dayOnly ? { dflt: 'day', modes: DAY_ONLY } : { dflt: 'month' })
+  // الشهر ?month= كما كان، والباقي من–إلى
+  const query = p.mode === 'month' ? { month: p.month } : p.range
+  return { params, setParams, p, query }
 }
 
 // ═══ الكشف في الصفحة: بطاقاتٌ وجداول بسمة النظام (لا ورقة A4 مرسومة — طلب المستخدم 2026-11-18:
@@ -305,7 +293,7 @@ function StatementView({ doctorId, query, onBack, showToast }) {
 }
 
 function StatementsTab({ showToast, dayOnly = false }) {
-  const { params, setParams, mode, month, day, from, to, query, set } = usePeriod(dayOnly)
+  const { params, setParams, p, query } = usePeriod(dayOnly)
   const doctorId = /^\d+$/.test(params.get('doctor') || '') ? params.get('doctor') : null
   const [data, setData] = useState(null)
   const [err, setErr] = useState(null)
@@ -350,8 +338,7 @@ function StatementsTab({ showToast, dayOnly = false }) {
     <>
       {/* كشريط «تقارير الدكاترة»: مسافةٌ عن خطّ التبويبات وعمّا تحته (طلب المستخدم 2026-11-18) */}
       <div className="pr-period">
-        <PeriodBar mode={mode} cur={data?.month || month} curDay={day} from={from || data?.from} to={to || data?.to} data={data}
-          set={(p) => set(p)} modes={dayOnly ? DAY_ONLY : MODES} />
+        <PeriodBar p={p} />
       </div>
       {doctorId ? (
         <StatementView doctorId={doctorId} query={query} onBack={() => openDoctor(null)} showToast={showToast} />

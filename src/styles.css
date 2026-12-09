@@ -349,6 +349,8 @@ td.num { font-variant-numeric: tabular-nums; }
   cursor: pointer; flex-shrink: 0;
 }
 .day-nav:hover { border-color: var(--primary); color: var(--primary); }
+.day-nav { display: inline-flex; align-items: center; justify-content: center; padding: 0; color: var(--accent-text); }
+.day-nav svg { width: 16px; height: 16px; }
 .day-chip {
   display: flex; flex-direction: column; align-items: center; gap: 1px;
   min-width: 62px; padding: 6px 8px;
@@ -3391,7 +3393,7 @@ button.doctors-search-clear:hover { background: var(--primary-soft); color: var(
   .inline.dd-export { flex: 1 1 100% !important; flex-wrap: wrap; }
   .board-head-actions { flex: 1 1 100% !important; flex-wrap: wrap; }
   .board-head-actions > * { flex: 1 1 auto; }
-  .board-head-actions > input { flex-basis: 100%; }
+  .board-head-actions > .dr-period { flex-basis: 100%; }
   .inline.dd-export > input { flex: 1 1 140px; }
   /* لا تلميح تمرير أفقي على بطاقةٍ صار جدولها بطاقات */
   .card:has(> table.rtable), .card:has(> div > table.rtable) { background-image: none; }
@@ -4596,6 +4598,10 @@ button.ghost.iron-details-btn { white-space: nowrap; padding-inline: 12px; }
 .dr-step { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1;
   background: var(--surface-1); color: var(--accent-text); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
 .dr-step:hover:not(:disabled) { background: var(--primary-soft); }
+/* السهمان أيقونتان تشيران للخارج (PeriodBar.jsx) — لا محرفا ‹ › اللذان يتمرأيان في RTL */
+.dr-step { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.dr-step svg { width: 18px; height: 18px; }
+.dr-period.is-single { justify-content: flex-start; }
 .dr-date { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 16px;
   border-radius: 12px; background: var(--surface-1); border: 1px solid var(--border); box-shadow: var(--shadow-card);
   font-weight: 800; font-size: 15px; color: var(--text-primary); cursor: pointer; white-space: nowrap; }
@@ -5636,7 +5642,6 @@ button.invx-counter.is-on, button.invx-counter.tone-warn.is-on, button.invx-coun
 .refx-head h2 { margin-bottom: 4px; }
 .refx-lead { margin: 0; max-width: 680px; }
 .refx-manage { flex: none; padding: 8px 16px; }
-.refx-periods { margin: 0; }
 .refx-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; align-items: center; padding: 20px 22px;
   background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-card); }
 .refx-hero-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -6151,9 +6156,7 @@ button.mp-arrow, button.mp-today { min-height: 40px; padding: 0 14px; font-size:
 .mp-bar { display: flex; flex-direction: column; gap: 10px; }
 .mp-search { width: 100%; min-height: 44px; font-size: 15px; }
 .mp-bar-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.mp-range { display: flex; gap: 10px; flex-wrap: wrap; }
-.mp-range label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-secondary); }
-.mp-range input[type='date'] { min-height: 40px; width: auto; }
+.mp-bar-row > .dr-period { flex: 1 1 auto; }
 .mp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
 .mp-head .mp-summary { margin: 0; }
 .mp-head .mp-filter { margin: 0; }
@@ -7815,7 +7818,7 @@ button.sb-item.cur { background: var(--primary-soft); }
 .bs-list-head h3 { margin: 0; }
 .bs-periods { margin: 10px 0; }
 .bs-deputy-pick { min-width: 200px; }
-.dr-year { min-width: 90px; justify-content: center; font-weight: 700; }
+.dr-year { min-width: 90px; justify-content: center; cursor: default; }
 
 /* ═══ الحملات المجانية (ClinicCampaigns.jsx) ═══ */
 .cmp-page { width: 100%; }
@@ -8363,3 +8366,21 @@ button.fd-chip .av-thumb { width: 34px; height: 34px; border-radius: 6px; object
 button.fd-chip span { display: grid; line-height: 1.3; }
 button.fd-chip b { font-size: 12.5px; }
 button.fd-chip small { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+/* ═══ شريط الفترة الموحّد في الشاشات التي انتقلت إليه (2026-12-09) ═══ */
+.dd-period { margin: 14px 0 16px; }
+.refx-periods { margin: 4px 0 2px; }
+.inv-range-bar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.inv-range-bar .inv-range { margin-bottom: 0; }
+.ir-log > .dr-period { margin-bottom: 14px; }
+.earn-card > .dr-period { margin: 6px 0 14px; }
+.cash-head-actions .dr-date, .board-head-actions .dr-date { min-width: 150px; justify-content: center; }
+/* الجوال: السهمان والأزرار ٤٤px لمساً في كلّ مكان */
+@media (max-width: 600px) {
+  .dr-seg { width: 100%; }
+  .dr-seg button { flex: 1 1 0; min-height: 44px; padding: 7px 8px; }
+  .dr-step { width: 44px; height: 44px; }
+  .dr-date { min-height: 44px; }
+  .dr-range .dr-date { flex: 1; justify-content: center; padding: 0 10px; }
+  .cash-head-actions .dr-period { width: 100%; }
+}

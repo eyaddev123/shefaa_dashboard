@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, AID_TYPES, DECISION_TYPES, fmtDate, fmtDateTime, fmtMoney, todayLocal } from '../api.js'
+import { api, AID_TYPES, DECISION_TYPES, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import { useDialogs } from '../dialogs.jsx'
 import Combobox from '../components/Combobox.jsx'
-import { PeriodBar } from './DoctorAccounts.jsx'
+import { PeriodBar, readPeriod } from '../components/PeriodBar.jsx'
 import { AttendeePicker, EndSessionDialog, StartSessionDialog, sessionAgenda } from '../components/board/SessionBar.jsx'
 
 // ═══ جلسات المجلس (2026-12-04) ═══
@@ -210,21 +210,14 @@ function DeputyCard({ data, isChairman, onChanged }) {
   )
 }
 
-// فلترة الجلسات بتاريخ انعقادها: يوم · شهر · سنة · فترة — بأسهم متل «أعمالي» (PeriodBar)
-const MODES = [['day', 'يوم'], ['month', 'شهر'], ['year', 'سنة'], ['custom', 'فترة']]
-function rangeOf(p) {
-  if (p.day) return { mode: 'day', from: p.day, to: p.day }
-  if (p.year) return { mode: 'year', from: `${p.year}-01-01`, to: `${p.year}-12-31` }
-  if (p.from) return { mode: 'custom', from: p.from, to: p.to }
-  return { mode: 'month', from: `${p.month}-01`, to: `${p.month}-31` }
-}
+// فلترة الجلسات بتاريخ انعقادها: يوم · شهر · سنة · فترة — بالشريط الموحّد (components/PeriodBar.jsx)
 
 const count = (n, one, two, many) => (n === 1 ? one : n === 2 ? two : `${n} ${many}`)
 
 function SessionsList({ sessions }) {
-  const today = todayLocal()
-  const [p, setP] = useState({ month: today.slice(0, 7) })
-  const r = rangeOf(p)
+  const [patch, setPatch] = useState({})
+  const p = readPeriod(new URLSearchParams(patch), { dflt: 'month' })
+  const r = p.range
   const shown = useMemo(() => sessions.filter((s) => s.held_on >= r.from && s.held_on <= r.to), [sessions, r.from, r.to])
   const decisions = shown.reduce((n, s) => n + s.decisions_count, 0)
   return (
@@ -234,9 +227,7 @@ function SessionsList({ sessions }) {
         <span className="muted">{shown.length === 0 ? 'ما في جلسات' : `${count(shown.length, 'جلسة واحدة', 'جلستين', 'جلسات')} · ${count(decisions, 'قرار واحد', 'قرارين', 'قرارات')}`}</span>
       </div>
       <div className="bs-periods">
-        <PeriodBar mode={r.mode} cur={p.month} curDay={p.day} curYear={p.year} from={p.from} to={p.to}
-          data={{ today, from: r.from, to: r.from > today ? r.from : today }} modes={MODES}
-          set={(np) => setP(Object.keys(np).length ? np : { month: today.slice(0, 7) })} />
+        <PeriodBar p={p} set={setPatch} />
       </div>
       <table className="bs-past">
         <thead><tr><th>رقم</th><th>التاريخ</th><th>الحاضرون</th><th>قرارات</th><th></th></tr></thead>
