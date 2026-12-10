@@ -16,6 +16,8 @@ import useServerDraft from '../useServerDraft.js'
 export default function NewRequest() {
   const { role } = useRole()
   const navigate = useNavigate()
+  // الخروج بلا تقديم: لمطرح ما إجت منه (ملف العيلة أو الطلبات) — مش دايماً «الطلبات» (request-back 2026-12-11)
+  const leave = (fallback) => (window.history.state?.idx > 0 ? navigate(-1) : navigate(fallback))
   const [params] = useSearchParams()
   const { id: editId } = useParams()
   const editing = !!editId
@@ -157,7 +159,8 @@ export default function NewRequest() {
           provider_discount: Number(discount) > 0 ? Number(discount) : null,
           reason,
         })
-        navigate(`/requests/${editId}`)
+        // التعديل بينفتح من صفحة الطلب ⇒ منرجع لها (بتنقرا من جديد)، فـ«رجوع» بعدها ما بيلاقي نموذج التعديل
+        leave(`/requests/${editId}`)
       } catch (e) { setErr(e.message); setBusy(false) }
       return
     }
@@ -175,7 +178,8 @@ export default function NewRequest() {
         ...(draftId ? { draft_id: draftId } : {}),
       }, [])
       draft.forget()
-      navigate(`/requests/${created.id}`)
+      // replace: «رجوع» من الطلب الجديد بيرجّع لملف العيلة (أو الطلبات)، مش لصفحة الإضافة
+      navigate(`/requests/${created.id}`, { replace: true })
     } catch (e) { draft.resume(); setErr(e.message); setBusy(false) }
   }
 
@@ -384,10 +388,10 @@ export default function NewRequest() {
             <button type="submit" className="nr-submit" disabled={!canSubmit}>
               {editing ? (busy ? 'جارٍ الحفظ…' : '✓ حفظ التعديل') : (busy ? 'جارٍ التقديم…' : '✓ تقديم الطلب')}
             </button>
-            <button type="button" className="ghost nr-leave" onClick={() => navigate(editing ? `/requests/${editId}` : '/requests')}>
+            <button type="button" className="ghost nr-leave" onClick={() => leave(editing ? `/requests/${editId}` : '/requests')}>
               {editing ? 'رجوع بلا حفظ' : draft.id ? 'خروج — المسودة محفوظة' : 'إلغاء'}
             </button>
-            {!editing && draft.id && <div className="nr-del"><DeleteDraft draft={draft} onDone={() => navigate('/requests')} /></div>}
+            {!editing && draft.id && <div className="nr-del"><DeleteDraft draft={draft} onDone={() => leave('/requests')} /></div>}
           </div>
         </aside>
       </form>

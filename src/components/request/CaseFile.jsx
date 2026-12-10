@@ -1,5 +1,5 @@
 import FamilyDocuments from '../family/FamilyDocuments.jsx'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { memberWork } from '../family/MemberDrawer.jsx'
 import { Link } from 'react-router-dom'
 import { AID_TYPES, DECISION_TYPES, MARITAL_STATUS, PARTY_KINDS, RELATIONS, SERVICE_UNITS, STATUSES, fmtDate, fmtDateTime, fmtMoney, NUM_LOCALE, todayLocal } from '../../api.js'
@@ -362,6 +362,38 @@ export function PeoplePane({ r, fam, study }) {
 }
 
 // ═══ تبويب الدراسة الاجتماعية ═══
+// الأولاد الكبار ومساعدتهم لأهلهم — من الدراسة (children-help). المستخدم: «كتير مهمة» بتبويب الدراسة بالطلب
+function ChildrenHelp({ study, members }) {
+  const byId = new Map(members.map((m) => [String(m.id), m]))
+  const rows = (study.members || []).map((x) => ({ ...byId.get(String(x.person_id)), ...x }))
+  const yes = rows.filter((x) => x.helps_parents === 'yes').length
+  const no = rows.filter((x) => x.helps_parents === 'no').length
+  const sum = [yes && `${yes} ${yes === 1 ? 'بيساعد' : 'بيساعدوا'}`, no && `${no} ${no === 1 ? 'ما بيساعد' : 'ما بيساعدوا'}`].filter(Boolean).join(' · ')
+  return (
+    <div className="rx-box rx-kids-help"><h5>الأولاد الكبار — بيساعدوا أهلهم؟{sum && <span className="muted"> {sum}</span>}</h5>
+      {rows.length === 0
+        ? <p className="muted" style={{ margin: 0 }}>ما في أولاد كبار بالدراسة.</p>
+        : (
+          <div className="rx-cond">
+            {rows.map((x) => {
+              const f = isFemale(x.relation)
+              const age = ageOf(x)
+              return (
+                <Fragment key={x.person_id}>
+                  <span>{x.name}<small className="muted">{[age != null && ` · ${age} سنة`, x.lives_separately && (f ? ' · ساكنة لحالها' : ' · ساكن لحاله')].filter(Boolean).join('')}</small></span>
+                  <span>{x.helps_parents === 'yes'
+                    ? <b>{f ? 'بتساعد' : 'بيساعد'}{x.help_percent != null && ` — تقريباً ${x.help_percent}%`}</b>
+                    : x.helps_parents === 'no'
+                      ? <span className="no">{f ? 'ما بتساعد أبداً' : 'ما بيساعد أبداً'}</span>
+                      : <span className="muted">ما منعرف</span>}</span>
+                </Fragment>
+              )
+            })}
+          </div>)}
+    </div>
+  )
+}
+
 export function StudyPane({ fam, study, asOf }) {
   if (!fam) return <p className="empty">جارٍ التحميل…</p>
   if (!study) return (
@@ -394,6 +426,7 @@ export function StudyPane({ fam, study, asOf }) {
           </div>
           {study.house_notes && <div className="rx-note">{study.house_notes}</div>}
       </div>
+      <ChildrenHelp study={study} members={members} />
       {study.other_notes && <div className="rx-note">ملاحظات الدراسة: {study.other_notes}</div>}
       {(study.patient_needs || study.committee_proposal || num(study.proposed_percentage) != null) && (
         <div className="rx-box rx-committee"><h5>رأي لجنة الدراسة
