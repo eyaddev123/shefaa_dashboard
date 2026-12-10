@@ -317,8 +317,8 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
             )}
             {withCounts && (
               <div className="md-row md-r2">
-                <div className="field"><label htmlFor={id('sc')}>عدد الصبيان</label><input id={id('sc')} value={m.sons_count ?? ''} placeholder="ما منعرف" onChange={inp('sons_count')} inputMode="numeric" dir="ltr" /></div>
-                <div className="field"><label htmlFor={id('dc')}>عدد البنات</label><input id={id('dc')} value={m.daughters_count ?? ''} placeholder="ما منعرف" onChange={inp('daughters_count')} inputMode="numeric" dir="ltr" /></div>
+                <div className="field"><label htmlFor={id('sc')}>عدد الصبيان</label><input id={id('sc')} value={m.sons_count ?? ''} onChange={inp('sons_count')} inputMode="numeric" dir="ltr" /></div>
+                <div className="field"><label htmlFor={id('dc')}>عدد البنات</label><input id={id('dc')} value={m.daughters_count ?? ''} onChange={inp('daughters_count')} inputMode="numeric" dir="ltr" /></div>
               </div>
             )}
             {isChild && m.marital_status === 'married' && !dead && (

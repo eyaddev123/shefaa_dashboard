@@ -118,7 +118,7 @@ function FixDialog({ h, iss, onClose, onSaved }) {
               {[['daughters_count', 'عدد البنات'], ['sons_count', 'عدد الصبيان']].map(([k, t]) => (
                 <div className="field" key={k}>
                   <label htmlFor={`ai-${k}`}>{t}</label>
-                  <input id={`ai-${k}`} dir="ltr" inputMode="numeric" placeholder="ما منعرف" value={kids[k]}
+                  <input id={`ai-${k}`} dir="ltr" inputMode="numeric" value={kids[k]}
                          onChange={(e) => setKids((x) => ({ ...x, [k]: e.target.value }))} />
                 </div>
               ))}
@@ -295,7 +295,7 @@ function FixAllDialog({ h, onClose, onChanged }) {
                         {[['daughters_count', 'عدد البنات'], ['sons_count', 'عدد الصبيان']].map(([k, t]) => (
                           <div className="field" key={k}>
                             <label htmlFor={`ai-${g.key}-${k}`}>{t}</label>
-                            <input id={`ai-${g.key}-${k}`} dir="ltr" inputMode="numeric" placeholder="ما منعرف" value={kids[g.key]?.[k] ?? ''}
+                            <input id={`ai-${g.key}-${k}`} dir="ltr" inputMode="numeric" value={kids[g.key]?.[k] ?? ''}
                                    onChange={(e) => setKids((x) => ({ ...x, [g.key]: { ...x[g.key], [k]: e.target.value } }))} />
                           </div>
                         ))}
