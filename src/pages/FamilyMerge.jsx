@@ -19,14 +19,15 @@ import { fmtYmd, isFemale, isWife, WIVES, FATHER_STATUS } from '../family-file.j
 const FIELDS = [
   ['surname', 'الكنية'],
   ['opened_at', 'تاريخ فتح الملف', 'opened_ymd'],
-  ['mobile', 'الجوال (واتساب)'], ['phone', 'هاتف أرضي'],
+  ['mobile', 'الموبايل (واتساب)'], ['phone', 'الهاتف الأرضي'],
+  ['other_phone', 'رقم آخر'], ['other_phone_name', 'رقم مين؟'],
   ['current_address', 'العنوان الحالي'], ['previous_address', 'العنوان في داريا سابقاً'],
   ['applicant_name', 'مقدّم الطلب'], ['applicant_phone', 'هاتف مقدّم الطلب'],
   ['family_card_no', 'رقم البطاقة العائلية'], ['family_card_date', 'تاريخ البطاقة', 'family_card_ymd'],
   ['civil_registry', 'مكان ورقم القيد'], ['notes', 'ملاحظات'],
   ['father_status', 'وضع الأب'], ['father_status_year', 'من سنة (الأب)'], ['father_status_notes', 'ملاحظة عن الأب'],
 ]
-const LTR = new Set(['mobile', 'phone', 'applicant_phone', 'family_card_no'])
+const LTR = new Set(['mobile', 'phone', 'applicant_phone', 'other_phone', 'family_card_no'])
 // عدد بكلمته: «طلب» للواحد و«طلبات» لغيره (لا «1 طلبات»)
 const cnt = (n, one, many) => (n === 1 ? `${one} واحد` : `${n} ${many}`)
 const isEmpty = (v) => v == null || String(v).trim() === ''

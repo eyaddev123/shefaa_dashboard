@@ -62,13 +62,100 @@ function AddMember({ familyId, family, members, onCreated, onClose }) {
   )
 }
 
+// ═══ تعديل فرد — نفس نافذة الإضافة (family-simple 2026-12-10) ═══
+// وتحت: «طلباته» و«سجل التعديلات» مخفي بكبسة — سجل الفرد هون وحده، مش بأثر الملف.
+// اسم رب الأسرة أو الزوجة انعدّل ⇒ الخادم بينزّله عند الولاد (cascadeParentNames).
+function EditMember({ member, family, members, onSaved, onClose }) {
+  const dlg = useDialogs()
+  const { role } = useRole()
+  const [err, setErr] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [hist, setHist] = useState(null)        // null مسكّر | 'loading' | [] | { error }
+  const head = members.find((m) => m.is_head)
+  const wife1 = members.find((m) => m.relation === 'wife_1')
+  const wifeNames = members.filter((m) => isWife(m.relation)).map((m) => firstName(m.name))
+  const headParts = splitHeadName(head?.name, head?.father_name, family.surname)
+  const surname = family.surname || headParts.surname
+  const isHead = member.is_head || member.relation === 'head'
+  const initial = {
+    ...blankPerson(isHead ? 'head' : member.relation),
+    ...Object.fromEntries(Object.entries(member).map(([k, v]) => [k, v == null ? '' : v])),
+    relation: isHead ? 'head' : member.relation,
+    employment_status: member.employment_status || null,
+    surname: isHead ? (family.surname || headParts.surname) : '',
+    fatherEdited: true, motherEdited: true,
+  }
+  const save = async (m) => {
+    setErr(null); setBusy(true)
+    try {
+      const body = { ...memberPayload(m), version: member.version }
+      delete body.relation
+      if (CHILD_RELATIONS.has(m.relation)) body.relation = m.relation
+      if (isHead) body.surname = m.surname || ''
+      const u = await api.updatePerson(member.id, body)
+      onSaved()
+      onClose()
+      if (u.standing_suspended)
+        await dlg.alert({ title: 'عُلّق الاعتماد الدائم', body: 'عُدّلت هوية رب الأسرة — عُلّق الاعتماد الدائم بانتظار تأكيد المدير المسؤول.' })
+    } catch (e) { setErr(e.code === 'NO_CHANGES' ? 'ما تغيّر شي' : e.message) } finally { setBusy(false) }
+  }
+  const remove = async () => {
+    const reason = await dlg.prompt({
+      title: `حذف ${member.name}`,
+      body: 'للفرد اللي انضاف بالغلط بس. ما بينحذف إذا كان مستفيد من طلب أو داخل بدراسة. اكتبي السبب — بيتسجّل بسجل الملف.',
+      placeholder: 'مثلاً: مكرّر، انكتب بالغلط', confirmLabel: 'حذف الفرد', danger: true, required: true,
+    })
+    if (!reason || !reason.trim()) return
+    try { await api.deletePerson(member.id, reason.trim()); onSaved(); onClose() }
+    catch (e) { await dlg.alert({ title: 'ما انحذف', body: e.message }) }
+  }
+  const toggleHist = async () => {
+    if (hist && hist !== 'loading') { setHist(null); return }
+    setHist('loading')
+    try { setHist((await api.person(member.id)).edit_history || []) } catch (e) { setHist({ error: e.message }) }
+  }
+  const open = hist && hist !== 'loading'
+  const extra = (
+    <section className="md-sec md-extra">
+      <div className="md-extra-row">
+        {member.requests_count > 0 && <Link className="plain" to={`/persons/${member.id}`}>طلباته ({member.requests_count}) ←</Link>}
+        <button type="button" className="md-more" onClick={toggleHist} aria-expanded={!!open}>
+          {hist === 'loading' ? 'جارٍ التحميل…' : open ? 'خبّي سجل التعديلات' : 'سجل التعديلات'}
+        </button>
+      </div>
+      {hist?.error && <p className="error">{hist.error}</p>}
+      {Array.isArray(hist) && (hist.length === 0 ? <p className="md-muted md-hist-empty">ما انعدّل شي على هالفرد.</p> : (
+        <ul className="md-hist">
+          {hist.map((x) => (
+            <li key={x.id}>
+              <span>{fieldLabel(x.field)}: <span className="ff-old">{showVal(x.field, x.old_value)}</span> ← <b>{showVal(x.field, x.new_value)}</b></span>
+              <span className="md-hist-when">{x.changed_by_name || '—'} · {fmtDateTime(x.changed_at)}</span>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </section>
+  )
+  return (
+    <MemberDrawer initial={initial} mode="edit"
+      familyLabel={`عائلة ${family.head_name} · ملف ${family.file_number}`}
+      parents={{ father: headParts.first, mother: firstName(wife1?.name) }} surname={surname} surnameGuessed={!family.surname && !!surname}
+      motherOptions={wifeNames}
+      relations={CHILD_RELATIONS.has(member.relation) ? [['son', 'ابن'], ['daughter', 'ابنة']] : []}
+      extra={extra}
+      onSave={save} onCancel={onClose} busy={busy} error={err}
+      onRemove={role === 'officer' && !isHead ? remove : undefined} />
+  )
+}
+
 // ═══ رأس الملف — عرض وتعديل (نافذة) ═══
 const HEADER_FIELDS = [
   ['file_number', 'رقم الملف', { dir: 'ltr' }], ['serial_no', 'المسلسل', { dir: 'ltr' }],
   ['surname', 'الكنية', {}], ['opened_at', 'تاريخ فتح الملف', { type: 'date' }], ['family_card_no', 'رقم البطاقة العائلية', { dir: 'ltr' }],
   ['family_card_date', 'تاريخ البطاقة', { type: 'date' }], ['civil_registry', 'مكان ورقم القيد', {}],
   ['current_address', 'العنوان الحالي', { wide: true }], ['previous_address', 'العنوان في داريا سابقاً', { wide: true }],
-  ['mobile', 'الجوال (واتساب)', { dir: 'ltr' }], ['phone', 'هاتف أرضي', { dir: 'ltr' }],
+  ['mobile', 'الموبايل (واتساب)', { dir: 'ltr' }], ['phone', 'الهاتف الأرضي', { dir: 'ltr' }],
+  ['other_phone', 'رقم آخر', { dir: 'ltr' }], ['other_phone_name', 'رقم مين؟', {}],
   ['applicant_name', 'مقدّم الطلب', {}], ['applicant_phone', 'هاتف مقدّم الطلب', { dir: 'ltr' }],
   ['father_status', 'وضع الأب', { type: 'father' }], ['father_status_year', 'من سنة', { dir: 'ltr' }],
   ['father_status_notes', 'ملاحظة عن الأب', { wide: true }],
@@ -77,11 +164,10 @@ const HEADER_FIELDS = [
 const isFatherDetail = (k) => k === 'father_status_year' || k === 'father_status_notes'
 const headerValue = (h, k) => (k === 'opened_at' ? h.opened_ymd : k === 'family_card_date' ? h.family_card_ymd : h[k]) ?? ''
 
-function HeaderCard({ h, canEdit, onSaved }) {
-  const [editing, setEditing] = useState(null)   // نسخة الحقول أثناء التعديل
+export const headerDraft = (h) => Object.fromEntries(HEADER_FIELDS.map(([k]) => [k, headerValue(h, k)]))
+function HeaderCard({ h, canEdit, onSaved, editing, setEditing, modalOnly = false }) {
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
-  const open = () => { setErr(null); setEditing(Object.fromEntries(HEADER_FIELDS.map(([k]) => [k, headerValue(h, k)]))) }
   const save = async () => {
     // نرسل ما تغيّر وحده — رقمٌ قديم معطوب من الأرشيف لا يمنع تصحيح العنوان
     const changed = Object.fromEntries(HEADER_FIELDS.map(([k]) => k)
@@ -100,20 +186,10 @@ function HeaderCard({ h, canEdit, onSaved }) {
     if (!v) return <span className="ff-muted">—</span>
     if (k === 'opened_at' || k === 'family_card_date') return <span dir="ltr">{fmtYmd(v)}</span>
     if (k === 'father_status') return <span className={v !== 'present' ? 'ff-father' : undefined}>{FATHER_STATUS[v] || v}</span>
-    return <span dir={['mobile', 'phone', 'applicant_phone', 'file_number', 'serial_no', 'family_card_no'].includes(k) ? 'ltr' : undefined}>{v}</span>
+    return <span dir={['mobile', 'phone', 'applicant_phone', 'other_phone', 'file_number', 'serial_no', 'family_card_no'].includes(k) ? 'ltr' : undefined}>{v}</span>
   }
-  return (
-    <section className="card" aria-labelledby="ff-hdr">
-      <div className="ff-sec-row">
-        <h3 id="ff-hdr" className="ff-sec-h" style={{ margin: 0 }}>بيانات الملف</h3>
-        {canEdit && <button type="button" className="ff-btn-soft" onClick={open}>تعديل</button>}
-      </div>
-      <dl className="ff-info">
-        {HEADER_FIELDS.filter(([k]) => (k !== 'notes' || h.notes) && (!isFatherDetail(k) || h[k])).map(([k, label, o]) => (
-          <div key={k} className={o.wide ? 'ff-span2' : ''}><dt>{label}</dt><dd>{show(k)}</dd></div>
-        ))}
-      </dl>
-      {editing && (
+  const modal = (
+    editing && (
         <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setEditing(null) }}>
           <div className="modal-card ff-modal" role="dialog" aria-modal="true" aria-labelledby="ff-edit-h">
             <h3 id="ff-edit-h">تعديل بيانات الملف</h3>
@@ -138,7 +214,21 @@ function HeaderCard({ h, canEdit, onSaved }) {
             </div>
           </div>
         </div>
-      )}
+    )
+  )
+  if (modalOnly) return modal
+  // المعبّى بس — الفاضي سطر واحد تحت، وبيتعبّى من «تعديل» (family-simple: «بسيط»)
+  const filled = HEADER_FIELDS.filter(([k]) => headerValue(h, k) !== '' && !(k === 'father_status' && h[k] === 'present'))
+  const empty = HEADER_FIELDS.filter(([k]) => headerValue(h, k) === '' && !isFatherDetail(k) && !(k === 'other_phone_name' && !h.other_phone))
+  return (
+    <section aria-label="بيانات الملف">
+      <dl className="ff-info">
+        {filled.map(([k, label, o]) => (
+          <div key={k} className={o.wide ? 'ff-span2' : ''}><dt>{label}</dt><dd>{show(k)}</dd></div>
+        ))}
+      </dl>
+      {empty.length > 0 && <p className="fx-empty">ما انكتب بعد: {empty.map(([, l]) => l).join('، ')}</p>}
+      {modal}
     </section>
   )
 }
@@ -205,7 +295,7 @@ const ENTITY_LABEL = { family: 'بيانات الملف', resource: 'مورد', 
 const FIELD_LABEL = {
   file_number: 'رقم الملف', serial_no: 'المسلسل', opened_at: 'تاريخ الفتح', applicant_name: 'مقدّم الطلب',
   applicant_phone: 'هاتف مقدّم الطلب', current_address: 'العنوان الحالي', previous_address: 'العنوان السابق',
-  phone: 'الهاتف', mobile: 'الجوال', family_card_no: 'رقم البطاقة', family_card_date: 'تاريخ البطاقة',
+  phone: 'الهاتف الأرضي', mobile: 'الموبايل', other_phone: 'رقم آخر', other_phone_name: 'رقم مين', family_card_no: 'رقم البطاقة', family_card_date: 'تاريخ البطاقة',
   civil_registry: 'مكان ورقم القيد', notes: 'ملاحظات', surname: 'الكنية',
   father_status: 'وضع الأب', father_status_year: 'سنة وضع الأب', father_status_notes: 'ملاحظة عن الأب',
   has_chronic: 'مرض', chronic_notes: 'وصف المرض', medication_cost: 'كلفة الدوا', has_disability: 'إعاقة',
@@ -241,16 +331,16 @@ const showVal = (field, v) => {
   if (maps[k]?.[v]) return maps[k][v]
   if (k === 'marital_status') return MARITAL_STATUS[v]?.m || v
   if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return fmtYmd(v)
-  if (/^\d+(\.\d+)?$/.test(v) && !['birth_year', 'file_number', 'serial_no', 'national_id', 'mobile', 'phone', 'applicant_phone', 'family_card_no'].includes(k)) return fmtAmount(v)
+  if (/^\d+(\.\d+)?$/.test(v) && !['birth_year', 'file_number', 'serial_no', 'national_id', 'mobile', 'phone', 'applicant_phone', 'other_phone', 'family_card_no'].includes(k)) return fmtAmount(v)
   return v
 }
+// تبويب «السجل»: أثر الملف نفسه (بياناته، الدراسات، الوثائق، حذف ودمج) — تعديلات كل فرد بنافذته
 function HistoryCard({ history }) {
-  if (history.length === 0) return null
+  if (history.length === 0) return <p className="ff-empty">ما انعدّل شي على الملف.</p>
   return (
-    <section className="card" aria-labelledby="ff-hist-h">
-      <details>
-        <summary className="ff-hist-sum"><h3 id="ff-hist-h" className="ff-sec-h" style={{ display: 'inline', margin: 0 }}>سجل التعديلات</h3>
-          <span className="ff-note" style={{ marginInlineStart: 8 }}>({history.length}) — مين عدّل شو وإمتى</span></summary>
+    <section aria-label="سجل الملف">
+      <p className="fx-line">مين عدّل شو وإمتى على الملف — تعديلات كل فرد بتلاقيها لمّا تفتحيه.</p>
+      <div>
         <ul className="ff-hist">
           {history.map((x, i) => (
             <li key={i}>
@@ -278,7 +368,7 @@ function HistoryCard({ history }) {
             </li>
           ))}
         </ul>
-      </details>
+      </div>
     </section>
   )
 }
@@ -297,8 +387,12 @@ export default function FamilyDetail() {
   const [revoking, setRevoking] = useState(null)
   const [confirming, setConfirming] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [hdrEdit, setHdrEdit] = useState(null)    // نافذة «تعديل بيانات الملف» (من الرأس أو من التبويب)
 
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  // ?member=ID: نافذة تعديل الفرد مفتوحة (من «تعديل» بصفحة الفرد، أو كبسة على الكرت)
+  const editingId = params.get('member')
+  const openMember = (mid) => setParams((p) => { const n = new URLSearchParams(p); if (mid) n.set('member', mid); else n.delete('member'); return n }, { replace: true })
   const load = useCallback(() => api.family(id).then(setH), [id])
   const loadStanding = useCallback(
     () => api.standingApprovals(id).then((r) => {
@@ -352,21 +446,55 @@ export default function FamilyDetail() {
 
   const canEdit = role === 'officer'
 
-  return (
-    <div className="ff-page">
-      <h2>
-        ملف {h.file_number} — عائلة {h.head_name}
-        {active && (suspended
-          ? <span className="standing-badge suspended" style={{ marginRight: 10 }}>اعتماد معلّق</span>
-          : <span className="standing-badge" style={{ marginRight: 10 }}>معتمدة دائماً</span>)}
-      </h2>
-      <p className="subtitle">
-        فُتح في {fmtYmd(h.opened_ymd)} · {h.current_address || 'بدون عنوان'} ·
-        جوال: <span dir="ltr">{h.mobile || '—'}</span>
-      </p>
+  const alive = h.members.filter((m) => !m.is_deceased)
+  const home = alive.filter((m) => !m.lives_separately).length
+  const earners = alive.filter((m) => !m.lives_separately && (m.employment_status === 'working' || (m.employment_status !== 'not_working' && Number(m.monthly_wage) > 0))).length
+  const TABS = [
+    ['members', 'الأفراد', alive.length],
+    ['requests', 'الطلبات', h.requests.length],
+    ['study', 'الدراسة الاجتماعية', (h.studies || []).length || null],
+    ['docs', 'الوثائق', null],
+    ['info', 'بيانات الملف', null],
+    ['log', 'السجل', null],
+  ]
+  const tab = TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'members'
+  const setTab = (k) => setParams((p) => { const n = new URLSearchParams(p); if (k === 'members') n.delete('tab'); else n.set('tab', k); return n }, { replace: true })
+  const contacts = [
+    h.mobile && ['📱', h.mobile, 'واتساب'],
+    h.phone && ['☎', h.phone, 'أرضي'],
+    h.other_phone && ['📞', h.other_phone, h.other_phone_name || 'رقم آخر'],
+  ].filter(Boolean)
 
-      <div className="ff-layout">
-      <div className="ff-main">
+  return (
+    <div className="ff-page fx-page">
+      {/* ═══ الرأس: مين العيلة وكيف منوصلها — والباقي بالتبويبات (family-simple 2026-12-10) ═══ */}
+      <header className="card fx-head">
+        <div className="fx-head-top">
+          <div>
+            <h2 className="fx-title">عائلة {h.head_name}</h2>
+            <div className="fx-sub">
+              <span>ملف <b dir="ltr">{h.file_number}</b></span>
+              {h.opened_ymd && <span>فُتح {fmtYmd(h.opened_ymd)}</span>}
+              {active && (suspended
+                ? <span className="standing-badge suspended">اعتماد معلّق</span>
+                : <span className="standing-badge">معتمدة دائماً</span>)}
+              {h.father_status && h.father_status !== 'present' && <span className="ff-father">{FATHER_STATUS[h.father_status]}{h.father_status_notes ? ` — ${h.father_status_notes}` : ''}</span>}
+            </div>
+          </div>
+          {canEdit && (
+            <div className="fx-actions">
+              <button type="button" className="ff-btn-soft" onClick={() => setHdrEdit(headerDraft(h))}>تعديل بيانات الملف</button>
+              <button type="button" onClick={() => navigate(`/requests/new?family=${id}`)}>+ طلب جديد</button>
+            </div>
+          )}
+        </div>
+        <div className="fx-contact">
+          {contacts.length
+            ? contacts.map(([ic, n, l]) => <span key={n + l} className="fx-ph"><span aria-hidden="true">{ic}</span><b dir="ltr">{n}</b><small>{l}</small></span>)
+            : <span className="ff-muted">ما في رقم تلفون</span>}
+          <span className="fx-adr">📍 {h.current_address || <span className="ff-muted">بلا عنوان</span>}</span>
+        </div>
+      </header>
 
       {params.get('merged') && (
         <p className="fm-banner" role="status">✓ اندمج ملف {params.get('merged')} بهاد الملف. رقمه صار يوصل لهون.</p>)}
@@ -375,23 +503,20 @@ export default function FamilyDetail() {
 
       <ArchiveIssues h={h} canEdit={canEdit} onChanged={load} />
 
-      <div className="tiles">
-        <div className="tile"><div className="label">أفراد العائلة</div><div className="value">{h.members.filter((m) => !m.is_deceased).length}</div></div>
-        <div className="tile"><div className="label">طلبات العائلة</div><div className="value">{h.requests.length}</div></div>
-        <div className="tile">
-          <div className="label">إجمالي المصروف للعائلة</div>
-          <div className="value" style={{ fontSize: 22 }}>{fmtMoney(h.disbursed_total)}</div>
-          <div className="hint">عبر كل الطلبات وسندات الصرف</div>
-        </div>
+      <section className="card fx-body">
+      <div className="rx-tabs fx-tabs" role="tablist">
+        {TABS.map(([k, l, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} id={`fx-tab-${k}`}
+                  className={`rx-tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}{n != null && <i>{n}</i>}</button>
+        ))}
       </div>
+      <div className="fx-pane" role="tabpanel" aria-labelledby={`fx-tab-${tab}`}>
 
-      <HeaderCard h={h} canEdit={canEdit} onSaved={load} />
-
-      {/* ═══ الاعتماد الدائم: الشروط + الطلب الأصلي + سجلّ المنح والسحب ═══
-          الشروط معروضة نصاً لأن الموظف يحتاج أن يعرف **لماذا** مرّ طلب ولم يمرّ غيره. */}
+      {tab === 'info' && <>
+      <HeaderCard h={h} canEdit={canEdit} onSaved={load} editing={hdrEdit} setEditing={setHdrEdit} />
       {(active || history.length > 0) && (
-        <div className="card">
-          <h3>الاعتماد الدائم</h3>
+        <div className="fx-block">
+          <h3 className="ff-sec-h">الاعتماد الدائم</h3>
           {active ? (
             <>
               <p>
@@ -460,22 +585,23 @@ export default function FamilyDetail() {
         </div>
       )}
 
-      <section className="card" aria-labelledby="fd-mem-h">
-        <div className="ff-sec-row">
-          <div>
-            <h3 id="fd-mem-h" className="ff-sec-h" style={{ margin: 0 }}>أفراد العائلة</h3>
-            <p className="ff-sec-sub" style={{ margin: '2px 0 0' }}>{(() => {
-              const alive = h.members.filter((m) => !m.is_deceased)
-              const home = alive.filter((m) => !m.lives_separately).length
-              const earners = alive.filter((m) => !m.lives_separately && (m.employment_status === 'working' || (m.employment_status !== 'not_working' && Number(m.monthly_wage) > 0))).length
-              return `${alive.length} ${alive.length >= 3 && alive.length <= 10 ? 'أفراد' : 'فرد'} · ${home} بالبيت · ${earners} ${earners === 1 ? 'شغّال' : 'شغّالين'} — كبسة على الفرد بتفتح سجلّه وتعديله`
-            })()}</p>
-          </div>
-          {canEdit && <button type="button" onClick={() => setAdding(true)}>+ إضافة فرد</button>}
-        </div>
+      {h.merged_from?.length > 0 && (
+        <div className="fx-block" aria-labelledby="fm-from-h">
+          <h3 id="fm-from-h" className="ff-sec-h">ملفات مدموجة بهاد الملف</h3>
+          <ul className="fm-from">
+            {h.merged_from.map((m) => (
+              <li key={m.id}><b>ملف {m.file_number}</b> · {fmtDateTime(m.merged_at)} · {m.merged_by_name || '—'}
+                {m.reason && <span className="ff-note"> — {m.reason}</span>}</li>
+            ))}
+          </ul>
+        </div>)}
+      </>}
+
+      {tab === 'members' && <>
+        <p className="fx-line">{`${alive.length} ${alive.length >= 3 && alive.length <= 10 ? 'أفراد' : 'فرد'} · ${home} بالبيت · ${earners} ${earners === 1 ? 'شغّال' : 'شغّالين'}`}{canEdit && ' — كبسي على الفرد لتعدّليه'}</p>
         <div className="mc-grid">
           {[...h.members].sort((a, b) => Number(!!a.is_deceased) - Number(!!b.is_deceased)).map((m) => (
-            <MemberCard key={m.id} m={m} onClick={() => navigate(`/persons/${m.id}`)} />
+            <MemberCard key={m.id} m={m} onClick={() => (canEdit ? openMember(String(m.id)) : navigate(`/persons/${m.id}`))} />
           ))}
           {canEdit && (
             <button type="button" className="mc mc-add" onClick={() => setAdding(true)}>
@@ -485,34 +611,23 @@ export default function FamilyDetail() {
         </div>
         {adding && <AddMember familyId={id} family={h} members={h.members}
           onCreated={() => load().then(() => {})} onClose={() => setAdding(false)} />}
-      </section>
+        {canEdit && editingId && (() => {
+          const mem = h.members.find((x) => String(x.id) === editingId)
+          return mem ? <EditMember key={`${mem.id}-${mem.version}`} member={mem} family={h} members={h.members}
+            onSaved={() => { load(); loadStanding() }} onClose={() => openMember(null)} /> : null
+        })()}
+      </>}
 
-      <FamilyDocuments familyId={id} members={h.members} canEdit={canEdit} />
+      {tab === 'docs' && <FamilyDocuments familyId={id} members={h.members} canEdit={canEdit} />}
 
-      {(h.studies || []).length > 0 && <AssetsCard familyId={id} resources={h.resources || []} properties={h.properties || []} latest={h.studies?.[0]} canEdit={canEdit} />}
-      <StudiesCard familyId={id} studies={h.studies || []} canEdit={canEdit} />
-      {h.merged_from?.length > 0 && (
-        <section className="card" aria-labelledby="fm-from-h">
-          <h3 id="fm-from-h" className="ff-sec-h">ملفات مدموجة بهاد الملف</h3>
-          <ul className="fm-from">
-            {h.merged_from.map((m) => (
-              <li key={m.id}><b>ملف {m.file_number}</b> · {fmtDateTime(m.merged_at)} · {m.merged_by_name || '—'}
-                {m.reason && <span className="ff-note"> — {m.reason}</span>}</li>
-            ))}
-          </ul>
-        </section>)}
-      <HistoryCard history={h.history || []} />
+      {tab === 'study' && <>
+        <StudiesCard familyId={id} studies={h.studies || []} canEdit={canEdit} />
+        {(h.studies || []).length > 0 && <AssetsCard familyId={id} resources={h.resources || []} properties={h.properties || []} latest={h.studies?.[0]} canEdit={canEdit} />}
+      </>}
 
-      <div className="card">
-        <h3 style={{ justifyContent: 'space-between' }}>
-          طلبات هذه العائلة
-          {role === 'officer' && (
-            <button style={{ padding: '7px 16px', fontSize: 12.5 }}
-                    onClick={() => navigate(`/requests/new?family=${id}`)}>
-              ＋ تقديم طلب لهذه العائلة
-            </button>
-          )}
-        </h3>
+      {tab === 'log' && <HistoryCard history={h.history || []} />}
+
+      {tab === 'requests' && <>
         <table>
           <thead>
             <tr><th>رقم الطلب</th><th>النوع</th><th>المستفيدون</th><th>التاريخ</th><th>الحالة</th><th>المصروف</th></tr>
@@ -538,10 +653,12 @@ export default function FamilyDetail() {
             {h.requests.length === 0 && <tr><td colSpan={6} className="empty">لا طلبات على هذا الملف</td></tr>}
           </tbody>
         </table>
+        {Number(h.disbursed_total) > 0 && <div className="rx-sum"><span>كل اللي انصرف لهالعيلة <b>{fmtMoney(h.disbursed_total)}</b></span></div>}
+      </>}
       </div>
-      </div>
+      </section>
 
-      </div>
+      {hdrEdit && !(tab === 'info') && <HeaderCard h={h} canEdit={canEdit} onSaved={load} editing={hdrEdit} setEditing={setHdrEdit} modalOnly />}
     </div>
   )
 }

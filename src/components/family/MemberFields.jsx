@@ -244,6 +244,8 @@ export function memberPayload(m) {
     not_working_reason: m.not_working_reason || null,
     pension_amount: num(m.pension_amount),
     lives_separately: !!m.lives_separately,
+    national_id: m.national_id ? String(m.national_id).trim() || null : null,
+    notes: m.notes ? String(m.notes).trim() || null : null,
     ...caseDetailPayload(m),
   }
 }

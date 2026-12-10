@@ -117,8 +117,7 @@ export function familyNumbers({ members: all = [], resources = [], properties = 
     : 0
   const outside = fromResources + fromChildren
   const rent = study && study.housing_ownership === 'rent' ? parseAmount(study.rent_amount) || 0 : 0
-  const perPerson = living.length ? Math.round((income + outside - rent) / living.length) : null
-  return { total: members.length, living: living.length, income, wages, pensions, propertyRent, earners, outside, rent, perPerson }
+  return { total: members.length, living: living.length, income, wages, pensions, propertyRent, earners, outside, rent }
 }
 
 // وصف شغل الفرد بسطر: «سائق» · «لا يعمل — كان عامل بناء (مرض)» · «—»
@@ -128,16 +127,6 @@ export function workText(m) {
     return `لا يعمل${was}${m.not_working_reason ? ` (${m.not_working_reason})` : ''}`
   }
   return m.occupation || (m.employment_status === 'working' ? 'يعمل' : '—')
-}
-
-// ═══ أرقام العائلة من ملفها (GET /families/:id): الأفراد + مساعدات وأملاك وإيجار آخر دراسة ═══
-// تُعرض بصفحة الطلب وحدها (قرار المستخدم 2026-12-03: لا بالملف ولا بالدراسة)
-export function numbersFromFamily(h) {
-  const latest = h.studies?.[0]
-  return familyNumbers({
-    members: h.members || [], resources: h.resources || [], properties: h.properties || [],
-    study: latest ? { members: [{ monthly_support: latest.members_support }], housing_ownership: latest.housing_ownership, rent_amount: latest.rent_amount } : null,
-  })
 }
 
 // «2026-11-30» ⇒ «30/11/2026» — عرضٌ لتاريخ نصّي بلا مرور بـ Date (لا انزياح يوم)

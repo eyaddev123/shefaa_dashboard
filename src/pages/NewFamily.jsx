@@ -31,7 +31,7 @@ const BLANK = () => ({
   form: {
     file_number: '', serial_no: '', serialEdited: false, opened_at: todayLocal(),
     family_card_no: '', family_card_date: '', civil_registry: '',
-    current_address: '', previous_address: '', mobile: '', phone: '',
+    current_address: '', previous_address: '', mobile: '', phone: '', other_phone: '', other_phone_name: '',
     applicant: 'head', applicant_other: '', applicant_phone: '', notes: '',
     father_status: '', father_status_year: '', father_status_notes: '',
   },
@@ -40,7 +40,7 @@ const BLANK = () => ({
 // المسودة «فارغة» ما دام ما في شي كتبته الموظفة (الرقم المقترح والتاريخ لا يُحسبان)
 const isEmptyDraft = (s) =>
   s.members.every((m) => !m.name.trim()) &&
-  !['current_address', 'previous_address', 'mobile', 'phone', 'family_card_no', 'civil_registry', 'notes']
+  !['current_address', 'previous_address', 'mobile', 'phone', 'other_phone', 'other_phone_name', 'family_card_no', 'civil_registry', 'notes']
     .some((k) => String(s.form[k] || '').trim())
 
 const APPLICANT_LABEL = { head: 'رب الأسرة', wife_1: 'الزوجة الأولى', wife_2: 'الزوجة الثانية',
@@ -161,6 +161,7 @@ export default function NewFamily() {
         civil_registry: form.civil_registry,
         current_address: form.current_address, previous_address: form.previous_address,
         mobile: cleanMobile(form.mobile), phone: form.phone,
+        other_phone: form.other_phone || null, other_phone_name: form.other_phone_name || null,
         applicant_name: applicantName || null, applicant_phone: form.applicant_phone, notes: form.notes,
         father_status: form.father_status || null,
         father_status_year: form.father_status && form.father_status !== 'present' && form.father_status_year ? Number(form.father_status_year) : null,
@@ -272,12 +273,20 @@ export default function NewFamily() {
                 <input id="ff-pad" value={form.previous_address} onChange={setForm('previous_address')} />
               </div>
               <div className={`field ${fieldErr('mobile')}`}>
-                <label htmlFor="ff-mob">الجوال (واتساب)</label>
+                <label htmlFor="ff-mob">الموبايل (واتساب)</label>
                 <input id="ff-mob" value={form.mobile} onChange={setForm('mobile')} dir="ltr" placeholder="09XXXXXXXX" inputMode="tel" />
               </div>
               <div className={`field ${fieldErr('phone')}`}>
-                <label htmlFor="ff-tel">هاتف أرضي</label>
+                <label htmlFor="ff-tel">الهاتف الأرضي</label>
                 <input id="ff-tel" value={form.phone} onChange={setForm('phone')} dir="ltr" inputMode="tel" />
+              </div>
+              <div className={`field ${fieldErr('other_phone')}`}>
+                <label htmlFor="ff-oph">رقم آخر</label>
+                <input id="ff-oph" value={form.other_phone} onChange={setForm('other_phone')} dir="ltr" inputMode="tel" />
+              </div>
+              <div className={`field ${fieldErr('other_phone_name')}`}>
+                <label htmlFor="ff-opn">رقم مين؟</label>
+                <input id="ff-opn" value={form.other_phone_name} onChange={setForm('other_phone_name')} placeholder="مثلاً: أخوه أبو محمد" maxLength={100} />
               </div>
               <div className="field">
                 <label htmlFor="ff-app">مقدّم الطلب</label>

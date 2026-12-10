@@ -103,10 +103,11 @@ function workLine(m) {
  *  motherOptions — أسماء الزوجات إذا أكتر من وحدة
  *  relations    — القرابات المسموحة [[value,label]]؛ فاضي = القرابة مقفلة
  *  mode         — 'add' (فيه «حفظ وإضافة فرد تاني») أو 'edit'
+ *  extra        — (اختياري) تحت الأقسام: بالتعديل «طلباته» و«سجل التعديلات» (family-simple)
  *  onSave(m, { again }) · onCancel · onRemove (اختياري) · busy · error
  */
 // الاسم الأول للولد من اسم محفوظ: «عمر سامر الحلبي» ⇒ «عمر»؛ الاسم القديم المفرد («عمر») بيضل متل ما هو
-function initName(initial, father, surname) {
+function initName(initial, father, surname, mode) {
   if (initial.relation === 'head') {
     if (initial.first != null) return initial
     const p = splitHeadName(initial.name, initial.father_name, initial.surname)
@@ -117,21 +118,25 @@ function initName(initial, father, surname) {
   const tail = joinName(father, surname)
   if (!name) return { ...initial, first: '' }
   if (tail && name.endsWith(' ' + tail)) return { ...initial, first: name.slice(0, -(tail.length + 1)) }
+  // تعديل فرد محفوظ باسم قديم الشكل («عمر» لحاله): منعرضه متل ما هو وما منكمّله من عنّا
+  if (mode === 'edit') return { ...initial, nameEdited: true }
   return name.split(' ').length <= 2 ? { ...initial, first: name } : { ...initial, nameEdited: true }
 }
 
 export default function MemberDrawer({ initial, familyLabel, parents = {}, surname = '', surnameGuessed = false, motherOptions = [], relations = [], mode = 'add',
-  onSave, onCancel, onRemove, busy, error }) {
+  extra = null, onSave, onCancel, onRemove, busy, error }) {
   const uid = useId()
   const id = (k) => `${uid}-${k}`
   const [m, setM] = useState(() => {
-    const x = initName(initial, initial.fatherEdited ? initial.father_name : parents.father, surname)
+    const x = initName(initial, initial.fatherEdited ? initial.father_name : parents.father, surname, mode)
     if (x.education_level !== 'graduated' || x.gradKind != null) return x
     const g = splitGrad(x.education_notes)
     return { ...x, gradKind: g.kind, gradBranch: g.branch }
   })
   const [flags, setFlags] = useState(() => flagsOf(initial))
   const [statusTouched, setStatusTouched] = useState(() => hasStatus(initial))
+  // الرقم الوطني والملاحظة: مخفيين لحدّ ما يلزموا (أو إذا في قيمة محفوظة)
+  const [more, setMore] = useState(() => !!(initial.national_id || initial.notes))
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape' && !busy) onCancel() }
     window.addEventListener('keydown', k)
@@ -146,7 +151,9 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
   const minor = isChild && age != null && age < MINOR_AGE
   // الوضع المعروض: المختار، أو المقترح من العمر لحدّ ما تكبس
   const dead = !!m.is_deceased
-  const shown = statusTouched || dead ? flags : (guessFlags(age) ?? flags)
+  // التعديل: ما منقترح من العمر — اللي محفوظ بيضل، وما بيتغيّر إلا إذا كبستِ (family-simple)
+  const guessOn = mode === 'add'
+  const shown = statusTouched || dead || !guessOn ? flags : (guessFlags(age) ?? flags)
   // صيغة الماضي للمتوفى: «كان بيشتغل»، «شو كان وضعه؟»
   const was = (now, past) => (dead ? past : now)
   const toggleFlag = (k) => {
@@ -173,7 +180,7 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
     if (shown.study && !STUDYING_LEVELS.has(out.education_level)) out.education_level = levelFor(age) || null
     if (out.education_level === 'graduated') out.education_notes = joinGrad(m.gradKind, m.gradBranch)
     // ما حدا لمس المفاتيح وما في اقتراح من العمر ⇒ منترك الشغل فاضي (مو «ما بيشتغل» من عنّا)
-    if (statusTouched || (!dead && guessFlags(age))) out = applyFlags(out, shown)
+    if (statusTouched || (guessOn && !dead && guessFlags(age))) out = applyFlags(out, shown)
     if (minor) out.marital_status = 'single'
     if (!isChild || m.marital_status !== 'married') out.lives_separately = false
     if (!out.has_chronic) { out.chronic_notes = ''; out.medication_cost = '' }
@@ -330,13 +337,19 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
             {dead && (
               <div className="field md-field"><label htmlFor={id('dth')}>سبب الوفاة <span className="md-muted">(اختياري)</span></label><input id={id('dth')} value={m.death_cause || ''} onChange={inp('death_cause')} placeholder="مثلاً: جلطة، حادث" maxLength={200} /></div>
             )}
+            {more ? (
+              <div className="md-row md-r2">
+                <div className="field"><label htmlFor={id('nid')}>الرقم الوطني <span className="md-muted">(اختياري)</span></label><input id={id('nid')} value={m.national_id || ''} onChange={inp('national_id')} dir="ltr" inputMode="numeric" maxLength={30} /></div>
+                <div className="field"><label htmlFor={id('nt')}>ملاحظة <span className="md-muted">(اختياري)</span></label><input id={id('nt')} value={m.notes || ''} onChange={inp('notes')} maxLength={500} /></div>
+              </div>
+            ) : <button type="button" className="md-more" onClick={() => setMore(true)}>+ الرقم الوطني أو ملاحظة</button>}
           </section>
 
           {/* ٢ — شو وضعه هلّق؟ (المتوفى: شو كان وضعه؟) */}
           {(
             <section className="md-sec">
               <div className="md-st"><span className="md-n">2</span>{was(`شو ${fem(m.relation, 'وضعه', 'وضعها')} هلّق؟`, `شو ${fem(m.relation, 'كان وضعه', 'كان وضعها')}؟`)}
-                {!statusTouched && !dead && guessFlags(age) && <span className="md-hint-inline">مقترح من العمر</span>}</div>
+                {guessOn && !statusTouched && !dead && guessFlags(age) && <span className="md-hint-inline">مقترح من العمر</span>}</div>
               {/* مفتاح «بيدرس» — وخاناته تحته */}
               <label className="md-toggle md-flag">
                 <input type="checkbox" checked={shown.study} onChange={() => toggleFlag('study')} />
@@ -441,6 +454,7 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
               <div className="field md-field"><label htmlFor={id('dis')}>شو الإعاقة</label><input id={id('dis')} value={m.disability_notes || ''} onChange={inp('disability_notes')} placeholder="مثلاً: شلل نصفي" maxLength={300} /></div>
             )}
           </section>
+          {extra}
           {error && <div className="ff-row-error md-err" role="alert">{error}</div>}
         </div>
 

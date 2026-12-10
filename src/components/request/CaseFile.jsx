@@ -50,7 +50,7 @@ const idleKind = (m) => (m.employment_status !== 'not_working' ? null
   : (ageOf(m) ?? 0) >= 60 || num(m.pension_amount) > 0 ? 'old' : 'idle')
 const isChild = (m) => ageOf(m) != null && ageOf(m) < 15
 
-// ─── خلاصة بنظرة: خمس بطاقات ───
+// ─── خلاصة بنظرة: أربع بطاقات ───
 export function CaseGlance({ r, fam, study }) {
   const n = fam ? familyNumbers({ members: fam.members || [], resources: fam.resources || [], properties: fam.properties || [], study }) : null
   const cost = num(r.expected_cost), disc = num(r.provider_discount) || 0
@@ -69,11 +69,6 @@ export function CaseGlance({ r, fam, study }) {
         <span>{disc > 0 ? 'الكلفة بعد حسم الطبيب' : 'الكلفة المتوقعة'}</span>
         <b>{cost ? amt(cost - Math.min(disc, cost)) : 'غير محدّدة'}</b>
         <small>{disc > 0 && cost ? `الكاملة ${amt(cost)} · الحسم ${amt(disc)}` : cost ? AID_TYPES[r.aid_type] : 'الطلب بلا كلفة مكتوبة'}</small>
-      </div>
-      <div className="rx-tile">
-        <span>يبقى للفرد بالشهر</span>
-        <b>{n?.perPerson != null ? amt(n.perPerson) : '—'}</b>
-        <small>{study ? (n?.rent ? 'بعد الإيجار' : 'دخل ومساعدات ÷ الأفراد') : 'بلا دراسة — من الأجور وحدها'}</small>
       </div>
       <div className="rx-tile">
         <span>العائلة</span>
@@ -364,24 +359,13 @@ export function StudyPane({ fam, study, asOf }) {
   if (!study) return (
     <div className="rx-none">
       <b>ما في دراسة اجتماعية لهالعيلة.</b>
-      <span>الأرقام فوق محسوبة من أجور الأفراد وحدها — بلا إيجار ولا مساعدات ولا أملاك.</span>
       <Link className="plain" to={`/families/${fam.id}`}>فتح ملف العيلة ←</Link>
     </div>
   )
   const members = fam.members || []
-  const n = familyNumbers({ members, resources: fam.resources || [], properties: fam.properties || [], study })
-  const fromResources = (fam.resources || []).reduce((s, x) => s + (num(x.monthly_amount) || 0), 0)
-  const fromChildren = n.outside - fromResources
   const months = monthsSince(study.study_ymd, asOf || todayLocal())
   const smokers = members.filter((m) => (study.smoker_ids || []).map(String).includes(String(m.id))).map((m) => m.name)
   const cond = (map, v) => (v ? <span className={`rx-chip ${v}`}>{map[v]}</span> : '—')
-  const L = [
-    ['أجور الساكنين بالبيت', n.wages],
-    ['تقاعد ومعونات', n.pensions],
-    ['من الأولاد الساكنين لحالهم', fromChildren],
-    ['إيجار من أملاكهم', n.propertyRent],
-    ['مساعدات من برّا', fromResources],
-  ].filter(([, v]) => v > 0)
   return (
     <>
       <div className="rx-study-h">
@@ -390,9 +374,8 @@ export function StudyPane({ fam, study, asOf }) {
           ? <span className="rx-flag warn">عمرها {monthsText(months)} — يمكن الوضع تغيّر</span>
           : <span className="rx-flag ok">عمرها {monthsText(months)}</span>)}
       </div>
-      <div className="rx-two">
-        <div className="rx-box"><h5>السكن</h5>
-          <div className="rx-cond">
+      <div className="rx-box"><h5>السكن</h5>
+          <div className="rx-cond rx-cond-2">
             <span>البيت</span><span>{HOUSING_OWNERSHIP[study.housing_ownership] || '—'}{study.housing_ownership === 'rent' && num(study.rent_amount) != null && ` · ${amt(study.rent_amount)} بالشهر`}</span>
             <span>الغرف</span><span>{study.rooms_count ?? '—'}</span>
             <span>عائلات بالبيت</span><span>{study.families_count ?? '—'}</span>
@@ -402,15 +385,6 @@ export function StudyPane({ fam, study, asOf }) {
             <span>مدخّنين</span><span>{smokers.length ? `${smokers.length} — ${smokers.join('، ')}` : 'ما في'}</span>
           </div>
           {study.house_notes && <div className="rx-note">{study.house_notes}</div>}
-        </div>
-        <div className="rx-box"><h5>حساب الشهر</h5>
-          <div className="rx-ledger">
-            {L.map(([k, v]) => <span key={k} className="rx-led"><span>{k}</span><b>{amt(v)}</b></span>)}
-            {n.rent > 0 && <span className="rx-led neg"><span>الإيجار اللي بيدفعوه</span><b>− {amt(n.rent)}</b></span>}
-            <span className="rx-led tot"><span>يبقى للعيلة</span><b>{amt(n.income + n.outside - n.rent)}</b></span>
-            <span className="rx-led res"><span>÷ {n.living} بالبيت = للفرد</span><b>{n.perPerson != null ? amt(n.perPerson) : '—'}</b></span>
-          </div>
-        </div>
       </div>
       {study.other_notes && <div className="rx-note">ملاحظات الدراسة: {study.other_notes}</div>}
       {(study.patient_needs || study.committee_proposal || num(study.proposed_percentage) != null) && (
@@ -450,7 +424,7 @@ export function HistoryPane({ r, fam }) {
   return (
     <>
       <table className="rx-table">
-        <thead><tr><th>الطلب</th><th>التاريخ</th><th>النوع</th><th>لمين</th><th>القرار</th><th title="يبقى للفرد بالشهر يوم القرار — من لقطة القرار">للفرد وقتها</th><th>انصرف</th><th>الحالة</th></tr></thead>
+        <thead><tr><th>الطلب</th><th>التاريخ</th><th>النوع</th><th>لمين</th><th>القرار</th><th>انصرف</th><th>الحالة</th></tr></thead>
         <tbody>
           {others.map((q) => (
             <tr key={q.id}>
@@ -459,7 +433,6 @@ export function HistoryPane({ r, fam }) {
               <td>{AID_TYPES[q.aid_type]}<div className="rx-sub2">{q.description?.slice(0, 60)}{q.description?.length > 60 ? '…' : ''}</div></td>
               <td>{(q.beneficiary_ids || []).map((x) => byId.get(String(x))).filter(Boolean).join('، ') || '—'}</td>
               <td>{dec(q)}</td>
-              <td className="num">{q.snap_per_person != null ? amt(q.snap_per_person) : <span className="muted" title="ما في لقطة يوم القرار">—</span>}</td>
               <td className="num">{amt(q.disbursed_total)}</td>
               <td><span className="badge">{STATUSES[q.status]}</span></td>
             </tr>
@@ -513,12 +486,12 @@ export function snapshotDiff(then, now) {
   const n2 = familyNumbers({ members: now.fam.members || [], resources: now.fam.resources || [], properties: now.fam.properties || [], study: ns })
   if (n1.outside !== n2.outside) out.push(`المساعدات من برّا: ${amt(n1.outside)} ← ${amt(n2.outside)}`)
   if (n1.living !== n2.living) out.push(`الساكنين بالبيت: ${n1.living} ← ${n2.living}`)
-  return { items: out, perThen: n1.perPerson, perNow: n2.perPerson }
+  return { items: out }
 }
 
 export function SnapshotBar({ r, onLoadNow }) {
   const snap = r.decision_snapshot
-  const [diff, setDiff] = useState(null)       // null | 'loading' | {items, perThen, perNow} | {error}
+  const [diff, setDiff] = useState(null)       // null | 'loading' | {items} | {error}
   if (!r.decision_type) return null
   if (!snap) return (
     <div className="rx-snap none">ما في لقطة يوم القرار لهالطلب (انقرّر قبل هالميزة) — اللي تحت هو وضع العيلة اليوم.</div>
@@ -544,9 +517,6 @@ export function SnapshotBar({ r, onLoadNow }) {
       {diff?.error && <p className="error">{diff.error}</p>}
       {d && (
         <div className="rx-snap-diff">
-          {d.perThen !== d.perNow && d.perThen != null && d.perNow != null && (
-            <div className="rx-snap-num">يبقى للفرد بالشهر: <b>{amt(d.perThen)}</b> يوم القرار ← <b>{amt(d.perNow)}</b> اليوم</div>
-          )}
           {d.items.length ? <ul>{d.items.map((t, i) => <li key={i}>{t}</li>)}</ul>
             : <p className="muted">ما تغيّر شي بملف العيلة من يوم القرار.</p>}
         </div>
