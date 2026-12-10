@@ -7116,10 +7116,19 @@ fieldset.ff-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .ff-row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .ff-big { font-size: 16px; }
 .ff-prod { display: flex; flex-direction: column; }
-.ff-prod-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 100px minmax(0, 1.1fr) 150px; gap: 12px;
+.ff-prod-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.8fr) 150px 300px; gap: 12px;
   align-items: center; padding: 10px 0; border-bottom: 1px solid var(--grid); }
 .ff-prod-head { font-size: 12px; color: var(--muted); font-weight: 700; padding-top: 4px; }
-@media (max-width: 760px) { .ff-prod-row { grid-template-columns: 1fr 1fr; } .ff-prod-head { display: none; } }
+.ff-prod-head small { font-weight: 400; }
+/* مساعدة الابن لأهله: زرّين + نسبة بس مع «بيساعد» (children-help) */
+.ff-help { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ff-pct { display: inline-flex; align-items: center; gap: 4px; }
+.ff-pct input { width: 64px; text-align: center; }
+.ff-pct span { color: var(--muted); font-weight: 700; }
+@media (max-width: 760px) {
+  .ff-prod-row { grid-template-columns: 1fr 1fr; } .ff-prod-head { display: none; }
+  .ff-prod-row .ff-help { grid-column: 1 / -1; }
+}
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
 
 /* ═══ غلاف الملف للطباعة — A4 ═══ */

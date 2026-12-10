@@ -270,18 +270,18 @@ function StudiesCard({ familyId, studies, canEdit }) {
             <div className="st-empty-ic" aria-hidden="true">📋</div>
             <div>
               <p><b>ما في دراسة لهالعائلة بعد.</b> لما ترجع ورقة اللجنة، كل شي بينكتب بمكان واحد جوّا الدراسة:</p>
-              <div className="st-chips"><span>السكن والإيجار</span><span>الأولاد الساكنين لحالهم</span><span>المساعدات من برّا</span><span>الأملاك</span><span>اقتراح اللجنة</span></div>
+              <div className="st-chips"><span>السكن والإيجار</span><span>الأولاد الكبار وإذا بيساعدوا أهلهم</span><span>المساعدات من برّا</span><span>الأملاك</span><span>اقتراح اللجنة</span></div>
             </div>
           </div>)
         : (
           <table className="rtable" style={{ marginTop: 10 }}>
-            <thead><tr><th>التاريخ</th><th>السكن</th><th>مساعدة الأبناء الساكنين لحالهم</th></tr></thead>
+            <thead><tr><th>التاريخ</th><th>السكن</th><th>الأولاد اللي بيساعدوا أهلهم</th></tr></thead>
             <tbody>
               {studies.map((s, i) => (
                 <tr key={s.id}>
                   <td data-label="التاريخ"><Link to={`/social-studies/${s.id}`}>{fmtYmd(s.study_ymd)}</Link>{i === 0 && <span className="badge blue" style={{ marginInlineStart: 6 }}>الأحدث</span>}{s.locked_at && <span className="badge" style={{ marginInlineStart: 6 }}>مقفلة</span>}</td>
                   <td data-label="السكن">{HOUSING_OWNERSHIP[s.housing_ownership] || '—'}{s.rent_amount != null && ` · ${fmtAmount(s.rent_amount)}`}</td>
-                  <td data-label="مساعدة الأبناء" className="num">{Number(s.members_support) > 0 ? fmtAmount(s.members_support) : '—'}</td>
+                  <td data-label="بيساعدوا أهلهم">{s.helpers_text ? s.helpers_text : Number(s.members_support) > 0 ? fmtAmount(s.members_support) : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -316,12 +316,14 @@ const FIELD_LABEL = {
 const fieldLabel = (f) => {
   if (!f) return ''
   const [k, who] = f.split(':')
-  if (who) return `${k === 'monthly_support' ? 'مساعدة' : 'سكن'} ${who}`
+  if (who) return `${{ monthly_support: 'مساعدة', helps_parents: 'بيساعد أهله', help_percent: 'نسبة مساعدة' }[k] || 'سكن'} ${who}`
   return FIELD_LABEL[k] || k
 }
 const showVal = (field, v) => {
   if (v == null || v === '') return '—'
   const k = (field || '').split(':')[0]
+  if (k === 'helps_parents') return { yes: 'بيساعد', no: 'ما بيساعد أبداً' }[v] || v
+  if (k === 'help_percent') return `${v}%`
   if (v === 'true') return k === 'lives_separately' ? 'منفصل' : 'نعم'
   if (v === 'false') return k === 'lives_separately' ? 'معهم' : 'لا'
   const maps = { housing_ownership: HOUSING_OWNERSHIP, ownership: PROPERTY_OWNERSHIP, source_kind: RESOURCE_KINDS,

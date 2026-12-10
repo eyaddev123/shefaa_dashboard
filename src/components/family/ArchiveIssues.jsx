@@ -66,7 +66,8 @@ function FixDialog({ h, iss, onClose, onSaved }) {
   const askKids = askMarital && WITH_CHILDREN.has(marital)
   // الصيغة تتبع القرابة المختارة في النافذة نفسها (ابن ⇐ ابنة ⇒ «عزباء»)
   const female = (iss.fix_field === 'relation' ? value : member?.relation) === 'daughter'
-  const ready = value.trim() && (!askMarital || marital) && (!askKids || (kids.daughters_count !== '' && kids.sons_count !== ''))
+  // عدد الأولاد اختياري (children-help 2026-12-11): الفاضي = ما منعرف
+  const ready = value.trim() && (!askMarital || marital)
   const save = async () => {
     setBusy(true); setErr(null)
     try {
@@ -117,7 +118,7 @@ function FixDialog({ h, iss, onClose, onSaved }) {
               {[['daughters_count', 'عدد البنات'], ['sons_count', 'عدد الصبيان']].map(([k, t]) => (
                 <div className="field" key={k}>
                   <label htmlFor={`ai-${k}`}>{t}</label>
-                  <input id={`ai-${k}`} dir="ltr" inputMode="numeric" value={kids[k]}
+                  <input id={`ai-${k}`} dir="ltr" inputMode="numeric" placeholder="ما منعرف" value={kids[k]}
                          onChange={(e) => setKids((x) => ({ ...x, [k]: e.target.value }))} />
                 </div>
               ))}
@@ -224,8 +225,8 @@ function FixAllDialog({ h, onClose, onChanged }) {
   const femaleOf = (g) => (g.fields.has('relation') ? valueOf(g, 'relation') : g.member?.relation) === 'daughter'
   const pending = groups.filter((g) => changedOf(g).length > 0)
   const closes = (h.archive_issues || []).filter((i) => done[ikey(i)])
-  const missingMarital = pending.filter((g) => askMaritalOf(g) && (!marital[g.key]
-    || (WITH_CHILDREN.has(marital[g.key]) && (kids[g.key]?.daughters_count ?? '') === '' || WITH_CHILDREN.has(marital[g.key]) && (kids[g.key]?.sons_count ?? '') === '')))
+  // عدد الأولاد اختياري (children-help): الوضع الاجتماعي وحده المطلوب
+  const missingMarital = pending.filter((g) => askMaritalOf(g) && !marital[g.key])
   const nothing = pending.length === 0 && closes.length === 0
 
   const save = async () => {
@@ -294,7 +295,7 @@ function FixAllDialog({ h, onClose, onChanged }) {
                         {[['daughters_count', 'عدد البنات'], ['sons_count', 'عدد الصبيان']].map(([k, t]) => (
                           <div className="field" key={k}>
                             <label htmlFor={`ai-${g.key}-${k}`}>{t}</label>
-                            <input id={`ai-${g.key}-${k}`} dir="ltr" inputMode="numeric" value={kids[g.key]?.[k] ?? ''}
+                            <input id={`ai-${g.key}-${k}`} dir="ltr" inputMode="numeric" placeholder="ما منعرف" value={kids[g.key]?.[k] ?? ''}
                                    onChange={(e) => setKids((x) => ({ ...x, [g.key]: { ...x[g.key], [k]: e.target.value } }))} />
                           </div>
                         ))}

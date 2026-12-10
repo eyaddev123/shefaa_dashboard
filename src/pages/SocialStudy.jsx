@@ -26,6 +26,16 @@ const blankStudy = () => ({
 // «لا يعمل» صراحةً ليس منتجاً ولو بقي له أجرٌ قديم.
 const isProductive = (m) => CHILD_RELATIONS.has(m.relation) && m.employment_status !== 'not_working' &&
   (Number(m.monthly_wage) > 0 || (!!m.occupation && (ageOf(m.birth_year) ?? 0) >= 18))
+// «الأولاد الكبار» (children-help 2026-12-11، قرار المستخدم: «كل الولاد الكبار»): كل ابن/بنت
+// عمره 18 فأكثر — ساكن معهم أو لحاله، بيشتغل أو لا — والمنتج ولو ما انعرف عمره. المتوفى لا.
+const isGrownChild = (m) => CHILD_RELATIONS.has(m.relation) && !m.is_deceased &&
+  ((ageOf(m.birth_year) ?? 0) >= 18 || isProductive(m))
+const HELPS = { yes: 'بيساعد', no: 'ما بيساعد أبداً' }
+const personDraft = (m) => ({
+  lives_separately: !!m.lives_separately,
+  helps_parents: m.helps_parents || '',
+  help_percent: m.help_percent == null ? '' : String(m.help_percent),
+})
 
 function Seg({ label, value, options, onChange, name }) {
   return (
@@ -49,7 +59,7 @@ export default function SocialStudy() {
   const [family, setFamily] = useState(null)
   const [study, setStudy] = useState(null)          // الدراسة المحفوظة (للتعديل)
   const [form, setForm] = useState(blankStudy)
-  const [people, setPeople] = useState({})          // person_id ⇒ { lives_separately, monthly_support }
+  const [people, setPeople] = useState({})          // person_id ⇒ { lives_separately, helps_parents, help_percent }
   const [smokers, setSmokers] = useState([])
   // المساعدات والأملاك (study-assets): سطور هالدراسة، وسطور الماضية للمقارنة
   const [lists, setLists] = useState({ resources: [], properties: [] })
@@ -71,9 +81,11 @@ export default function SocialStudy() {
           fill.study_date = s.study_ymd
           if (s.proposed_percentage != null) fill.proposed_percentage = String(Number(s.proposed_percentage))
           setForm(fill)
-          setPeople(Object.fromEntries(s.members.map((m) => [String(m.person_id), {
-            lives_separately: m.lives_separately, monthly_support: m.monthly_support == null ? '' : String(Number(m.monthly_support)),
-          }])))
+          // اللي بالدراسة بلقطتهم، والكبار اللي ما كانوا فيها (دراسة قبل children-help) بحالهم الحالي
+          setPeople({
+            ...Object.fromEntries(f.members.filter(isGrownChild).map((m) => [String(m.id), personDraft({ lives_separately: m.lives_separately })])),
+            ...Object.fromEntries(s.members.map((m) => [String(m.person_id), personDraft(m)])),
+          })
           setSmokers(s.smoker_ids || [])
           setLists({ resources: s.resources.map((r) => toDraft(r, 'resource')), properties: s.properties.map((r) => toDraft(r, 'property')) })
           setBase({ resources: s.base_resources, properties: s.base_properties })
@@ -87,9 +99,7 @@ export default function SocialStudy() {
             properties: (f.properties || []).map((r) => toDraft(r, 'property', { copy: true })) })
           setBase({ resources: f.resources || [], properties: f.properties || [] })
           setBaseLabel(f.studies?.[0]?.study_ymd || null)
-          setPeople(Object.fromEntries(f.members.filter(isProductive).map((m) => [String(m.id), {
-            lives_separately: !!m.lives_separately, monthly_support: '',
-          }])))
+          setPeople(Object.fromEntries(f.members.filter(isGrownChild).map((m) => [String(m.id), personDraft({ lives_separately: m.lives_separately })])))
           // الدراسة السابقة تُعبّئ السكن والأملاك — الموظفة تعدّل ما تغيّر
           if (f.studies?.[0]) {
             const prev = await api.socialStudy(f.studies[0].id)
@@ -118,10 +128,12 @@ export default function SocialStudy() {
 
   const byId = new Map(family.members.map((m) => [String(m.id), m]))
   const head = family.members.find((m) => m.is_head)
-  // في التعديل: من كانوا بالدراسة بلقطتهم؛ في الجديدة: المنتجون الحاليون
-  const productive = study
-    ? study.members.map((m) => ({ ...byId.get(String(m.person_id)), ...m, id: String(m.person_id) }))
-    : family.members.filter(isProductive).map((m) => ({ ...m, id: String(m.id) }))
+  // في التعديل: من كانوا بالدراسة بلقطتهم + الكبار اللي ما كانوا فيها؛ في الجديدة: الكبار الحاليون
+  const inStudy = new Set((study?.members || []).map((m) => String(m.person_id)))
+  const grown = [
+    ...(study?.members || []).map((m) => ({ ...byId.get(String(m.person_id)), ...m, id: String(m.person_id) })),
+    ...family.members.filter((m) => isGrownChild(m) && !inStudy.has(String(m.id))).map((m) => ({ ...m, id: String(m.id) })),
+  ]
   const rentApplies = form.housing_ownership === 'rent'
 
   const save = async () => {
@@ -129,11 +141,17 @@ export default function SocialStudy() {
     const body = {
       ...form,
       rent_amount: rentApplies ? parseAmount(form.rent_amount) : null,
-      members: productive.map((m) => ({
-        person_id: m.id,
-        lives_separately: !!people[m.id]?.lives_separately,
-        monthly_support: parseAmount(people[m.id]?.monthly_support),
-      })),
+      members: grown.map((m) => {
+        const p = people[m.id] || {}
+        return {
+          person_id: m.id,
+          lives_separately: !!p.lives_separately,
+          // المبلغ القديم (قبل children-help) بيضلّ متل ما هو — ما عاد ينكتب من هون
+          monthly_support: m.monthly_support ?? null,
+          helps_parents: p.helps_parents || null,
+          help_percent: p.helps_parents === 'yes' && String(p.help_percent ?? '').trim() !== '' ? p.help_percent : null,
+        }
+      }),
       smoker_ids: smokers,
       resources: lists.resources.map((r) => toBody(r, 'resource')),
       properties: lists.properties.map((r) => toBody(r, 'property')),
@@ -215,7 +233,7 @@ export default function SocialStudy() {
 
           <section className="card" aria-labelledby="st-2">
             <h3 id="st-2" className="ff-sec-h"><span className="ff-num">2</span>الشغل والدخل</h3>
-            <p className="ff-sec-sub">من أفراد الملف — بتضيفي بس وين ساكن الابن وقدّيش بيساعد أهله</p>
+            <p className="ff-sec-sub">من أفراد الملف — بتضيفي بس وين ساكن الابن، وإذا بيساعد أهله وبأيّ نسبة تقريباً</p>
             <div className="ff-auto-box ff-row-between">
               <div>
                 <b>رب الأسرة: {head ? (workText(head) === '—' ? 'الشغل غير محدّد' : workText(head)) : '—'}</b>
@@ -223,33 +241,45 @@ export default function SocialStudy() {
               </div>
               <b dir="ltr" className="ff-big">{head?.employment_status === 'not_working' ? '—' : fmtAmount(head?.monthly_wage)}</b>
             </div>
-            <span className="ff-lbl" style={{ display: 'block', marginTop: 14 }}>الأولاد المنتجون</span>
-            {productive.length === 0
-              ? <p className="ff-empty">ما في ابن أو بنت إله مهنة أو أجر بالملف. إذا في، ضيفي مهنته من صفحة الملف.</p>
+            <span className="ff-lbl" style={{ display: 'block', marginTop: 14 }}>الأولاد الكبار</span>
+            {grown.length === 0
+              ? <p className="ff-empty">ما في ابن أو بنت عمره 18 أو أكتر بالملف.</p>
               : (
                 <div className="ff-prod">
                   <div className="ff-prod-row ff-prod-head" aria-hidden="true">
-                    <span>الابن</span><span>عمله</span><span>راتبه</span><span>ساكن</span><span>بيساعد أهله بالشهر</span>
+                    <span>الابن</span><span>شغله</span><span>ساكن</span><span>بيساعد أهله؟ <small>(الفاضي = ما منعرف)</small></span>
                   </div>
-                  {productive.map((m) => {
+                  {grown.map((m) => {
                     const p = people[m.id] || {}
                     const age = ageOf(m.birth_year)
+                    const kids = m.sons_count != null || m.daughters_count != null
+                      ? (Number(m.sons_count) || 0) + (Number(m.daughters_count) || 0) : null
+                    const work = m.employment_status === 'not_working' ? 'ما بيشتغل' : m.occupation
                     return (
                       <div key={m.id} className="ff-prod-row">
-                        <div><b>{m.name}</b><div className="ff-note">{[RELATIONS[m.relation], age != null && `${age} سنة`, m.sons_count != null && `${(m.sons_count || 0) + (m.daughters_count || 0)} أولاد`].filter(Boolean).join(' · ')}</div></div>
-                        <span>{m.occupation || '—'}</span>
-                        <b dir="ltr">{fmtAmount(m.monthly_wage)}</b>
+                        <div><b>{m.name}</b><div className="ff-note">{[RELATIONS[m.relation], age != null && `${age} سنة`, kids != null && `${kids} أولاد`].filter(Boolean).join(' · ')}</div></div>
+                        <div>{work || <span className="ff-note">—</span>}{Number(m.monthly_wage) > 0 && m.employment_status !== 'not_working' && <div className="ff-note" dir="ltr" style={{ textAlign: 'end' }}>{fmtAmount(m.monthly_wage)}</div>}</div>
                         <div className="ff-seg" role="group" aria-label={`سكن ${m.name}`}>
                           <button type="button" aria-pressed={!p.lives_separately} className={!p.lives_separately ? 'on' : ''}
                                   onClick={() => setPerson(m.id, 'lives_separately', false)}>معهم</button>
                           <button type="button" aria-pressed={!!p.lives_separately} className={p.lives_separately ? 'on' : ''}
                                   onClick={() => setPerson(m.id, 'lives_separately', true)}>منفصل</button>
                         </div>
-                        <div className="field">
-                          <label htmlFor={`sup-${m.id}`} className="sr-only">مساعدة {m.name} لأهله</label>
-                          <input id={`sup-${m.id}`} value={p.monthly_support ?? ''} dir="ltr" inputMode="numeric"
-                                 disabled={!p.lives_separately} placeholder={p.lives_separately ? '' : 'دخله محسوب'}
-                                 onChange={(e) => setPerson(m.id, 'monthly_support', e.target.value)} />
+                        <div className="ff-help">
+                          <div className="ff-seg" role="group" aria-label={`${m.name} بيساعد أهله؟`}>
+                            {Object.entries(HELPS).map(([k, v]) => (
+                              <button key={k} type="button" aria-pressed={p.helps_parents === k} className={p.helps_parents === k ? 'on' : ''}
+                                      onClick={() => setPerson(m.id, 'helps_parents', p.helps_parents === k ? '' : k)}>{v}</button>
+                            ))}
+                          </div>
+                          {p.helps_parents === 'yes' && (
+                            <div className="ff-pct">
+                              <label htmlFor={`hp-${m.id}`} className="sr-only">نسبة مساعدة {m.name} تقريباً</label>
+                              <input id={`hp-${m.id}`} value={p.help_percent ?? ''} dir="ltr" inputMode="numeric" placeholder="؟"
+                                     onChange={(e) => setPerson(m.id, 'help_percent', e.target.value.replace(/[^\d٠-٩]/g, '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).slice(0, 3))} />
+                              <span aria-hidden="true">%</span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )

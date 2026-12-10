@@ -245,7 +245,8 @@ function EditHistory({ items }) {
 // ═══ تبويب الأفراد: كرت لكل فرد ═══
 function PersonCard({ m, r, study, patient }) {
   const smoker = (study?.smoker_ids || []).map(String).includes(String(m.id))
-  const support = (study?.members || []).find((x) => String(x.person_id) === String(m.id))?.monthly_support
+  const sm = (study?.members || []).find((x) => String(x.person_id) === String(m.id))
+  const support = sm?.monthly_support
   const notWorking = m.employment_status === 'not_working'
   const pension = num(m.pension_amount)
   const kids = kidsText(m.sons_count, m.daughters_count)
@@ -273,6 +274,13 @@ function PersonCard({ m, r, study, patient }) {
   if (m.has_chronic) lines.push(['المرض', <>{m.chronic_notes || 'مرض'}{num(m.medication_cost) > 0 && <> · دوا <span className="money">{amt(m.medication_cost)}</span> بالشهر</>}</>])
   if (m.has_disability) lines.push(['الإعاقة', m.disability_notes || 'إعاقة'])
   if (pension > 0) lines.push(['التقاعد', <span className="money">{amt(pension)} بالشهر</span>])
+  // مساعدة الأهل من الدراسة (children-help): بيساعد ونسبته التقريبية، أو ما بيساعد أبداً
+  if (sm?.helps_parents) {
+    const f = isFemale(m.relation)
+    lines.push([`مساعدت${isFemale(m.relation) ? "ها" : "ه"}`, sm.helps_parents === 'yes'
+      ? `${f ? 'بتساعد' : 'بيساعد'}${sm.help_percent != null ? ` — تقريباً ${sm.help_percent}%` : ''}`
+      : <span className="no">{f ? 'ما بتساعد أبداً' : 'ما بيساعد أبداً'}</span>])
+  }
   if (m.lives_separately) {
     if (num(support) > 0) lines.push(['بيساعدهم', <span className="money">{amt(support)} بالشهر</span>])
     if (kids != null || married) lines.push([`عيلت${ofWord(m)}`, `${1 + (married ? 1 : 0) + (num(m.sons_count) || 0) + (num(m.daughters_count) || 0)} أنفار`])

@@ -129,11 +129,11 @@ export default function MemberFields({ m, idx, auto = {}, onChange, onRemove, er
           <span className="ff-spacer" />
           <div className="field">
             <label htmlFor={id('sc')}>عدد الصبيان</label>
-            <input id={id('sc')} value={m.sons_count ?? ''} onChange={set('sons_count')} inputMode="numeric" dir="ltr" />
+            <input id={id('sc')} value={m.sons_count ?? ''} placeholder="ما منعرف" onChange={set('sons_count')} inputMode="numeric" dir="ltr" />
           </div>
           <div className="field">
             <label htmlFor={id('dc')}>عدد البنات</label>
-            <input id={id('dc')} value={m.daughters_count ?? ''} onChange={set('daughters_count')} inputMode="numeric" dir="ltr" />
+            <input id={id('dc')} value={m.daughters_count ?? ''} placeholder="ما منعرف" onChange={set('daughters_count')} inputMode="numeric" dir="ltr" />
           </div>
           <label className="ff-check">
             <input type="checkbox" checked={!!m.lives_separately} onChange={set('lives_separately')} />
