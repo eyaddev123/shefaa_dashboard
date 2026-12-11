@@ -74,6 +74,9 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
   const discOnly = type === 'discount_only'
   const withDisc = pays || discOnly
   const discMissing = discOnly && !(disc > 0)
+  // الكلفة إجبارية للموافقة الكاملة وبالنسبة (قرار المستخدم 12-11) — نفس شرط الخادم (COST_REQUIRED)
+  const costRequired = ['full_approval', 'percentage'].includes(type)
+  const costMissing = costRequired && !(cost > 0)
   const needsValue = type === 'percentage' || type === 'fixed_amount'
   const value = Number(form.decision_value) || 0
   // الأساس يهمّ فقط مع نسبة وحسم؛ غير هيك الحساب نفسه
@@ -128,8 +131,8 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
       {noCost && withDisc && (
         <div className="rx-row dec-cost">
           <div className="field">
-            <label htmlFor="dec-cost">كلفة الطلب <span className="badge warn">الطلب وصل بلا كلفة</span></label>
-            <input id="dec-cost" type="number" min="0" step="any" inputMode="numeric" value={costIn}
+            <label htmlFor="dec-cost">كلفة الطلب{costRequired && ' *'} <span className="badge warn">الطلب وصل بلا كلفة</span></label>
+            <input id="dec-cost" type="number" min="0" step="any" inputMode="numeric" value={costIn} required={costRequired}
                    onChange={(e) => setCostIn(e.target.value)} placeholder="الكلفة الكاملة من ورقة المشفى" />
           </div>
         </div>
@@ -176,7 +179,8 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
           {treasury && <span className="cs-note">المتاح بالخزينة {fmtMoney(treasury.available)}</span>}
         </div>
       )}
-      {pays && !cost && <div className="disc-msg muted">اكتبوا كلفة الطلب فوق لتنحسب حصّة الجمعية والمريض.</div>}
+      {costMissing && <div className="warn-box">⚠️ الموافقة الكاملة أو بنسبة بدها كلفة الطلب — اكتبوها فوق.</div>}
+      {pays && !costRequired && !cost && <div className="disc-msg muted">اكتبوا كلفة الطلب فوق لتنحسب حصّة الجمعية والمريض.</div>}
       {discOnly && !cost && <div className="warn-box">⚠️ «حسم فقط» بدّه الكلفة الكاملة لينحسب الحسم منها — اكتبوها فوق.</div>}
       {discSwallows && (
         <div className="warn-box">
@@ -227,7 +231,7 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
       </div>
       {err && <p className="error">{err}</p>}
       <div className="dec-submit">
-        <button type="submit" disabled={busy || (withDisc && discBad) || discMissing}>{editing ? 'حفظ التعديل' : 'اعتماد القرار'}</button>
+        <button type="submit" disabled={busy || (withDisc && discBad) || discMissing || costMissing}>{editing ? 'حفظ التعديل' : 'اعتماد القرار'}</button>
         {editing && <button type="button" className="ghost" disabled={busy} onClick={onCancel}>إلغاء التعديل</button>}
       </div>
     </form>

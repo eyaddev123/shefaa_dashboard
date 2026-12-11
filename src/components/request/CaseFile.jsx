@@ -91,21 +91,18 @@ export function CaseGlance({ r, fam, study }) {
 }
 
 // ─── شارات التنبيه ───
+// 12-11 (المستخدم: «ما كتير مهمّة… ما بدي هالقصص كلها»): بس وضع العيلة بلون حسب وضع الأب،
+// وتنبيه الدراسة (ما في / قديمة). انشالت: «انعدّلت بيانات العيلة بعد التقديم»، المرفقات،
+// «ملاحظات بالبيانات»، و«ما مرّ تلقائياً» (هي ظاهرة أصلاً فوق بصفحة الطلب).
 export function CaseFlags({ r, fam, study }) {
   const flags = []
+  if (fatherText(fam)) flags.push([`fam fs-${fam.father_status}`, fatherText(fam)])
   if (!study) flags.push(['warn', '⚠ ما في دراسة اجتماعية لهالعيلة'])
   else {
     const m = monthsSince(study.study_ymd, asOfYmd(r))
     if (m != null && m >= STUDY_STALE_MONTHS) flags.push(['warn', `⚠ الدراسة الاجتماعية عمرها ${monthsText(m)}`])
   }
-  if (fatherText(fam)) flags.push(['info', fatherText(fam)])
-  if (r.family_edited_after_submit) flags.push(['warn', '⚠ انعدّلت بيانات العيلة بعد تقديم الطلب'])
-  flags.push(r.attachments.length ? ['', `📎 ${r.attachments.length} ${r.attachments.length === 1 ? 'مرفق' : 'مرفقات'}`] : ['warn', '⚠ ما في مرفقات'])
-  if (fam) {
-    const issues = (fam.data_issues || []).length + (fam.members || []).reduce((s, p) => s + (p.data_issues || []).length, 0)
-    flags.push(issues ? ['warn', `⚠ ${issues} ملاحظات بالبيانات`] : ['ok', '✓ ما في مشاكل بالبيانات'])
-  }
-  if (r.auto_skip_reason) flags.push(['', `ما مرّ تلقائياً: ${r.auto_skip_reason}`])
+  if (!flags.length) return null
   return <div className="rx-flags">{flags.map(([c, t], i) => <span key={i} className={`rx-flag ${c}`}>{t}</span>)}</div>
 }
 

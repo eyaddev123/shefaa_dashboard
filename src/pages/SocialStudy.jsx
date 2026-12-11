@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, todayLocal, RELATIONS } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import StudyAssets, { toBody, toDraft } from '../components/family/StudyAssets.jsx'
@@ -54,6 +54,8 @@ function Seg({ label, value, options, onChange, name }) {
 
 export default function SocialStudy() {
   const { id: familyParam, sid } = useParams()
+  // «تصحيح» لدراسة مقفولة (12-11): /families/:id/study/new?from=<sid> ⇒ دراسة جديدة معبّاية بكل شي من القديمة
+  const fromSid = useSearchParams()[0].get('from')
   const navigate = useNavigate()
   // بعد الحفظ/الحذف/«بعدين» منرجع لمطرح ما إجت منه (ملف العيلة أو صفحة الطلب) بدل ما نفتح صفحة جديدة،
   // وإلا «رجوع» بالمتصفّح بيرجّع لنموذج الدراسة. بتاب جديد (ما في قبل) منبدّل النموذج بملف العيلة.
@@ -62,6 +64,7 @@ export default function SocialStudy() {
   const dlg = useDialogs()
   const [family, setFamily] = useState(null)
   const [study, setStudy] = useState(null)          // الدراسة المحفوظة (للتعديل)
+  const [fromStudy, setFromStudy] = useState(null)  // الدراسة المقفولة يلّي عم نصحّحها
   const [form, setForm] = useState(blankStudy)
   const [people, setPeople] = useState({})          // person_id ⇒ { lives_separately, helps_parents, help_percent }
   const [smokers, setSmokers] = useState([])
@@ -98,7 +101,30 @@ export default function SocialStudy() {
           setBase({ resources: s.base_resources, properties: s.base_properties })
           const i = (f.studies || []).findIndex((x) => String(x.id) === String(s.id))
           setBaseLabel(i >= 0 ? f.studies[i + 1]?.study_ymd || null : null)
+        } else if (fromSid) {
+          // من «تصحيح» منوصل لنفس المكوّن (React بيعيد استعماله) — الدراسة المقفولة لازم تفضى من الحالة
+          setStudy(null)
+          const s = await api.socialStudy(fromSid)
+          const f = await api.family(familyParam)
+          if (String(s.family_id) !== String(f.id)) throw new Error('الدراسة مش لهالعيلة')
+          setFamily(f); setFromStudy(s)
+          // كل شي من القديمة إلا التاريخ (اليوم)
+          const fill = blankStudy()
+          for (const k of Object.keys(fill)) if (k !== 'study_date' && s[k] != null) fill[k] = asField(s[k])
+          if (s.proposed_percentage != null) fill.proposed_percentage = String(Number(s.proposed_percentage))
+          setForm(fill)
+          setPeople({
+            ...Object.fromEntries(f.members.filter(isGrownChild).map((m) => [String(m.id), personDraft({ lives_separately: m.lives_separately })])),
+            ...Object.fromEntries(s.members.filter((m) => f.members.some((x) => String(x.id) === String(m.person_id)))
+              .map((m) => [String(m.person_id), personDraft(m)])),
+          })
+          setSmokers((s.smoker_ids || []).filter((pid) => f.members.some((x) => String(x.id) === String(pid))))
+          setLists({ resources: s.resources.map((r) => toDraft(r, 'resource', { copy: true })),
+            properties: s.properties.map((r) => toDraft(r, 'property', { copy: true })) })
+          setBase({ resources: s.resources, properties: s.properties })
+          setBaseLabel(s.study_ymd)
         } else {
+          setStudy(null); setFromStudy(null)
           const f = await api.family(familyParam)
           setFamily(f)
           // نسخة عن مساعدات وأملاك آخر دراسة — الموظفة تعدّل ما تغيّر
@@ -120,7 +146,7 @@ export default function SocialStudy() {
         }
       } catch (e) { setLoadErr(e.message) }
     })()
-  }, [familyParam, sid])
+  }, [familyParam, sid, fromSid])
 
   if (loadErr) return <div className="card"><p className="error">{loadErr}</p></div>
   if (!family) return <p className="empty">جارٍ التحميل…</p>
@@ -170,7 +196,7 @@ export default function SocialStudy() {
     }
     try {
       if (study) await api.updateSocialStudy(study.id, { ...body, version: study.version })
-      else await api.addSocialStudy(family.id, body)
+      else await api.addSocialStudy(family.id, fromStudy ? { ...body, corrects_study_id: fromStudy.id } : body)
       leave(`/families/${family.id}?tab=study`)
     } catch (e) { setErr(e.message); setBusy(false) }
   }
@@ -193,7 +219,7 @@ export default function SocialStudy() {
           <p className="subtitle" style={{ margin: 0 }}>
             <Link className="plain" to="/families">ملفات العائلات</Link> ‹{' '}
             <Link className="plain" to={`/families/${family.id}`}>{family.file_number} — {family.head_name}</Link> ‹{' '}
-            {study ? `دراسة ${fmtYmd(study.study_ymd)}` : 'دراسة جديدة'}
+            {study ? `دراسة ${fmtYmd(study.study_ymd)}` : fromStudy ? `تصحيح دراسة ${fmtYmd(fromStudy.study_ymd)}` : 'دراسة جديدة'}
           </p>
           <h2 style={{ margin: '2px 0 0' }}>الدراسة الاجتماعية</h2>
           <p className="subtitle" style={{ margin: 0 }}>من ورقة لجنة الدراسة — اللي بالملف أصلاً ظاهر جاهز، بتكتبي بس الجديد</p>
@@ -207,7 +233,15 @@ export default function SocialStudy() {
         )}
       </div>
       {err && <div className="ff-error-bar" role="alert">{err}</div>}
-      {locked && <div className="warn-box" style={{ marginBottom: 14 }}>هالدراسة مقفلة لأنه انبنى عليها قرار مجلس — بتنقرا بس. إذا تغيّر وضع العائلة، اعملي دراسة جديدة.</div>}
+      {locked && (
+        <div className="warn-box ss-locked" style={{ marginBottom: 14 }}>
+          <span>هالدراسة مقفلة لأنه انبنى عليها قرار مجلس — بتنقرا بس.{role === 'officer' && ' إذا في غلط، «تصحيح» بيفتح دراسة جديدة معبّاية بكل شي منها، وبتغيّري بس الغلط. هي بتضلّ متل ما هي.'}</span>
+          {role === 'officer' && (
+            <button type="button" onClick={() => navigate(`/families/${family.id}/study/new?from=${study.id}`, { replace: true })}>تصحيح</button>
+          )}
+        </div>
+      )}
+      {fromStudy && <div className="ss-fix-note">تصحيح لدراسة {fmtYmd(fromStudy.study_ymd)} المقفولة — كل شي معبّى منها. غيّري بس الغلط واحفظي، وهي بتضلّ متل ما هي.</div>}
 
       <div className="ff-layout">
         <fieldset className="ff-main ff-fieldset" disabled={!canEdit}>
@@ -259,7 +293,7 @@ export default function SocialStudy() {
               : (
                 <div className="ff-prod">
                   <div className="ff-prod-row ff-prod-head" aria-hidden="true">
-                    <span>الابن</span><span>شغله</span><span>ساكن</span><span>بيساعد أهله؟ <small>(الفاضي = ما منعرف)</small></span>
+                    <span>الابن</span><span>شغله</span><span>ساكن</span><span>بيساعد أهله؟</span>
                   </div>
                   {shownGrown.map((m) => {
                     const p = people[m.id] || {}
