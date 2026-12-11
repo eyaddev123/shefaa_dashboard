@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, AID_TYPES, DECISION_TYPES, INCOME_KINDS, REFERABLE_DECISIONS, ROLE_LABELS, SESSION_STATUSES, STATUSES, fmtDate, fmtMoney, fmtTime } from '../api.js'
+import { api, AID_TYPES, DECISION_TYPES, INCOME_KINDS, ROLE_LABELS, SESSION_STATUSES, STATUSES, fmtDate, fmtMoney, fmtTime } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import FinanceBar from '../components/FinanceBar.jsx'
 import ClinicCommand from '../components/ClinicCommand.jsx'
@@ -81,40 +81,87 @@ function RequestRows({ rows, extra }) {
 
 // ═══ «القرار رجع لعندي» — لموظف الإدخال ═══
 // قرار صرف لم تُثبَّت جهته، أو رفض/تأجيل لم يُبلَّغ صاحبه. السطر يفتح الطلب حيث بطاقة التوجيه.
-function DecisionsInbox({ rows }) {
+// ═══ لوحة موظف الإدخال: «مهامّك» ═══
+// (12-11، طلب المستخدم: «ركّز لوحة القيادة للإدخال — الطلبات يلّي صدر قرارها وبدها تبليغ وتحويل للجهة»)
+// سؤال الموظفة أوّل ما تفتح: شو لازم أعمل هلّق؟ ⇒ خطوتين بعد القرار، كل وحدة قائمة، والأحدث فوق.
+// كل سطر: مين، شو القرار، من قدّيش ناطر، وزرّ الخطوة (بيفتح صفحة الطلب — لوحة القرار جنبها فيها التوجيه والإبلاغ).
+const daysSince = (d) => {
+  if (!d) return null
+  const a = new Date(d); const t = new Date()
+  return Math.max(0, Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000))
+}
+const waitText = (n) => (n == null ? '' : n === 0 ? 'اليوم' : n === 1 ? 'منذ يوم' : n === 2 ? 'منذ يومين' : n <= 10 ? `منذ ${n} أيام` : `منذ ${n} يوماً`)
+const LATE_DAYS = 3
+// «موافقة 50%» · «مبلغ مقطوع 300,000» · «رفض»
+const decisionText = (r) => (r.decision_type === 'percentage' ? `موافقة ${Number(r.decision_value)}%`
+  : r.decision_type === 'fixed_amount' ? `مبلغ مقطوع ${fmtMoney(r.decision_value)}`
+  : DECISION_TYPES[r.decision_type])
+const requestsCount = (n) => (n === 1 ? 'طلبٌ واحد' : n === 2 ? 'طلبان' : n <= 10 ? `${n} طلبات` : `${n} طلباً`)
+
+function WorkList({ n, title, hint, rows, empty, action, todo }) {
   const navigate = useNavigate()
-  const decisionText = (r) => DECISION_TYPES[r.decision_type] + (r.decision_value != null && r.decision_type !== 'full_approval'
-    ? ` ${r.decision_type === 'percentage' ? Number(r.decision_value).toLocaleString('ar-SY-u-nu-latn') + '%' : fmtMoney(r.decision_value)}` : '')
   return (
-    <div className="card ap-inbox">
-      <h3>قرارات صدرت — بانتظارك <span className="ap-inbox-n">{rows.length.toLocaleString('ar-SY-u-nu-latn')}</span></h3>
-      <p className="subtitle" style={{ marginTop: -4, marginBottom: 10 }}>
-        وجّه كلّ طلبٍ موافَقٍ عليه إلى جهته واطبع له كتاب التحويل، وأبلغ أصحاب الطلبات المرفوضة أو المؤجّلة.
-      </p>
-      {rows.length === 0 ? <p className="empty">لا شيء ينتظرك — كلّ القرارات وُجّهت أو أُبلغت.</p> : (
-        <ul className="ap-inbox-list">
+    <section className="card ow-list">
+      <header className="ow-head">
+        <span className="ow-step">{n}</span>
+        <div>
+          <h3>{title} <span className={`ow-n ${rows.length ? 'on' : ''}`}>{rows.length}</span></h3>
+          <p>{hint}</p>
+        </div>
+      </header>
+      {rows.length === 0 ? <p className="ow-empty">✓ {empty}</p> : (
+        <ul>
           {rows.map((r) => {
-            const refer = REFERABLE_DECISIONS.includes(r.decision_type)
+            const days = daysSince(r.waiting_since)
             return (
-              <li key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
-                <div className="ap-inbox-who">
-                  <strong>{r.beneficiaries.join('، ') || r.head_name}</strong>
-                  <span>طلب {r.id} · {AID_TYPES[r.aid_type]}</span>
-                </div>
-                <div className="ap-inbox-dec">
-                  {decisionText(r)}
-                  <span>{fmtDate(r.decided_at)}</span>
-                </div>
-                <div className="ap-inbox-todo">
-                  {refer
-                    ? (r.party_name ? <>ثبّت التوجيه إلى <strong>{r.party_name}</strong></> : 'اختر الجهة ووجّه')
-                    : 'أبلغ صاحب الطلب'}
-                </div>
+              <li key={r.id}>
+                <button type="button" className="ow-row" onClick={() => navigate(`/requests/${r.id}`)}>
+                  <span className="ow-who">
+                    <strong>{r.beneficiaries.join('، ') || r.head_name}</strong>
+                    <small>طلب {r.id} · {AID_TYPES[r.aid_type]}</small>
+                  </span>
+                  <span className="ow-what">
+                    <b className={`ow-dec ${r.decision_type}`}>{decisionText(r)}</b>
+                    <small>{todo(r)}</small>
+                  </span>
+                  <span className={`ow-wait ${days >= LATE_DAYS ? 'late' : ''}`}>{waitText(days)}</span>
+                  <span className="ow-go">{action} ←</span>
+                </button>
               </li>
             )
           })}
         </ul>
       )}
+    </section>
+  )
+}
+
+function OfficerWork({ d }) {
+  const toRefer = d.toRefer || [], toNotify = d.toNotify || []
+  return (
+    <div className="ow">
+      <div className="ow-top">
+        <div>
+          <h2>مهامّك</h2>
+          <p className="subtitle">{toRefer.length + toNotify.length
+            ? `${requestsCount(toRefer.length + toNotify.length)} صدر قرارها وتنتظر خطوة منك`
+            : 'لا شيء ينتظرك الآن — كلّ القرارات وُجّهت وأُبلغ أصحابها.'}</p>
+        </div>
+        <Link to="/requests" className="ow-board">
+          <b>{d.pendingBoard}</b>
+          <span>{d.pendingBoard === 1 ? 'طلب' : 'طلبات'} بانتظار قرار المجلس</span>
+        </Link>
+      </div>
+      <div className="ow-cols">
+        <WorkList n="1" title="التوجيه إلى جهة" rows={toRefer} action="وجّه"
+          hint="اختر الجهة واطبع كتاب التحويل لكلّ طلبٍ وافق عليه المجلس."
+          empty="كلّ الموافقات وُجّهت إلى جهاتها."
+          todo={(r) => (r.party_name ? <>الجهة المقترحة: {r.party_name}</> : 'الجهة لم تُحدَّد بعد')} />
+        <WorkList n="2" title="إبلاغ صاحب الطلب" rows={toNotify} action="أبلغ"
+          hint="أرسل له رسالة واتساب بالقرار — بعد التوجيه، أو مباشرةً إن رُفض أو أُجّل."
+          empty="كلّ أصحاب الطلبات أُبلغوا."
+          todo={(r) => (r.referred_at ? <>وُجّه إلى {r.party_name}</> : `قرار الجلسة ${fmtDate(r.decided_at)}`)} />
+      </div>
     </div>
   )
 }
@@ -131,31 +178,7 @@ function AidDashboard() {
   if (!d) return <p className="empty">جارٍ التحميل…</p>
 
   // ═══ لوحة موظف الإدخال ═══
-  if (d.view === 'officer') {
-    return (
-      <>
-        <h2>لوحة القيادة — موظف الإدخال</h2>
-        <p className="subtitle">أهلاً {user.display_name}</p>
-        <DecisionsInbox rows={d.decisionsInbox || []} />
-        <Tiles d={d} money={false} />
-        {/* مطابقة الأمين صارت للمحاسب وحده (2026-12-09) — ما بقى إلها مربّع هون */}
-        <div className="tiles">
-          <div className="tile alert">
-            <div className="label">طلبات بلا مرفقات</div>
-            <div className="value">{d.missingAttachments}</div>
-            <div className="hint">أكمل صور التقارير والوصفات</div>
-          </div>
-        </div>
-        <div className="grid2">
-          <div className="card">
-            <h3>آخر الطلبات المُدخلة</h3>
-            <RequestRows rows={d.recentRequests} extra={{ header: 'الحالة', cell: (r) => <span className="badge">{STATUSES[r.status]}</span> }} />
-          </div>
-          <StatusChart byStatus={d.byStatus} />
-        </div>
-      </>
-    )
-  }
+  if (d.view === 'officer') return <OfficerWork d={d} />
 
   // ═══ لوحة المحاسب ═══
   if (d.view === 'accountant') {
@@ -330,8 +353,11 @@ function AidDashboard() {
 const SECTION_KEY = 'dashboard-section'
 const readSection = () => { try { return localStorage.getItem(SECTION_KEY) } catch { return null } }
 
-function DualDashboard({ initial }) {
+// المدير المسؤول (aidFirst): المساعدات أوّل تبويب وبتفتح عليها كل مرّة — مش آخر تبويب انفتح
+// (12-11، طلب المستخدم: «عند المدير المسؤول يطلع أوّل شي المساعدات مو العيادات»).
+function DualDashboard({ initial, aidFirst = false }) {
   const [section, setSection] = useState(() => {
+    if (aidFirst) return 'aid'
     const saved = readSection()
     return saved === 'clinic' || saved === 'aid' ? saved : initial
   })
@@ -342,7 +368,7 @@ function DualDashboard({ initial }) {
   return (
     <>
       <div className="cc-switch" role="tablist" aria-label="قسم اللوحة">
-        {[['clinic', 'العيادات'], ['aid', 'المساعدات']].map(([k, label]) => (
+        {(aidFirst ? [['aid', 'المساعدات'], ['clinic', 'العيادات']] : [['clinic', 'العيادات'], ['aid', 'المساعدات']]).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={section === k}
             className={section === k ? 'active' : ''} onClick={() => pick(k)}>{label}</button>
         ))}
@@ -354,7 +380,7 @@ function DualDashboard({ initial }) {
 
 export default function Dashboard() {
   const { role, clinicRole, isChairman } = useRole()
-  if (hasClinicAndAidDashboards(role, clinicRole)) return <DualDashboard initial={isChairman ? 'aid' : 'clinic'} />
+  if (hasClinicAndAidDashboards(role, clinicRole)) return <DualDashboard initial={isChairman ? 'aid' : 'clinic'} aidFirst={isChairman} />
   if (canSeeClinicCommand(clinicRole)) return <ClinicCommand />
   return <AidDashboard />
 }
