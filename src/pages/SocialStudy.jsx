@@ -6,13 +6,14 @@ import { useRole } from '../RoleContext.jsx'
 import StudyAssets, { toBody, toDraft } from '../components/family/StudyAssets.jsx'
 import {
   HOUSING_OWNERSHIP, CONDITIONS, FURNITURE, CHILD_RELATIONS,
-  ageOf, fmtAmount, fmtYmd, parseAmount, workText, firstName,
+  ageOf, fmtAmount, fmtYmd, parseAmount, workText, firstName, sortMembers,
 } from '../family-file.js'
+import MoneyHint from '../components/MoneyHint.jsx'
 
 // ═══ الدراسة الاجتماعية — من ورقة لجنة الدراسة ═══
 // اللي بالملف أصلاً يظهر جاهزاً (شغل رب الأسرة، الأولاد المنتجون، موارد الأسرة)،
 // والموظفة تكتب الجديد فقط. كل دراسة لقطةٌ بتاريخها؛ الجديدة لا تمسح القديمة.
-// /families/:id/study/new  ⇒ دراسة جديدة · /social-studies/:sid ⇒ عرض وتعديل
+// /families/:id/study/new  ⇒ دراسة جديدة · /social-studies/:sid/edit ⇒ تعديل (العرض صار StudyView على /social-studies/:sid — 12-11)
 
 // NUMERIC من pg يصل «300000.00» — في الخانة يظهر 300000
 const asField = (v) => (v == null ? '' : /^\d+\.0+$/.test(String(v)) ? String(Number(v)) : String(v))
@@ -163,10 +164,11 @@ export default function SocialStudy() {
   const head = family.members.find((m) => m.is_head)
   // في التعديل: من كانوا بالدراسة بلقطتهم + الكبار اللي ما كانوا فيها؛ في الجديدة: الكبار الحاليون
   const inStudy = new Set((study?.members || []).map((m) => String(m.person_id)))
-  const grown = [
+  // الشباب قبل البنات، والأكبر أوّل (ترتيب الأفراد 12-11)
+  const grown = sortMembers([
     ...(study?.members || []).map((m) => ({ ...byId.get(String(m.person_id)), ...m, id: String(m.person_id) })),
     ...family.members.filter((m) => isGrownChild(m) && !inStudy.has(String(m.id))).map((m) => ({ ...m, id: String(m.id) })),
-  ]
+  ])
   const rentApplies = form.housing_ownership === 'rent'
   // السكن من نافذة الفرد (مش من هون، 12-11) — القيمة الحالية بملف العيلة
   const separate = (m) => !!(byId.get(String(m.id))?.lives_separately ?? m.lives_separately)
@@ -251,8 +253,9 @@ export default function SocialStudy() {
             <div className="ff-stack">
               <Seg name="own" label="البيت" value={form.housing_ownership} options={HOUSING_OWNERSHIP} onChange={setVal('housing_ownership')} />
               <div className="ff-grid3">
-                <div className="field">
+                <div className="field money-field">
                   <label htmlFor="st-rent">الإيجار الشهري</label>
+                  {rentApplies && <MoneyHint value={form.rent_amount} />}
                   <input id="st-rent" value={rentApplies ? form.rent_amount : ''} disabled={!rentApplies} onChange={set('rent_amount')}
                          dir="ltr" inputMode="numeric" placeholder={rentApplies ? '' : '—'} />
                 </div>

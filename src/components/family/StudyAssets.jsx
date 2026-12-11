@@ -3,6 +3,7 @@ import { api } from '../../api.js'
 import Combobox from '../Combobox.jsx'
 import PropertyFields from './PropertyFields.jsx'
 import { DEFAULT_PROPERTY_KINDS, PROPERTY_OWNERSHIP, RESOURCE_KINDS, fmtAmount, parseAmount } from '../../family-file.js'
+import MoneyHint from '../MoneyHint.jsx'
 
 // ═══ المساعدات والأملاك داخل الدراسة (study-assets، 2026-12-03) ═══
 // قرار المستخدم: تُكتب بالدراسة لا بالملف. الجديدة تبدأ بنسخة عن الماضية (origin_id = سطرها هناك)،
@@ -78,7 +79,7 @@ function ResourceEditor({ draft, setDraft, onSave, onCancel }) {
           <label htmlFor="sa-rr">القرابة</label>
           <input id="sa-rr" value={draft.source_kind === 'person' ? draft.relation : ''} disabled={draft.source_kind !== 'person'} onChange={setF('relation')} />
         </div>
-        <div className="field"><label htmlFor="sa-ra">بالشهر</label><input id="sa-ra" value={draft.monthly_amount} onChange={setF('monthly_amount')} dir="ltr" inputMode="numeric" /></div>
+        <div className="field money-field"><label htmlFor="sa-ra">بالشهر</label><MoneyHint value={draft.monthly_amount} /><input id="sa-ra" value={draft.monthly_amount} onChange={setF('monthly_amount')} dir="ltr" inputMode="numeric" /></div>
         <div className="field"><label htmlFor="sa-rx">ملاحظات</label><input id="sa-rx" value={draft.notes} onChange={setF('notes')} /></div>
         <span />
       </div>

@@ -8,7 +8,7 @@ import { AssetsTables } from '../components/family/StudyAssets.jsx'
 import ArchiveIssues from '../components/family/ArchiveIssues.jsx'
 import FamilyDocuments from '../components/family/FamilyDocuments.jsx'
 import { CHILD_RELATIONS, HOUSING_OWNERSHIP, RESOURCE_KINDS, PROPERTY_OWNERSHIP, CONDITIONS, EMPLOYMENT,
-  firstName, fmtAmount, fmtYmd, isFemale, isWife, nextWife, workText, FATHER_STATUS, EDUCATION_LEVELS, educationText, splitHeadName } from '../family-file.js'
+  firstName, fmtAmount, fmtYmd, isFemale, isWife, nextWife, workText, FATHER_STATUS, EDUCATION_LEVELS, educationText, splitHeadName, sortMembers } from '../family-file.js'
 import Combobox from '../components/Combobox.jsx'
 import { useRole } from '../RoleContext.jsx'
 
@@ -607,7 +607,8 @@ export default function FamilyDetail() {
       {tab === 'members' && <>
         <p className="fx-line">{`${alive.length} ${alive.length >= 3 && alive.length <= 10 ? 'أفراد' : 'فرد'} · ${home} بالبيت · ${earners} ${earners === 1 ? 'شغّال' : 'شغّالين'}`}{canEdit && ' — كبسي على الفرد لتعدّليه'}</p>
         <div className="mc-grid">
-          {[...h.members].sort((a, b) => Number(!!a.is_deceased) - Number(!!b.is_deceased)).map((m) => (
+          {/* رب الأسرة ⇐ الزوجات ⇐ الشباب ⇐ البنات ⇐ الباقي (12-11)، والمتوفون آخر شي */}
+          {sortMembers(h.members).sort((a, b) => Number(!!a.is_deceased) - Number(!!b.is_deceased)).map((m) => (
             <MemberCard key={m.id} m={m} onClick={() => (canEdit ? openMember(String(m.id)) : navigate(`/persons/${m.id}`))} />
           ))}
           {canEdit && (

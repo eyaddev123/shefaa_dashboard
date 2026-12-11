@@ -774,7 +774,7 @@ export const DECISION_TYPES = {
   full_approval: 'موافقة كاملة',
   percentage: 'موافقة بنسبة %',
   fixed_amount: 'مبلغ مقطوع',
-  discount_only: 'حسم فقط',
+  discount_only: 'حسم الجمعية فقط',
   exemption: 'إعفاء',
   rejected: 'رفض',
   postponed: 'تأجيل',

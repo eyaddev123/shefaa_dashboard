@@ -9,7 +9,8 @@ import PartyDialog from '../components/PartyDialog.jsx'
 import ReferralLetter, { printLetter } from '../components/ReferralLetter.jsx'
 import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, caseSections, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
 import { aidDecisionMessage } from '../aid-messages.js'
-import DiscountInput from '../components/DiscountInput.jsx'
+import DiscountInput, { digitsOnly } from '../components/DiscountInput.jsx'
+import MoneyHint from '../components/MoneyHint.jsx'
 import PhoneCapture from '../components/PhoneCapture.jsx'
 import CostSplit, { SplitBar, SplitLines, splitLines } from '../components/CostSplit.jsx'
 import { Modal } from '../components/inventory/shared.jsx'
@@ -35,7 +36,7 @@ function SessionLine({ s }) {
 }
 
 // أسماء قصيرة لأزرار نوع القرار (العمود ضيّق)
-const DECISION_SHORT = { full_approval: 'موافقة كاملة', percentage: 'بنسبة %', fixed_amount: 'مبلغ مقطوع', discount_only: 'حسم فقط' }
+const DECISION_SHORT = { full_approval: 'موافقة كاملة', percentage: 'بنسبة %', fixed_amount: 'مبلغ مقطوع', discount_only: 'حسم الجمعية فقط' }
 // «إعفاء» شيل من شباك القرار (2026-12-05، طلب المستخدم): ما انستعمل أبداً، ولا معنى محدّد له، ولا يُصرف عليه
 // فكان يعلق للأبد بـ«بانتظار التنفيذ». يبقى بـ DECISION_TYPES ليُعرض أيّ قرارٍ قديم أو مستورد به.
 const DECISION_CHOICES = Object.entries(DECISION_TYPES).filter(([k]) => k !== 'exemption')
@@ -70,7 +71,7 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
   const disc = Number(discount) || 0
   const discBad = disc > 0 && (!cost || disc > cost)
   const pays = ['full_approval', 'percentage', 'fixed_amount'].includes(type)
-  // «حسم فقط»: الجمعية ما بتدفع — مساعدتها الحسم اللي أخدته من الطبيب، فالحسم إجباري
+  // «حسم الجمعية فقط»: الجمعية ما بتدفع — مساعدتها الحسم اللي أخدته من الطبيب، فالحسم إجباري
   const discOnly = type === 'discount_only'
   const withDisc = pays || discOnly
   const discMissing = discOnly && !(disc > 0)
@@ -130,19 +131,24 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
       <div className="rx-form-body">
       {noCost && withDisc && (
         <div className="rx-row dec-cost">
-          <div className="field">
+          <div className="field money-field">
             <label htmlFor="dec-cost">كلفة الطلب{costRequired && ' *'} <span className="badge warn">الطلب وصل بلا كلفة</span></label>
-            <input id="dec-cost" type="number" min="0" step="any" inputMode="numeric" value={costIn} required={costRequired}
-                   onChange={(e) => setCostIn(e.target.value)} placeholder="الكلفة الكاملة من ورقة المشفى" />
+            <MoneyHint value={costIn} />
+            <input id="dec-cost" type="text" inputMode="numeric" dir="ltr" autoComplete="off" value={costIn} required={costRequired}
+                   onChange={(e) => setCostIn(digitsOnly(e.target.value))} placeholder="الكلفة الكاملة من ورقة المشفى" />
           </div>
         </div>
       )}
       {needsValue && (
         <div className="rx-row">
-          <div className="field">
+          <div className={`field ${type === 'percentage' ? '' : 'money-field'}`}>
             <label htmlFor="dec-value">{type === 'percentage' ? 'النسبة %' : 'المبلغ (ل.س)'}</label>
-            <input id="dec-value" type="number" min="0" max={type === 'percentage' ? 100 : undefined} step="any"
-                   required value={form.decision_value} onChange={set('decision_value')} />
+            {type !== 'percentage' && <MoneyHint value={form.decision_value} />}
+            {/* بلا أسهم العدّاد (12-11): نصّ أرقام — النسبة بتقبل فاصلة عشرية */}
+            <input id="dec-value" type="text" inputMode={type === 'percentage' ? 'decimal' : 'numeric'} dir="ltr" autoComplete="off"
+                   required value={form.decision_value}
+                   onChange={(e) => setForm((f) => ({ ...f, decision_value: type === 'percentage'
+                     ? e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') : digitsOnly(e.target.value) }))} />
           </div>
         </div>
       )}
@@ -181,7 +187,7 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
       )}
       {costMissing && <div className="warn-box">⚠️ الموافقة الكاملة أو بنسبة بدها كلفة الطلب — اكتبوها فوق.</div>}
       {pays && !costRequired && !cost && <div className="disc-msg muted">اكتبوا كلفة الطلب فوق لتنحسب حصّة الجمعية والمريض.</div>}
-      {discOnly && !cost && <div className="warn-box">⚠️ «حسم فقط» بدّه الكلفة الكاملة لينحسب الحسم منها — اكتبوها فوق.</div>}
+      {discOnly && !cost && <div className="warn-box">⚠️ «حسم الجمعية فقط» بدّه الكلفة الكاملة لينحسب الحسم منها — اكتبوها فوق.</div>}
       {discSwallows && (
         <div className="warn-box">
           ⚠️ حسم الجمعية لحاله ({fmtMoney(disc)}) أكبر من {pctTxt} من الكلفة ({fmtMoney(share)}) ⇐ الجمعية ما بتدفع شي،
@@ -208,10 +214,11 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
           </p>
           {standing.on && (
             <div className="rx-row">
-              <div className="field">
+              <div className="field money-field">
                 <label>السقف لكل طلب</label>
-                <input type="number" min="1" required value={standing.cap}
-                       onChange={(e) => setStanding((v) => ({ ...v, cap: e.target.value }))} />
+                <MoneyHint value={standing.cap} />
+                <input type="text" inputMode="numeric" dir="ltr" autoComplete="off" required value={standing.cap}
+                       onChange={(e) => setStanding((v) => ({ ...v, cap: digitsOnly(e.target.value) }))} />
               </div>
               <div className="field">
                 <label>إعادة النظر</label>
@@ -632,7 +639,7 @@ export default function RequestDetail() {
       </div>
       {/* الأرشيف المقفل بلا توجيه لا بطاقة له؛ المقفل بعد توجيهٍ يبقى يعرض جهته وكتابه */}
       {referable && (r.status !== 'closed' || r.referred_at) && <ReferralCard r={r} onChanged={load} />}
-      {/* «حسم فقط»: ما في صرف — بس بيتوجّه وبيتسكّر */}
+      {/* «حسم الجمعية فقط»: ما في صرف — بس بيتوجّه وبيتسكّر */}
       {r.decision_type === 'discount_only' ? (
         <div className="rx-dec"><p className="muted" style={{ margin: 0, fontSize: 13 }}>
           {r.fulfilled_at ? `✓ تمّ — توجّه المريض بكتاب الحسم ${fmtDate(r.fulfilled_at)}. الجمعية ما دفعت شي.`

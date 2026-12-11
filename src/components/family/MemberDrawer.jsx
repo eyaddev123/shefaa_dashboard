@@ -3,6 +3,8 @@ import { RELATIONS } from '../../api.js'
 import Combobox from '../Combobox.jsx'
 import { ageOf, CHILD_RELATIONS, MINOR_AGE, WITH_CHILDREN, isFemale, isWife, nextWife, firstName,
   NOT_WORKING_REASONS, EDUCATION_LEVELS, STUDYING_LEVELS, fmtAmount, educationText, joinName, splitHeadName, LEFT_GRADES, leftText, isStudying } from '../../family-file.js'
+import MoneyHint from '../MoneyHint.jsx'
+import WhoBadge from './WhoBadge.jsx'
 
 // ═══ نافذة الفرد الجانبية (members-drawer، 2026-12-05) ═══
 // فرد واحد بالمرّة، بثلاث أقسام: مين هو؟ · شو وضعه هلّق؟ · الصحة — والخانات بتطلع بس لما تلزم.
@@ -66,11 +68,12 @@ export const relationChoices = (members, current) => {
 }
 
 // سطر الوصف تحت الاسم — نفس اللي بتعرضه البطاقة
-export function memberSummary(m) {
+// skipWho: الصفة والعمر بيطلعوا بشارة WhoBadge لحالها (كرت ملف العيلة، 12-11) — هون الباقي بس
+export function memberSummary(m, { skipWho = false } = {}) {
   const age = ageOf(m.birth_year)
-  const bits = [RELATIONS[m.relation] === 'رب العائلة' || m.relation === 'head' ? 'رب الأسرة' : RELATIONS[m.relation]]
-  if (m.is_deceased) { bits.push(fem(m.relation, 'متوفى', 'متوفاة')); if (m.birth_year) bits.push(`مواليد ${m.birth_year}`) }
-  else if (age != null) bits.push(age < 1 ? 'أقل من سنة' : `${age} ${age >= 3 && age <= 10 ? 'سنين' : 'سنة'}`)
+  const bits = skipWho ? [] : [RELATIONS[m.relation] === 'رب العائلة' || m.relation === 'head' ? 'رب الأسرة' : RELATIONS[m.relation]]
+  if (m.is_deceased) { bits.push(fem(m.relation, 'متوفى', 'متوفاة')); if (m.birth_year && !skipWho) bits.push(`مواليد ${m.birth_year}`) }
+  else if (age != null && !skipWho) bits.push(age < 1 ? 'أقل من سنة' : `${age} ${age >= 3 && age <= 10 ? 'سنين' : 'سنة'}`)
   const minorChild = CHILD_RELATIONS.has(m.relation) && age != null && age < MINOR_AGE
   if (m.marital_status && !minorChild && !m.is_deceased) bits.push(MARITAL[m.marital_status]?.[isFemale(m.relation) ? 1 : 0])
   // الولد: أمّه (مهمّ إذا بالملف أكتر من زوجة)
@@ -402,7 +405,7 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
                 <div className="md-sub">
                   <div className="md-row md-r-work" style={{ marginTop: 0 }}>
                     <div className="field"><label htmlFor={id('occ')}>شو {was(fem(m.relation, 'بيشتغل', 'بتشتغل'), fem(m.relation, 'كان يشتغل', 'كانت تشتغل'))}</label><input id={id('occ')} value={m.occupation || ''} onChange={inp('occupation')} placeholder="مثلاً: حلّاق" maxLength={150} /></div>
-                    <div className="field"><label htmlFor={id('wage')}>الراتب بالشهر</label><input id={id('wage')} value={m.monthly_wage ?? ''} onChange={inp('monthly_wage')} inputMode="numeric" dir="ltr" /></div>
+                    <div className="field money-field"><label htmlFor={id('wage')}>الراتب بالشهر</label><MoneyHint value={m.monthly_wage} /><input id={id('wage')} value={m.monthly_wage ?? ''} onChange={inp('monthly_wage')} inputMode="numeric" dir="ltr" /></div>
                   </div>
                   <div className="field md-field"><label htmlFor={id('wp')}>وين <span className="md-muted">(اختياري)</span></label><input id={id('wp')} value={m.workplace || ''} onChange={inp('workplace')} placeholder="مثلاً: محل بسوق الميدان" maxLength={200} /></div>
                 </div>
@@ -423,7 +426,7 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
               {/* التقاعد/المعونة: لـ«بيشتغل» و«ما بيشتغل» سوا — في ناس بيشتغلوا وإلهم تقاعد (قرار المستخدم 12-11)؛
                   مش للي بيدرس بس ولا للصغير */}
               {(shown.work || (!shown.study && !small)) && (
-                <div className="field md-field md-pen"><label htmlFor={id('pen')}>{dead ? <>{fem(m.relation, 'راتبه التقاعدي', 'راتبها التقاعدي')} — بيضلّ ياخدوه أهله بالشهر</> : 'راتب تقاعدي أو معونة بالشهر'} <span className="md-muted">(إذا في)</span></label><input id={id('pen')} value={m.pension_amount ?? ''} onChange={inp('pension_amount')} inputMode="numeric" dir="ltr" /></div>
+                <div className="field md-field md-pen money-field"><MoneyHint value={m.pension_amount} /><label htmlFor={id('pen')}>{dead ? <>{fem(m.relation, 'راتبه التقاعدي', 'راتبها التقاعدي')} — بيضلّ ياخدوه أهله بالشهر</> : 'راتب تقاعدي أو معونة بالشهر'} <span className="md-muted">(إذا في)</span></label><input id={id('pen')} value={m.pension_amount ?? ''} onChange={inp('pension_amount')} inputMode="numeric" dir="ltr" /></div>
               )}
               {/* مو عم يدرس: خلّص جامعة/معهد؟ */}
               {!shown.study && !small && (
@@ -483,7 +486,7 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
             {m.has_chronic && (
               <div className="md-row md-r-work">
                 <div className="field"><label htmlFor={id('chn')}>شو المرض</label><input id={id('chn')} value={m.chronic_notes || ''} onChange={inp('chronic_notes')} placeholder="مثلاً: سكري وضغط" maxLength={300} /></div>
-                <div className="field"><label htmlFor={id('med')}>كلفة الدوا بالشهر</label><input id={id('med')} value={m.medication_cost ?? ''} onChange={inp('medication_cost')} inputMode="numeric" dir="ltr" placeholder="إذا معروفة" /></div>
+                <div className="field money-field"><label htmlFor={id('med')}>كلفة الدوا بالشهر</label><MoneyHint value={m.medication_cost} /><input id={id('med')} value={m.medication_cost ?? ''} onChange={inp('medication_cost')} inputMode="numeric" dir="ltr" placeholder="إذا معروفة" /></div>
               </div>
             )}
             {m.has_disability && (
@@ -516,7 +519,6 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
 // ═══ بطاقة فرد — بصفحة العيلة وبفتح ملف جديد ═══
 export function MemberCard({ m, onClick, error, isNew, empty }) {
   const tags = []
-  if (m.relation === 'head' || m.is_head) tags.push(['head', 'رب الأسرة'])
   if (m.lives_separately) tags.push(['sep', fem(m.relation, 'ساكن لحاله', 'ساكنة لحالها')])
   if (m.has_chronic) tags.push(['sick', m.chronic_notes ? `مرض: ${m.chronic_notes}` : 'مرض'])
   if (m.has_disability) tags.push(['sick', 'إعاقة'])
@@ -525,7 +527,8 @@ export function MemberCard({ m, onClick, error, isNew, empty }) {
   return (
     <button type="button" className={`mc${m.is_deceased ? ' dead' : ''}${error ? ' err' : ''}${isNew ? ' new' : ''}${empty ? ' empty' : ''}`} onClick={onClick}>
       <span className="mc-nm">{m.name?.trim() || <span className="md-ph">{m.relation === 'head' ? 'رب الأسرة — اكتبي الاسم' : `${RELATIONS[m.relation]} — اكتبي الاسم`}</span>}</span>
-      <span className="mc-rl">{memberSummary(m)}</span>
+      <WhoBadge m={m} />
+      {memberSummary(m, { skipWho: true }) && <span className="mc-rl">{memberSummary(m, { skipWho: true })}</span>}
       {memberWork(m) && <span className="mc-ln">{memberWork(m)}</span>}
       {m.notes?.trim() && <span className="mc-note" title={m.notes}>ملاحظة: {m.notes.trim()}</span>}
       {tags.length > 0 && <span className="mc-tags">{tags.map(([c, t], i) => <span key={i} className={`mc-t ${c}`}>{t}</span>)}</span>}

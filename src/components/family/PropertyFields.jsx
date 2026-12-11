@@ -1,5 +1,6 @@
 import Combobox from '../Combobox.jsx'
 import { PROPERTY_OWNERSHIP } from '../../family-file.js'
+import MoneyHint from '../MoneyHint.jsx'
 
 const OWNERSHIP_OPTIONS = Object.entries(PROPERTY_OWNERSHIP).map(([value, label]) => ({ value, label }))
 
@@ -18,8 +19,9 @@ export default function PropertyFields({ idx, p, kinds, set, onRemove }) {
         <label htmlFor={`p${idx}-o`}>الملكية</label>
         <Combobox id={`p${idx}-o`} search={false} value={p.ownership} onChange={val('ownership')} options={OWNERSHIP_OPTIONS} />
       </div>
-      <div className="field">
+      <div className="field money-field">
         <label htmlFor={`p${idx}-r`}>إذا مأجّر: بكم بالشهر</label>
+        <MoneyHint value={p.monthly_rent} />
         <input id={`p${idx}-r`} value={p.monthly_rent ?? ''} onChange={val('monthly_rent')} dir="ltr" inputMode="numeric" placeholder="—" />
       </div>
       <div className="field">

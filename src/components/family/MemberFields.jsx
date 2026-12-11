@@ -1,6 +1,7 @@
 import { ageOf, CHILD_RELATIONS, MINOR_AGE, WITH_CHILDREN, isFemale, EMPLOYMENT, NOT_WORKING_REASONS, EDUCATION_LEVELS } from '../../family-file.js'
 import { RELATIONS } from '../../api.js'
 import Combobox from '../Combobox.jsx'
+import MoneyHint from '../MoneyHint.jsx'
 
 // ═══ سطر فرد بشكل ورقة «عائلة المريض» — سطران (وثالث للابن المتزوج) ═══
 // m: قيم الفرد الفعلية (اسم الأب/الأم بعد التعبئة التلقائية)
@@ -101,8 +102,9 @@ export default function MemberFields({ m, idx, auto = {}, onChange, onRemove, er
                         value={m.not_working_reason || ''} onChange={(v) => onChange('not_working_reason', v)}
                         options={NOT_WORKING_REASONS.map((r) => ({ value: r, label: r }))} />
             </div>
-            <div className="field">
+            <div className="field money-field">
               <label htmlFor={id('pen')}>تقاعد / معونة</label>
+              <MoneyHint value={m.pension_amount} />
               <input id={id('pen')} value={m.pension_amount ?? ''} onChange={set('pension_amount')} inputMode="numeric" dir="ltr" placeholder="إذا في" />
             </div>
           </>
@@ -112,8 +114,9 @@ export default function MemberFields({ m, idx, auto = {}, onChange, onRemove, er
               <label htmlFor={id('occ')}>المهنة</label>
               <input id={id('occ')} value={m.occupation || ''} onChange={set('occupation')} />
             </div>
-            <div className="field">
+            <div className="field money-field">
               <label htmlFor={id('wage')}>الراتب الشهري</label>
+              <MoneyHint value={m.monthly_wage} />
               <input id={id('wage')} value={m.monthly_wage ?? ''} onChange={set('monthly_wage')} inputMode="numeric" dir="ltr" />
             </div>
             <div className="field">

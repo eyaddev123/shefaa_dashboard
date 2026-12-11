@@ -145,3 +145,15 @@ export const fmtYmd = (s) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''))
   return m ? `${Number(m[3])}/${Number(m[2])}/${m[1]}` : '—'
 }
+
+// ═══ ترتيب الأفراد بكل مكان (view-order 12-11، طلب المستخدم): رب الأسرة ⇐ الزوجات (الأولى…الرابعة)
+// ⇐ الشباب (الأكبر أوّل) ⇐ البنات (الأكبر أوّل) ⇐ الباقي (أب، أم، حفيد…). مرآة loadMembers بالخادم.
+export const memberRank = (m) => (m.is_head || m.relation === 'head' ? 0 : isWife(m.relation) ? 1
+  : m.relation === 'son' ? 2 : m.relation === 'daughter' ? 3 : 4)
+export const byFamilyOrder = (a, b) => (memberRank(a) - memberRank(b))
+  || (isWife(a.relation) && isWife(b.relation) ? a.relation.localeCompare(b.relation) : 0)
+  || ((Number(a.birth_year) || 9999) - (Number(b.birth_year) || 9999))
+  || (Number(a.id) || 0) - (Number(b.id) || 0)
+export const sortMembers = (list) => [...(list || [])].sort(byFamilyOrder)
+// الصفة الظاهرة على الكرت: «رب الأسرة» · «الزوجة الأولى» · «ابن»… ولونها حسب الرتبة
+export const relationKind = (m) => ['head', 'wife', 'son', 'daughter', 'other'][memberRank(m)]

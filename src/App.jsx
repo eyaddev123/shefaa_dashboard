@@ -21,6 +21,7 @@ import FamilyDetail from './pages/FamilyDetail.jsx'
 import NewFamily from './pages/NewFamily.jsx'
 import PersonDetail from './pages/PersonDetail.jsx'
 import SocialStudy from './pages/SocialStudy.jsx'
+import StudyView from './pages/StudyView.jsx'
 import FamilyMerge from './pages/FamilyMerge.jsx'
 import Requests from './pages/Requests.jsx'
 import NewRequest from './pages/NewRequest.jsx'
@@ -271,7 +272,9 @@ function Shell() {
           <Route path="/families/:id" element={aid(<FamilyDetail />)} />
           <Route path="/families/:id/study/new" element={aid(<SocialStudy />)} />
           <Route path="/families/:id/merge" element={aid(<FamilyMerge />)} />
-          <Route path="/social-studies/:sid" element={aid(<SocialStudy />)} />
+          {/* العرض غير التعديل (12-11) */}
+          <Route path="/social-studies/:sid" element={aid(<StudyView />)} />
+          <Route path="/social-studies/:sid/edit" element={aid(<SocialStudy />)} />
           <Route path="/persons/:id" element={aid(<PersonDetail />)} />
           <Route path="/data-quality" element={aid(<DataQuality />)} />
           <Route path="/vouchers" element={<Guard allow={canSeeAidFinance}><Vouchers /></Guard>} />

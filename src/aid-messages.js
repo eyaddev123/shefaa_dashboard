@@ -8,7 +8,7 @@ export function aidDecisionMessage(r) {
   if (r.decision_type === 'rejected') return head + `نعتذر، لم تتمّ الموافقة على ${ref}.`
   if (r.decision_type === 'postponed') return head + `أُجِّل النظر في ${ref}، وسنتواصل معكم.`
 
-  // «حسم فقط»: الجمعية أخذت حسم من الطبيب، وما بتدفع شي
+  // «حسم الجمعية فقط»: الجمعية أخذت حسم من الطبيب، وما بتدفع شي
   if (r.decision_type === 'discount_only') {
     const sp = costSplit(r.decision_type, null, r.expected_cost, r.provider_discount)
     let b = `تمّت الموافقة على ${ref} بحسم الجمعية.`

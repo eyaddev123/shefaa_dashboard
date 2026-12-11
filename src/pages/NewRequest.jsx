@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, AID_TYPES, PARTY_KINDS, RELATIONS, fmtMoney } from '../api.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
-import DiscountInput from '../components/DiscountInput.jsx'
+import DiscountInput, { digitsOnly } from '../components/DiscountInput.jsx'
+import MoneyHint from '../components/MoneyHint.jsx'
 import PhoneCapture from '../components/PhoneCapture.jsx'
 import { useRole } from '../RoleContext.jsx'
 import { fmtDraftTime } from '../useDraft.js'
@@ -285,14 +286,14 @@ export default function NewRequest() {
           {/* 3 — الكلفة والجهة */}
           <Step n={3} done={steps.cost} title="الكلفة والجهة" hint="الكلفة الكاملة من ورقة المشفى — عليها يُبنى قرار المجلس">
             <div className="nr-cost">
-              <div className="field">
+              <div className="field money-field">
                 <label htmlFor="np-cost">الكلفة المتوقعة</label>
+                <MoneyHint value={expectedCost} />
                 <div className="nr-money">
-                  <input id="np-cost" type="number" min="0" inputMode="numeric" value={expectedCost} placeholder="0"
-                         onChange={(e) => setExpectedCost(e.target.value)} />
+                  <input id="np-cost" type="text" inputMode="numeric" dir="ltr" autoComplete="off" value={expectedCost} placeholder="0"
+                         onChange={(e) => setExpectedCost(digitsOnly(e.target.value))} />
                   <span>ل.س</span>
                 </div>
-                {Number(expectedCost) > 0 && <small className="nr-said">{fmtMoney(expectedCost)}</small>}
               </div>
               {/* حسم الطبيب: الكلفة فوق هي الكاملة قبل الحسم */}
               <DiscountInput id="np-disc" cost={expectedCost} value={discount} onChange={setDiscount}

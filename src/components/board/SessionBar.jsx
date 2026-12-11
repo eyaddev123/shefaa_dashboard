@@ -15,7 +15,7 @@ export const decisionShort = (d) => (d.decision_type === 'percentage' ? `${Numbe
   : d.decision_type === 'fixed_amount' ? fmtMoney(d.decision_value)
   : DECISION_TYPES[d.decision_type])
 export const decisionLong = (d) => (d.decision_type === 'percentage' ? `موافقة ${Number(d.decision_value)}%`
-  : d.decision_type === 'discount_only' && Number(d.provider_discount) > 0 ? `حسم فقط ${fmtMoney(d.provider_discount)}`
+  : d.decision_type === 'discount_only' && Number(d.provider_discount) > 0 ? `حسم الجمعية فقط ${fmtMoney(d.provider_discount)}`
   : d.decision_type === 'fixed_amount' ? `مبلغ مقطوع ${fmtMoney(d.decision_value)}`
   : DECISION_TYPES[d.decision_type])
 export const committedOf = (d) => (PAYS.includes(d.decision_type)

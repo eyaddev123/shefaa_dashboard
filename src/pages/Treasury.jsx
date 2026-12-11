@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, INCOME_KINDS, PAYMENT_METHODS, fmtDate, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import FinanceBar from '../components/FinanceBar.jsx'
+import MoneyHint from '../components/MoneyHint.jsx'
+import { digitsOnly } from '../components/DiscountInput.jsx'
 
 function NewIncomeForm({ onCreated }) {
   const blank = { kind: 'donation', source_name: '', amount: '', received_at: '', payment_method: 'cash', receipt_no: '', notes: '' }
@@ -29,7 +31,9 @@ function NewIncomeForm({ onCreated }) {
         </select>
       </div>
       <div className="field"><label>المتبرع / الجهة</label><input value={form.source_name} onChange={set('source_name')} required /></div>
-      <div className="field"><label>المبلغ (ل.س)</label><input type="number" min="1" value={form.amount} onChange={set('amount')} required /></div>
+      <div className="field money-field"><label>المبلغ (ل.س)</label><MoneyHint value={form.amount} />
+        <input type="text" inputMode="numeric" dir="ltr" autoComplete="off" value={form.amount} required
+               onChange={(e) => setForm((f) => ({ ...f, amount: digitsOnly(e.target.value) }))} /></div>
       <div className="field"><label>التاريخ</label><input type="date" value={form.received_at} onChange={set('received_at')} /></div>
       <div className="field">
         <label>طريقة الدفع</label>

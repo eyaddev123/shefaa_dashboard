@@ -3,7 +3,8 @@ import { Fragment, useState } from 'react'
 import { memberWork } from '../family/MemberDrawer.jsx'
 import { Link } from 'react-router-dom'
 import { AID_TYPES, DECISION_TYPES, MARITAL_STATUS, PARTY_KINDS, RELATIONS, SERVICE_UNITS, STATUSES, fmtDate, fmtDateTime, fmtMoney, NUM_LOCALE, todayLocal } from '../../api.js'
-import { CONDITIONS, FURNITURE, HOUSING_OWNERSHIP, familyNumbers, fmtYmd, isFemale, isStudying, educationText, fatherText } from '../../family-file.js'
+import { CONDITIONS, FURNITURE, HOUSING_OWNERSHIP, familyNumbers, fmtYmd, isFemale, isStudying, educationText, fatherText, sortMembers } from '../../family-file.js'
+import WhoBadge from '../family/WhoBadge.jsx'
 import { AssetsTables } from '../family/StudyAssets.jsx'
 import AttachmentViewer, { Thumb } from '../AttachmentViewer.jsx'
 
@@ -293,7 +294,7 @@ function PersonCard({ m, r, study, patient }) {
     <div className={`rx-p ${patient ? 'pat' : ''} ${m.lives_separately ? 'away' : ''}`}>
       <div className="rx-p-h">
         <Link className="plain" to={`/persons/${m.id}`}><b>{m.name}</b></Link>
-        <small>{RELATIONS[m.relation]}{age != null && ` · ${age} سنة`}</small>
+        <WhoBadge m={m} />
       </div>
       {(patient || pension > 0 || smoker || m.lives_separately || m.has_chronic || m.has_disability) && (
         <div className="rx-p-tags">
@@ -313,8 +314,10 @@ function PersonCard({ m, r, study, patient }) {
 export function PeoplePane({ r, fam, study }) {
   if (!fam) return <p className="empty">جارٍ تحميل الأفراد…</p>
   // المتوفون (discount-deceased) خارج العدّ والدخل — بيطلعوا بسطر لحالهم تحت
-  const dead = (fam.members || []).filter((m) => m.is_deceased)
-  const members = (fam.members || []).filter((m) => !m.is_deceased)
+  // الترتيب (12-11): رب الأسرة ⇐ الزوجات ⇐ الشباب ⇐ البنات ⇐ الباقي — حتى لقطة القرار القديمة
+  const all = sortMembers(fam.members)
+  const dead = all.filter((m) => m.is_deceased)
+  const members = all.filter((m) => !m.is_deceased)
   const living = members.filter((m) => !m.lives_separately)
   const away = members.filter((m) => m.lives_separately)
   const n = familyNumbers({ members, resources: fam.resources || [], properties: fam.properties || [], study })
@@ -366,7 +369,7 @@ export function PeoplePane({ r, fam, study }) {
 // الأولاد الكبار ومساعدتهم لأهلهم — من الدراسة (children-help). المستخدم: «كتير مهمة» بتبويب الدراسة بالطلب
 function ChildrenHelp({ study, members }) {
   const byId = new Map(members.map((m) => [String(m.id), m]))
-  const rows = (study.members || []).map((x) => ({ ...byId.get(String(x.person_id)), ...x }))
+  const rows = sortMembers((study.members || []).map((x) => ({ ...byId.get(String(x.person_id)), ...x })))
   const yes = rows.filter((x) => x.helps_parents === 'yes').length
   const no = rows.filter((x) => x.helps_parents === 'no').length
   const sum = [yes && `${yes} ${yes === 1 ? 'بيساعد' : 'بيساعدوا'}`, no && `${no} ${no === 1 ? 'ما بيساعد' : 'ما بيساعدوا'}`].filter(Boolean).join(' · ')
@@ -395,7 +398,7 @@ function ChildrenHelp({ study, members }) {
   )
 }
 
-export function StudyPane({ fam, study, asOf }) {
+export function StudyPane({ fam, study, asOf, full = false }) {
   if (!fam) return <p className="empty">جارٍ التحميل…</p>
   if (!study) return (
     <div className="rx-none">
@@ -439,7 +442,7 @@ export function StudyPane({ fam, study, asOf }) {
           </div>
         </div>
       )}
-      <p className="disc-src"><Link className="plain" to={`/social-studies/${study.id}`}>فتح الدراسة كاملة ←</Link></p>
+      {!full && <p className="disc-src"><Link className="plain" to={`/social-studies/${study.id}`}>فتح الدراسة كاملة ←</Link></p>}
     </>
   )
 }
