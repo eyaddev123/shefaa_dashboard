@@ -85,9 +85,9 @@ export function memberWork(m) {
     : m.education_level === 'left' && !isStudying(m) ? leftText(m) : ''
   return [workLine(m), grad].filter(Boolean).join(' · ')
 }
-// التقاعد: للعايش «تقاعد X»؛ للمتوفى «تقاعده للعيلة X» — أهله بيضلّوا ياخدوه وبينحسب بالدخل (12-11)
+// التقاعد «تقاعد X» للعايش وللمتوفى — بلا «للعيلة»: المكتوب عالورق، وما منعرف إذا أهله بياخدوه (المستخدم 12-11)
 const pensionText = (m) => (Number(m.pension_amount) > 0
-  ? `${m.is_deceased ? fem(m.relation, 'تقاعده للعيلة', 'تقاعدها للعيلة') : 'تقاعد'} ${fmtAmount(m.pension_amount)}` : '')
+  ? `تقاعد ${fmtAmount(m.pension_amount)}` : '')
 // سطر الشغل + التقاعد (إن وجد) — التقاعد بيبيّن حتى لو وضع الشغل مو مكتوب (متوفى من الأرشيف مثلاً)
 function workLine(m) { return [workCore(m), pensionText(m)].filter(Boolean).join(' · ') }
 function workCore(m) {
@@ -426,7 +426,7 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
               {/* التقاعد/المعونة: لـ«بيشتغل» و«ما بيشتغل» سوا — في ناس بيشتغلوا وإلهم تقاعد (قرار المستخدم 12-11)؛
                   مش للي بيدرس بس ولا للصغير */}
               {(shown.work || (!shown.study && !small)) && (
-                <div className="field md-field md-pen money-field"><MoneyHint value={m.pension_amount} /><label htmlFor={id('pen')}>{dead ? <>{fem(m.relation, 'راتبه التقاعدي', 'راتبها التقاعدي')} — بيضلّ ياخدوه أهله بالشهر</> : 'راتب تقاعدي أو معونة بالشهر'} <span className="md-muted">(إذا في)</span></label><input id={id('pen')} value={m.pension_amount ?? ''} onChange={inp('pension_amount')} inputMode="numeric" dir="ltr" /></div>
+                <div className="field md-field md-pen money-field"><MoneyHint value={m.pension_amount} /><label htmlFor={id('pen')}>{dead ? <>{fem(m.relation, 'راتبه التقاعدي', 'راتبها التقاعدي')} بالشهر</> : 'راتب تقاعدي أو معونة بالشهر'} <span className="md-muted">(إذا في)</span></label><input id={id('pen')} value={m.pension_amount ?? ''} onChange={inp('pension_amount')} inputMode="numeric" dir="ltr" /></div>
               )}
               {/* مو عم يدرس: خلّص جامعة/معهد؟ */}
               {!shown.study && !small && (

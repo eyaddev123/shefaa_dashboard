@@ -281,7 +281,7 @@ function PersonCard({ m, r, study, patient }) {
   if (educationText(m) && !dead) lines.push(['الدراسة', educationText(m)])
   if (m.has_chronic) lines.push(['المرض', <>{m.chronic_notes || 'مرض'}{num(m.medication_cost) > 0 && <> · دوا <span className="money">{amt(m.medication_cost)}</span> بالشهر</>}</>])
   if (m.has_disability) lines.push(['الإعاقة', m.disability_notes || 'إعاقة'])
-  if (pension > 0) lines.push(['التقاعد', <><span className="money">{amt(pension)} بالشهر</span>{dead && ' — بياخدوه أهله'}</>])
+  if (pension > 0) lines.push([dead ? 'الراتب التقاعدي' : 'التقاعد', <span className="money">{amt(pension)} بالشهر</span>])
   // مساعدة الأهل من الدراسة (children-help): بيساعد ونسبته التقريبية، أو ما بيساعد أبداً
   if (sm?.helps_parents) {
     const f = isFemale(m.relation)
