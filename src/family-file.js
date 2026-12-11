@@ -107,7 +107,8 @@ export function familyNumbers({ members: all = [], resources = [], properties = 
   const living = members.filter((m) => !m.lives_separately)
   const wageOf = (m) => (m.employment_status === 'not_working' ? 0 : parseAmount(m.monthly_wage) || 0)
   const wages = living.reduce((s, m) => s + wageOf(m), 0)
-  const pensions = living.reduce((s, m) => s + (parseAmount(m.pension_amount) || 0), 0)
+  // التقاعد: للساكنين، وكمان تقاعد المتوفى يلّي بيضلّ ياخدوه أهله (قرار المستخدم 12-11)
+  const pensions = [...living, ...all.filter((m) => m.is_deceased)].reduce((s, m) => s + (parseAmount(m.pension_amount) || 0), 0)
   const propertyRent = properties.reduce((s, p) => s + (parseAmount(p.monthly_rent) || 0), 0)
   const income = wages + pensions + propertyRent
   const earners = living.filter((m) => wageOf(m) > 0).length

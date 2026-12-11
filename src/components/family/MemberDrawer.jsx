@@ -81,19 +81,23 @@ export function memberWork(m) {
   const grad = m.education_level === 'graduated' ? [fem(m.relation, 'متخرّج', 'متخرّجة'), m.education_notes].filter(Boolean).join(' ') : ''
   return [workLine(m), grad].filter(Boolean).join(' · ')
 }
-function workLine(m) {
+// التقاعد: للعايش «تقاعد X»؛ للمتوفى «تقاعده للعيلة X» — أهله بيضلّوا ياخدوه وبينحسب بالدخل (12-11)
+const pensionText = (m) => (Number(m.pension_amount) > 0
+  ? `${m.is_deceased ? fem(m.relation, 'تقاعده للعيلة', 'تقاعدها للعيلة') : 'تقاعد'} ${fmtAmount(m.pension_amount)}` : '')
+// سطر الشغل + التقاعد (إن وجد) — التقاعد بيبيّن حتى لو وضع الشغل مو مكتوب (متوفى من الأرشيف مثلاً)
+function workLine(m) { return [workCore(m), pensionText(m)].filter(Boolean).join(' · ') }
+function workCore(m) {
   const f = flagsOf(m)
   const was = m.is_deceased
   const verb = (now, past) => fem(m.relation, ...(was ? past : now))
   const parts = []
   if (f.study) parts.push([verb(['بيدرس', 'بتدرس'], ['كان يدرس', 'كانت تدرس']), educationText(m)].filter(Boolean).join(' '))
   if (f.work) parts.push([m.occupation ? (was ? `${verb([], ['كان يشتغل', 'كانت تشتغل'])} ${m.occupation}` : m.occupation) : verb(['بيشتغل', 'بتشتغل'], ['كان يشتغل', 'كانت تشتغل']),
-    !was && Number(m.monthly_wage) > 0 && fmtAmount(m.monthly_wage),
-    !was && Number(m.pension_amount) > 0 && `تقاعد ${fmtAmount(m.pension_amount)}`].filter(Boolean).join(' · '))
+    !was && Number(m.monthly_wage) > 0 && fmtAmount(m.monthly_wage)].filter(Boolean).join(' · '))
   if (parts.length) return parts.join(' · ')
   if (isSmall(m, f) && m.employment_status == null) return verb(['صغير', 'صغيرة'], ['كان صغير', 'كانت صغيرة'])
   if (m.employment_status === 'not_working')
-    return [verb(['ما بيشتغل', 'ما بتشتغل'], ['ما كان يشتغل', 'ما كانت تشتغل']), m.not_working_reason, !was && Number(m.pension_amount) > 0 && `تقاعد ${fmtAmount(m.pension_amount)}`].filter(Boolean).join(' · ')
+    return [verb(['ما بيشتغل', 'ما بتشتغل'], ['ما كان يشتغل', 'ما كانت تشتغل']), m.not_working_reason].filter(Boolean).join(' · ')
   return ''
 }
 
@@ -417,7 +421,7 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
               {/* التقاعد/المعونة: لـ«بيشتغل» و«ما بيشتغل» سوا — في ناس بيشتغلوا وإلهم تقاعد (قرار المستخدم 12-11)؛
                   مش للي بيدرس بس ولا للصغير */}
               {(shown.work || (!shown.study && !small)) && (
-                <div className="field md-field md-pen"><label htmlFor={id('pen')}>راتب تقاعدي أو معونة بالشهر <span className="md-muted">(إذا في)</span></label><input id={id('pen')} value={m.pension_amount ?? ''} onChange={inp('pension_amount')} inputMode="numeric" dir="ltr" /></div>
+                <div className="field md-field md-pen"><label htmlFor={id('pen')}>{dead ? <>{fem(m.relation, 'راتبه التقاعدي', 'راتبها التقاعدي')} — بيضلّ ياخدوه أهله بالشهر</> : 'راتب تقاعدي أو معونة بالشهر'} <span className="md-muted">(إذا في)</span></label><input id={id('pen')} value={m.pension_amount ?? ''} onChange={inp('pension_amount')} inputMode="numeric" dir="ltr" /></div>
               )}
               {/* مو عم يدرس: خلّص جامعة/معهد؟ */}
               {!shown.study && !small && (
