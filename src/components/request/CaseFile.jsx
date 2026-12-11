@@ -1,6 +1,5 @@
 import FamilyDocuments from '../family/FamilyDocuments.jsx'
 import { Fragment, useState } from 'react'
-import { memberWork } from '../family/MemberDrawer.jsx'
 import { Link } from 'react-router-dom'
 import { AID_TYPES, DECISION_TYPES, MARITAL_STATUS, PARTY_KINDS, RELATIONS, SERVICE_UNITS, STATUSES, fmtDate, fmtDateTime, fmtMoney, NUM_LOCALE, todayLocal } from '../../api.js'
 import { CONDITIONS, FURNITURE, HOUSING_OWNERSHIP, familyNumbers, fmtYmd, isFemale, isStudying, educationText, fatherText, sortMembers } from '../../family-file.js'
@@ -256,10 +255,17 @@ function PersonCard({ m, r, study, patient }) {
   const reqs = r.family_requests.filter((q) => (q.beneficiary_ids || []).map(String).includes(String(m.id)))
   const age = ageOf(m)
   const lines = []
+  const dead = !!m.is_deceased
   const marital = maritalOf(m)
-  if ((marital || kids) && !(isChild(m) && m.marital_status === 'single')) lines.push(['الحالة', [marital, kids && m.marital_status !== 'single' ? kids : null].filter(Boolean).join(' · ')])
-  const idle = idleKind(m)
-  if (idle === 'study') lines.push(['الشغل', isFemale(m.relation) ? 'ما بتشتغل — بتدرس' : 'ما بيشتغل — بيدرس'])
+  if (dead) {
+    // المتوفى (12-11): كرت متل الفرد العادي بس عليه «متوفى» — الشغل بالماضي وسبب الوفاة
+    // الأرشيف كاتب «متوفي» مكان الشغل أحياناً — ما منطلّعه «كان يشتغل متوفي»
+    if (m.occupation && !/^متوف/.test(m.occupation.trim())) lines.push(['الشغل', `${isFemale(m.relation) ? 'كانت تشتغل' : 'كان يشتغل'} ${m.occupation}`])
+    if (m.death_cause) lines.push(['الوفاة', m.death_cause])
+  } else if ((marital || kids) && !(isChild(m) && m.marital_status === 'single')) lines.push(['الحالة', [marital, kids && m.marital_status !== 'single' ? kids : null].filter(Boolean).join(' · ')])
+  const idle = dead ? null : idleKind(m)
+  if (dead) { /* الشغل فوق */ }
+  else if (idle === 'study') lines.push(['الشغل', isFemale(m.relation) ? 'ما بتشتغل — بتدرس' : 'ما بيشتغل — بيدرس'])
   else if (idle === 'home') lines.push(['الشغل', HOMEMAKER])
   else if (idle === 'old') {
     lines.push(['الشغل', isFemale(m.relation) ? 'ما بتشتغل' : 'ما بيشتغل'])
@@ -271,11 +277,11 @@ function PersonCard({ m, r, study, patient }) {
     lines.push(['الشغل', <>{[m.occupation || 'بيشتغل', m.workplace].filter(Boolean).join(' · ')}
       {num(m.monthly_wage) > 0 && <> · <span className="money">{amt(m.monthly_wage)}</span></>}</>])
   } else if (!isChild(m)) lines.push(['الشغل', <span className="muted">مو مكتوب</span>])
-  if (m.previous_occupation) lines.push(['قبل', m.previous_occupation])
-  if (educationText(m)) lines.push(['الدراسة', educationText(m)])
+  if (m.previous_occupation && !dead) lines.push(['قبل', m.previous_occupation])
+  if (educationText(m) && !dead) lines.push(['الدراسة', educationText(m)])
   if (m.has_chronic) lines.push(['المرض', <>{m.chronic_notes || 'مرض'}{num(m.medication_cost) > 0 && <> · دوا <span className="money">{amt(m.medication_cost)}</span> بالشهر</>}</>])
   if (m.has_disability) lines.push(['الإعاقة', m.disability_notes || 'إعاقة'])
-  if (pension > 0) lines.push([m.is_deceased ? `تقاعد${ofWord(m)} للعيلة` : 'التقاعد', <span className="money">{amt(pension)} بالشهر</span>])
+  if (pension > 0) lines.push(['التقاعد', <><span className="money">{amt(pension)} بالشهر</span>{dead && ' — بياخدوه أهله'}</>])
   // مساعدة الأهل من الدراسة (children-help): بيساعد ونسبته التقريبية، أو ما بيساعد أبداً
   if (sm?.helps_parents) {
     const f = isFemale(m.relation)
@@ -291,19 +297,20 @@ function PersonCard({ m, r, study, patient }) {
     `${reqs.length}${reqs.some((q) => String(q.id) === String(r.id)) ? ' (هاد منهن)' : ''}`])
   if (m.notes) lines.push(['ملاحظة', m.notes])
   return (
-    <div className={`rx-p ${patient ? 'pat' : ''} ${m.lives_separately ? 'away' : ''}`}>
+    <div className={`rx-p ${patient ? 'pat' : ''} ${m.lives_separately && !dead ? 'away' : ''} ${dead ? 'dead' : ''}`}>
       <div className="rx-p-h">
         <Link className="plain" to={`/persons/${m.id}`}><b>{m.name}</b></Link>
         <WhoBadge m={m} />
       </div>
-      {(patient || pension > 0 || smoker || m.lives_separately || m.has_chronic || m.has_disability) && (
+      {(dead || patient || pension > 0 || smoker || m.lives_separately || m.has_chronic || m.has_disability) && (
         <div className="rx-p-tags">
+          {dead && <span className="rx-t dead">{isFemale(m.relation) ? 'متوفاة' : 'متوفى'}</span>}
           {patient && <span className="rx-t pat">المريض</span>}
           {m.has_chronic && <span className="rx-t sick">مرض</span>}
           {m.has_disability && <span className="rx-t dis">إعاقة</span>}
-          {pension > 0 && <span className="rx-t ret">متقاعد</span>}
+          {pension > 0 && !dead && <span className="rx-t ret">متقاعد</span>}
           {smoker && <span className="rx-t smk">🚬 {isFemale(m.relation) ? 'مدخّنة' : 'مدخّن'}</span>}
-          {m.lives_separately && <span className="rx-t sep">{isFemale(m.relation) ? 'ساكنة لحالها' : 'ساكن لحاله'}</span>}
+          {m.lives_separately && !dead && <span className="rx-t sep">{isFemale(m.relation) ? 'ساكنة لحالها' : 'ساكن لحاله'}</span>}
         </div>
       )}
       <div className="rx-p-l">{lines.map(([k, v], i) => <span key={i} className="rx-p-row"><span>{k}</span><span>{v}</span></span>)}</div>
@@ -313,7 +320,7 @@ function PersonCard({ m, r, study, patient }) {
 
 export function PeoplePane({ r, fam, study }) {
   if (!fam) return <p className="empty">جارٍ تحميل الأفراد…</p>
-  // المتوفون (discount-deceased) خارج العدّ والدخل — بيطلعوا بسطر لحالهم تحت
+  // المتوفون (discount-deceased) خارج العدّ والدخل — بيطلعوا تحت بكروت متل الأحياء وعليها «متوفى» (12-11)
   // الترتيب (12-11): رب الأسرة ⇐ الزوجات ⇐ الشباب ⇐ البنات ⇐ الباقي — حتى لقطة القرار القديمة
   const all = sortMembers(fam.members)
   const dead = all.filter((m) => m.is_deceased)
@@ -354,11 +361,7 @@ export function PeoplePane({ r, fam, study }) {
       </>}
       {dead.length > 0 && <>
         <div className="rx-grp">متوفون</div>
-        <div className="rx-dead">{dead.map((m) => (
-          <Link key={m.id} className="plain" to={`/persons/${m.id}`}>
-            <b>{m.name}</b> <small>{[RELATIONS[m.relation], m.birth_year && `مواليد ${m.birth_year}`, memberWork(m), m.has_chronic && (m.chronic_notes ? `مرض: ${m.chronic_notes}` : 'مرض'), m.has_disability && 'إعاقة', m.death_cause && `الوفاة: ${m.death_cause}`].filter(Boolean).join(' · ')}</small>
-          </Link>))}
-        </div>
+        <div className="rx-people">{dead.map((m) => <PersonCard key={m.id} m={m} r={r} study={study} patient={patients.has(String(m.id))} />)}</div>
       </>}
       {!study && <p className="disc-src">مين مدخّن وقديش بيساعد الساكن لحاله بينكتبوا بالدراسة الاجتماعية — وهالعيلة ما إلها دراسة.</p>}
     </>
