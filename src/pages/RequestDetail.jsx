@@ -118,6 +118,8 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
         ))}
       </div>
 
+      {/* الخيارات فوق والزرّ تحت ثابتين؛ يلّي بيتمرّر هو هالجسم بس */}
+      <div className="rx-form-body">
       {needsValue && (
         <div className="rx-row">
           <div className="field">
@@ -208,8 +210,8 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
         <textarea id="dec-text" rows={2} value={form.decision_text} onChange={set('decision_text')}
                   placeholder="القرار نفسه محسوب فوق — هون بس إذا في شي بدكن تضيفوه" />
       </div>
+      </div>
       {err && <p className="error">{err}</p>}
-      {/* ثابت تحت اللوحة: النموذج بيتمرّر من فوقه وما بدّك تنزل لعنده */}
       <div className="dec-submit">
         <button type="submit" disabled={busy || (withDisc && discBad) || discMissing}>{editing ? 'حفظ التعديل' : 'اعتماد القرار'}</button>
         {editing && <button type="button" className="ghost" disabled={busy} onClick={onCancel}>إلغاء التعديل</button>}
@@ -390,28 +392,6 @@ export default function RequestDetail() {
   const tabsRef = useRef(null)
   const spyLock = useRef(0)   // بعد الكبسة: التمرير الناعم ما بيلوّن الأقسام اللي بيمرق عليها
   const hasR = !!r
-  const sideRef = useRef(null)
-  // اللوحة الجانبية بطول الجزء الظاهر منها بالشاشة: أوّل الصفحة بتبلّش تحت الرأس، فلو أخدت طول الشاشة كلّه
-  // بيضيع زرّ «اعتماد القرار» تحت — هيك الزرّ ظاهر دايماً والنموذج بيتمرّر جوّاها
-  useEffect(() => {
-    if (!hasR) return undefined
-    let raf = 0
-    const fit = () => {
-      raf = 0
-      const el = sideRef.current
-      if (!el) return
-      if (!window.matchMedia('(min-width: 1151px)').matches) { el.style.maxHeight = ''; return }
-      const top = Math.max(14, el.getBoundingClientRect().top)
-      el.style.maxHeight = `${Math.max(200, window.innerHeight - top - 14)}px`
-    }
-    const on = () => { if (!raf) raf = requestAnimationFrame(fit) }
-    fit()
-    // رأس الصفحة (الملخّص، التنبيهات) بيكتمل بعد التحميل فبيزيح اللوحة لتحت — منعيد القياس
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(on) : null
-    ro?.observe(document.body)
-    window.addEventListener('scroll', on, { passive: true }); window.addEventListener('resize', on)
-    return () => { ro?.disconnect(); window.removeEventListener('scroll', on); window.removeEventListener('resize', on); if (raf) cancelAnimationFrame(raf) }
-  }, [hasR])
   useEffect(() => {
     if (!hasR) return undefined
     const onScroll = () => {
@@ -670,67 +650,68 @@ export default function RequestDetail() {
 
   return (
     <div className="rx-page">
-      {showBar && (
-        <SessionBar data={bs} requestId={r.id} selfId={selfId} canDecide={isDecider && !!selfId}
-          ending={ending} setEnding={setEnding} onChanged={() => Promise.all([load(), loadBs()])} />
-      )}
-      {askNext && decided && (next || allDone) && (
-        <Modal title="✓ تمّ اعتماد القرار" subtitle={`${r.head_name || ''}: ${decisionLong(r)}`} onClose={() => setAskNext(false)}>
-          {next ? (
-            <p className="sb-ask">بدّك تنتقل للطلب التالي؟<br /><b>{agendaName(next)}</b> <span className="muted">({nextPos} من {agenda.length})</span></p>
-          ) : (
-            <p className="sb-ask">✓ تقرّرت كل طلبات الجلسة.<br />بدّك تنهي الجلسة هلّق؟</p>
-          )}
-          <div className="sb-dlg-foot">
-            <span />
-            <span className="sb-dlg-acts">
-              <button type="button" className="ghost" onClick={() => setAskNext(false)}>لا، خلّيني هون</button>
-              {next ? (
-                <button type="button" autoFocus onClick={() => { setAskNext(false); navigate(`/requests/${next.id}`) }}>نعم، الطلب التالي ←</button>
-              ) : (
-                <button type="button" autoFocus className="sb-good" onClick={() => { setAskNext(false); setEnding(true) }}>إنهاء الجلسة</button>
-              )}
-            </span>
-          </div>
-        </Modal>
-      )}
-      <div className="rx-top">
-        <div>
-          {isBoard && bs && !showBar && bs.pending.length > 0 && (
-            <div className="rx-crumb"><Link className="plain" to={`/requests/${bs.pending[0].id}`}>{bs.pending.length} {bs.pending.length === 1 ? 'طلب' : 'طلبات'} بانتظار قرار المجلس ←</Link></div>
-          )}
-          <h2>{AID_TYPES[r.aid_type]} — {r.beneficiaries.map((b) => b.name).join('، ')}</h2>
-          <div className="rx-sub">
-            طلب {r.id} · ملف <Link className="plain" to={`/families/${r.family_id}`}>{r.file_number}</Link>
-            {!r.beneficiaries.some((b) => b.relation === 'head') && <> · رب الأسرة {r.head_name}</>}
-            {' '}· قُدّم {fmtDate(r.requested_at)} · <span className="badge blue">{STATUSES[r.status]}</span>
-            {r.notified_at && <> <span className="badge good">أُبلغ ✓</span></>}
-            {r.fulfilled_at && <> <span className="badge good">استفاد ✓</span></>}
-          </div>
-        </div>
-        {canFix && (
-          <div className="rx-nav er-actions">
-            <button type="button" className="ghost" onClick={() => navigate(`/requests/${r.id}/edit`)}>✏️ تعديل الطلب</button>
-            <button type="button" className="ghost er-cancel" onClick={cancelRequest}>إلغاء الطلب</button>
-          </div>
-        )}
-      </div>
-
-      <div className="flow-steps rx-steps">
-        {flowSteps.map((s, i) => (
-          <span key={s.key} style={{ display: 'inline-flex', gap: 6 }}>
-            {i > 0 && <span className="arrow">←</span>}
-            <span className={`step ${s.done ? 'done' : ''} ${s.now ? 'now' : ''}`}>{s.done ? '✓' : ''} {s.label}</span>
-          </span>
-        ))}
-      </div>
-
-      <SnapshotBar r={r} onLoadNow={() => loadNow(r.family_id)} />
-      {ready ? <CaseGlance r={r} fam={fam} study={study} /> : <div className="rx-glance-ph" />}
-      {ready && <CaseFlags r={r} fam={fam} study={study} />}
-
+      {/* لوحة القرار جنب الصفحة من أوّلها: بحجم الشاشة الثابت، وزرّ القرار ظاهر من أوّل لحظة */}
       <div className="rx-grid">
         <div className="rx-col">
+          {showBar && (
+            <SessionBar data={bs} requestId={r.id} selfId={selfId} canDecide={isDecider && !!selfId}
+              ending={ending} setEnding={setEnding} onChanged={() => Promise.all([load(), loadBs()])} />
+          )}
+          {askNext && decided && (next || allDone) && (
+            <Modal title="✓ تمّ اعتماد القرار" subtitle={`${r.head_name || ''}: ${decisionLong(r)}`} onClose={() => setAskNext(false)}>
+              {next ? (
+                <p className="sb-ask">بدّك تنتقل للطلب التالي؟<br /><b>{agendaName(next)}</b> <span className="muted">({nextPos} من {agenda.length})</span></p>
+              ) : (
+                <p className="sb-ask">✓ تقرّرت كل طلبات الجلسة.<br />بدّك تنهي الجلسة هلّق؟</p>
+              )}
+              <div className="sb-dlg-foot">
+                <span />
+                <span className="sb-dlg-acts">
+                  <button type="button" className="ghost" onClick={() => setAskNext(false)}>لا، خلّيني هون</button>
+                  {next ? (
+                    <button type="button" autoFocus onClick={() => { setAskNext(false); navigate(`/requests/${next.id}`) }}>نعم، الطلب التالي ←</button>
+                  ) : (
+                    <button type="button" autoFocus className="sb-good" onClick={() => { setAskNext(false); setEnding(true) }}>إنهاء الجلسة</button>
+                  )}
+                </span>
+              </div>
+            </Modal>
+          )}
+          <div className="rx-top">
+            <div>
+              {isBoard && bs && !showBar && bs.pending.length > 0 && (
+                <div className="rx-crumb"><Link className="plain" to={`/requests/${bs.pending[0].id}`}>{bs.pending.length} {bs.pending.length === 1 ? 'طلب' : 'طلبات'} بانتظار قرار المجلس ←</Link></div>
+              )}
+              <h2>{AID_TYPES[r.aid_type]} — {r.beneficiaries.map((b) => b.name).join('، ')}</h2>
+              <div className="rx-sub">
+                طلب {r.id} · ملف <Link className="plain" to={`/families/${r.family_id}`}>{r.file_number}</Link>
+                {!r.beneficiaries.some((b) => b.relation === 'head') && <> · رب الأسرة {r.head_name}</>}
+                {' '}· قُدّم {fmtDate(r.requested_at)} · <span className="badge blue">{STATUSES[r.status]}</span>
+                {r.notified_at && <> <span className="badge good">أُبلغ ✓</span></>}
+                {r.fulfilled_at && <> <span className="badge good">استفاد ✓</span></>}
+              </div>
+            </div>
+            {canFix && (
+              <div className="rx-nav er-actions">
+                <button type="button" className="ghost" onClick={() => navigate(`/requests/${r.id}/edit`)}>✏️ تعديل الطلب</button>
+                <button type="button" className="ghost er-cancel" onClick={cancelRequest}>إلغاء الطلب</button>
+              </div>
+            )}
+          </div>
+
+          <div className="flow-steps rx-steps">
+            {flowSteps.map((s, i) => (
+              <span key={s.key} style={{ display: 'inline-flex', gap: 6 }}>
+                {i > 0 && <span className="arrow">←</span>}
+                <span className={`step ${s.done ? 'done' : ''} ${s.now ? 'now' : ''}`}>{s.done ? '✓' : ''} {s.label}</span>
+              </span>
+            ))}
+          </div>
+
+          <SnapshotBar r={r} onLoadNow={() => loadNow(r.family_id)} />
+          {ready ? <CaseGlance r={r} fam={fam} study={study} /> : <div className="rx-glance-ph" />}
+          {ready && <CaseFlags r={r} fam={fam} study={study} />}
+
           <CaseTabs tab={tab} onPick={pickSection} r={r} fam={fam} study={study} navRef={tabsRef} />
           <div className="rx-pane rx-stack">
             {caseSections(r, fam, study).map(([k, l]) => (
@@ -741,7 +722,7 @@ export default function RequestDetail() {
             ))}
           </div>
         </div>
-        <aside className="rx-side" ref={sideRef}>{side}</aside>
+        <aside className="rx-side">{side}</aside>
       </div>
       {capturing && <PhoneCapture requestId={r.id} onChange={() => load()} onClose={() => { setCapturing(false); load() }} />}
     </div>

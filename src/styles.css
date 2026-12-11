@@ -7814,16 +7814,20 @@ button.sb-item.cur { background: var(--primary-soft); }
 .sb-done-all { color: var(--status-good); font-weight: 700; background: var(--status-good-bg); border-radius: 10px; padding: 8px; }
 .sb-done-edit { font-size: 12px; color: var(--muted); }
 .dec-submit { display: flex; gap: 8px; } .dec-submit button[type='submit'] { flex: 1; }
-/* لوحة القرار على الشاشة العريضة: العنوان وسطر الجلسة ثابتين، النموذج وحده بيتمرّر جوّا اللوحة،
-   وزرّ «اعتماد القرار» لازق بأسفلها — ما بتتحرّك اللوحة كلها وما بدّك تنزل لعند الزرّ */
+/* لوحة القرار على الشاشة العريضة: بحجم ثابت (طول الشاشة) ما بيكبر ولا بيصغر مع التمرير.
+   العنوان والجلسة وخيارات القرار ثابتين فوق، وزرّ «اعتماد القرار» ثابت تحت،
+   ويلّي أكبر من اللوحة (النسبة، الحسم، الملاحظة…) بيتمرّر جوّاها بس */
+.rx-form-body { display: flex; flex-direction: column; gap: 10px; }
 @media (min-width: 1151px) {
-  .rx-side:has(.rx-dec-form) { overflow: hidden; }
-  .rx-dec-form { min-height: 0; overflow: hidden; padding-bottom: 0; }
-  .rx-dec-form > .rx-form { min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-    margin: 0 -16px; padding: 2px 16px 0; scrollbar-width: thin; }
+  .rx-side:has(.rx-dec-form) { height: calc(100vh - 44px); max-height: none; overflow: hidden; }
+  .rx-dec-form { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-bottom: 0; }
+  .rx-dec-form > .rx-form { flex: 1 1 auto; min-height: 0; }
+  .rx-dec-form .rx-form-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: thin; }
+  .rx-dec-form > *:not(.rx-form), .rx-dec-form .rx-seg, .rx-dec-form .dec-submit { flex: none; }
 }
 .rx-dec-form .dec-submit { position: sticky; bottom: 0; z-index: 2; background: var(--surface-1);
-  margin-top: 2px; padding: 10px 0 14px; border-top: 1px solid var(--grid); }
+  padding: 10px 0 14px; border-top: 1px solid var(--grid); }
 .rx-dec-form .rx-form > .error { margin: 0; }
 .bs-idle { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .bs-idle h3 { margin: 0 0 4px; }
