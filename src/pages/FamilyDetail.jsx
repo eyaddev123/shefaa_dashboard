@@ -3,7 +3,7 @@ import { useDialogs } from '../dialogs.jsx'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, RELATIONS, STATUSES, MARITAL_STATUS, fmtDate, fmtDateTime, fmtMoney, todayLocal, cleanMobile } from '../api.js'
 import { memberPayload } from '../components/family/MemberFields.jsx'
-import MemberDrawer, { MemberCard, relationChoices } from '../components/family/MemberDrawer.jsx'
+import MemberDrawer, { MemberCard, relationChoices, WIFE_ORDERS } from '../components/family/MemberDrawer.jsx'
 import { AssetsTables } from '../components/family/StudyAssets.jsx'
 import ArchiveIssues from '../components/family/ArchiveIssues.jsx'
 import FamilyDocuments from '../components/family/FamilyDocuments.jsx'
@@ -40,7 +40,9 @@ function AddMember({ familyId, family, members, onCreated, onClose }) {
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const head = members.find((m) => m.is_head)
-  const wife1 = members.find((m) => m.relation === 'wife_1')
+  // أمّ الولد التلقائية: الزوجة الوحيدة بأيّ ترتيب كانت (ممكن تكون «الثانية» والأولى مو بالملف)، وإلا الأولى
+  const wivesNow = members.filter((m) => isWife(m.relation))
+  const wife1 = wivesNow.length === 1 ? wivesNow[0] : members.find((m) => m.relation === 'wife_1')
   const wifeNames = members.filter((m) => isWife(m.relation)).map((m) => firstName(m.name))
   // الكنية المحفوظة على الملف، أو تخمين من اسم رب الأسرة للملفات القديمة
   const headParts = splitHeadName(head?.name, head?.father_name, family.surname)
@@ -72,7 +74,9 @@ function EditMember({ member, family, members, onSaved, onClose }) {
   const [busy, setBusy] = useState(false)
   const [hist, setHist] = useState(null)        // null مسكّر | 'loading' | [] | { error }
   const head = members.find((m) => m.is_head)
-  const wife1 = members.find((m) => m.relation === 'wife_1')
+  // أمّ الولد التلقائية: الزوجة الوحيدة بأيّ ترتيب كانت (ممكن تكون «الثانية» والأولى مو بالملف)، وإلا الأولى
+  const wivesNow = members.filter((m) => isWife(m.relation))
+  const wife1 = wivesNow.length === 1 ? wivesNow[0] : members.find((m) => m.relation === 'wife_1')
   const wifeNames = members.filter((m) => isWife(m.relation)).map((m) => firstName(m.name))
   const headParts = splitHeadName(head?.name, head?.father_name, family.surname)
   const surname = family.surname || headParts.surname
@@ -90,7 +94,7 @@ function EditMember({ member, family, members, onSaved, onClose }) {
     try {
       const body = { ...memberPayload(m), version: member.version }
       delete body.relation
-      if (CHILD_RELATIONS.has(m.relation)) body.relation = m.relation
+      if (CHILD_RELATIONS.has(m.relation) || (isWife(member.relation) && isWife(m.relation))) body.relation = m.relation
       if (isHead) body.surname = m.surname || ''
       const u = await api.updatePerson(member.id, body)
       onSaved()
@@ -141,7 +145,8 @@ function EditMember({ member, family, members, onSaved, onClose }) {
       familyLabel={`عائلة ${family.head_name} · ملف ${family.file_number}`}
       parents={{ father: headParts.first, mother: firstName(wife1?.name) }} surname={surname} surnameGuessed={!family.surname && !!surname}
       motherOptions={wifeNames}
-      relations={CHILD_RELATIONS.has(member.relation) ? [['son', 'ابن'], ['daughter', 'ابنة']] : []}
+      relations={CHILD_RELATIONS.has(member.relation) ? [['son', 'ابن'], ['daughter', 'ابنة']] : isWife(member.relation) ? WIFE_ORDERS : []}
+      wifeHolders={Object.fromEntries(members.filter((x) => isWife(x.relation) && x.id !== member.id).map((x) => [x.relation, firstName(x.name)]))}
       extra={extra}
       onSave={save} onCancel={onClose} busy={busy} error={err}
       onRemove={role === 'officer' && !isHead ? remove : undefined} />

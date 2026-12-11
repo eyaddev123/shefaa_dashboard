@@ -56,6 +56,9 @@ export function applyFlags(m, f) {
   return out
 }
 
+// ترتيب الزوجة بنافذة التعديل: الأربعة، ولو الترتيب لزوجة تانية بيتبدّلوا (الخادم بيبدّل)
+export const WIFE_ORDERS = [['wife_1', 'الأولى'], ['wife_2', 'الثانية'], ['wife_3', 'الثالثة'], ['wife_4', 'الرابعة']]
+
 // القرابات بالنافذة: الزوجة بأول ترتيب فاضي (أو ترتيبها هي إذا عم تتعدّل)
 export const relationChoices = (members, current) => {
   const wife = isWife(current) ? current : nextWife(members)
@@ -104,6 +107,7 @@ function workLine(m) {
  *  motherOptions — أسماء الزوجات إذا أكتر من وحدة
  *  relations    — القرابات المسموحة [[value,label]]؛ فاضي = القرابة مقفلة
  *  mode         — 'add' (فيه «حفظ وإضافة فرد تاني») أو 'edit'
+ *  wifeHolders  — (تعديل زوجة) { wife_N: اسم الزوجة يلّي بهالترتيب } لملاحظة «بتتبدّل مع…»
  *  extra        — (اختياري) تحت الأقسام: بالتعديل «طلباته» و«سجل التعديلات» (family-simple)
  *  onSave(m, { again }) · onCancel · onRemove (اختياري) · busy · error
  */
@@ -129,7 +133,7 @@ function initName(initial, father, surname, mode) {
   return name.split(' ').length <= 2 ? { ...initial, first: name } : { ...initial, nameEdited: true }
 }
 
-export default function MemberDrawer({ initial, familyLabel, parents = {}, surname = '', surnameGuessed = false, motherOptions = [], relations = [], mode = 'add',
+export default function MemberDrawer({ initial, familyLabel, parents = {}, surname = '', surnameGuessed = false, motherOptions = [], relations = [], mode = 'add', wifeHolders = {},
   extra = null, onSave, onCancel, onRemove, busy, error }) {
   const uid = useId()
   const id = (k) => `${uid}-${k}`
@@ -199,7 +203,8 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
   // تبديل القرابة بين ولد وغيره: الاسم المكتوب بينتقل للخانة التانية
   const pickRelation = (v) => setM((x) => {
     const toChild = CHILD_RELATIONS.has(v), fromChild = CHILD_RELATIONS.has(x.relation)
-    const y = { ...x, relation: v, marital_status: isWife(v) ? 'married' : toChild ? (x.marital_status || 'single') : x.marital_status }
+    // زوجة جديدة ⇒ متزوجة؛ تغيير ترتيب زوجة موجودة ما بيلمس حالتها (أرملة بتضلّ أرملة)
+    const y = { ...x, relation: v, marital_status: isWife(v) && !isWife(x.relation) ? 'married' : toChild ? (x.marital_status || 'single') : x.marital_status }
     if (toChild && !fromChild && !x.nameEdited) y.first = x.first || x.name
     if (!toChild && fromChild) y.name = x.nameEdited ? x.name : (x.name || x.first || '')
     return y
@@ -239,6 +244,9 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
                 ))}
               </div>
             ) : <div className="md-rel-fixed">{m.relation === 'head' ? 'رب الأسرة' : RELATIONS[m.relation]}</div>}
+            {isWife(initial.relation) && m.relation !== initial.relation && wifeHolders[m.relation] && (
+              <div className="md-auto md-swap">بتتبدّل مع {wifeHolders[m.relation]}: {wifeHolders[m.relation]} بتصير {RELATIONS[initial.relation]}</div>
+            )}
             {isHead ? (<>
               {/* رب الأسرة بتلات خانات — الكنية بتنحفظ على الملف وبتكمّل أسماء الولاد */}
               <div className="md-row md-r3">
