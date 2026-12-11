@@ -369,14 +369,16 @@ export function PeoplePane({ r, fam, study }) {
 // الأولاد الكبار ومساعدتهم لأهلهم — من الدراسة (children-help). المستخدم: «كتير مهمة» بتبويب الدراسة بالطلب
 function ChildrenHelp({ study, members }) {
   const byId = new Map(members.map((m) => [String(m.id), m]))
+  // البنات مش مطالبات بالمصروف (12-11): البنت بتطلع بس إذا انكتب إنها بتساعد — الفاضي إلها مش «ما منعرف»
   const rows = sortMembers((study.members || []).map((x) => ({ ...byId.get(String(x.person_id)), ...x })))
+    .filter((x) => !isFemale(x.relation) || x.helps_parents)
   const yes = rows.filter((x) => x.helps_parents === 'yes').length
   const no = rows.filter((x) => x.helps_parents === 'no').length
   const sum = [yes && `${yes} ${yes === 1 ? 'بيساعد' : 'بيساعدوا'}`, no && `${no} ${no === 1 ? 'ما بيساعد' : 'ما بيساعدوا'}`].filter(Boolean).join(' · ')
   return (
     <div className="rx-box rx-kids-help"><h5>الأولاد الكبار — بيساعدوا أهلهم؟{sum && <span className="muted"> {sum}</span>}</h5>
       {rows.length === 0
-        ? <p className="muted" style={{ margin: 0 }}>ما في أولاد كبار بالدراسة.</p>
+        ? <p className="muted" style={{ margin: 0 }}>ما في شباب كبار بالدراسة، ولا بنت انكتب إنها بتساعد.</p>
         : (
           <div className="rx-cond">
             {rows.map((x) => {
