@@ -8,6 +8,7 @@ import { canWriteClinicFunds } from '../permissions.js'
 import { Modal, fmtDay, parseNum } from '../components/inventory/shared.jsx'
 import { MaterialsView, MaterialProfitDialog } from '../components/funds/ProfitBoard.jsx'
 import { NowCard, PeriodCard, ProfitCard, Movements, MovesStrip, GROUPS } from '../components/funds/FundOverview.jsx'
+import { scrollToY } from '../scroll.js'
 
 // ═══ صندوق العيادات · ربح المواد ═══
 // صفحةٌ واحدة بتبويبين، لجمهورٍ واحد: المشرفة تكتب، والمدير والمشرف العام يطالعان
@@ -199,7 +200,7 @@ function SummaryTab({ onShowMoves }) {
   const p = usePeriod()
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'materials' ? 'materials' : 'overview'
-  const setView = (v) => { const n = new URLSearchParams(params); if (v === 'materials') n.set('view', v); else n.delete('view'); setParams(n); window.scrollTo(0, 0) }
+  const setView = (v) => { const n = new URLSearchParams(params); if (v === 'materials') n.set('view', v); else n.delete('view'); setParams(n); scrollToY(0) }
   const [data, err] = useLoad(() => api.clinic.fund(p.query), p.key)
   const [profit, profitErr] = useLoad(() => api.clinic.materialsProfit(p.query), p.key)
   const [openMat, setOpenMat] = useState(null)

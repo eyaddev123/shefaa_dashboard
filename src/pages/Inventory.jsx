@@ -13,6 +13,7 @@ import MaterialCard from '../components/inventory/MaterialCard.jsx'
 import Stocktake from '../components/inventory/Stocktake.jsx'
 import Reports from '../components/inventory/Reports.jsx'
 import PurchasePrices from '../components/inventory/PurchasePrices.jsx'
+import { scrollToY } from '../scroll.js'
 
 // ═══ المخزون — دفتر حركات المواد، والمكان الوحيد لإدارة الكتالوج ═══
 // «نفض» 2026-11-12 لمستعملين غير تقنيين: عدّاداتٌ تصير فلاتر، وكلّ مادة سطرٌ واحد بالكلام العادي
@@ -286,7 +287,7 @@ function InventoryFull({ canWrite }) {
 
   const refresh = () => { load(); setRefreshKey((k) => k + 1) }
   const close = () => setDialog(null)
-  const go = (next) => { setParams(next); window.scrollTo({ top: 0 }) }
+  const go = (next) => { setParams(next); scrollToY(0) }
   const openCard = (id) => go({ material: String(id) })
   const backToList = () => go({})
 

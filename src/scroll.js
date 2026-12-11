@@ -1,0 +1,39 @@
+// مين بيتمرّر بالصفحة؟ على اللابتوب (≥1024) الوسط وحده (.main-scroll) والشريط الجانبي ثابت؛
+// على الموبايل والصفحات العامّة (الحجز، الشاشة) النافذة نفسها. كل كود بيقرا أو بيحرّك التمرير يمرق من هون.
+export function scrollRoot() {
+  const el = document.getElementById('main-scroll')
+  if (el && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return el
+  return document.scrollingElement || document.documentElement
+}
+export const scrollY = () => scrollRoot().scrollTop
+export function scrollToY(top = 0, behavior) {
+  const r = scrollRoot()
+  if (r.scrollTo) r.scrollTo(behavior ? { top, behavior } : { top })
+  else r.scrollTop = top
+}
+// التمرير وصل لآخر الصفحة؟
+export function atScrollEnd(slack = 4) {
+  const r = scrollRoot()
+  return r.scrollTop > 0 && r.scrollTop + r.clientHeight >= r.scrollHeight - slack
+}
+// الاشتراك بالتمرير من الاتنين (النافذة والوسط): لو تبدّل العرض بين لابتوب وموبايل ما بيضيع الحدث
+export function onPageScroll(fn) {
+  const el = document.getElementById('main-scroll')
+  window.addEventListener('scroll', fn, { passive: true })
+  el?.addEventListener('scroll', fn, { passive: true })
+  return () => { window.removeEventListener('scroll', fn); el?.removeEventListener('scroll', fn) }
+}
+// لوحة المفاتيح (Page Down، الأسهم، المسافة…) قبل أيّ كبسة: المتصفّح ما بيعرف مين يمرّر لأنّ النافذة ما بتتمرّر،
+// فمنعطي الوسط التركيز (بلا ما يتحرّك) لحتى نفس الضغطة تمرّره. حقول الكتابة والأزرار ما بتنمسّ.
+const SCROLL_KEYS = new Set(['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End', ' '])
+export function installKeyboardScroll() {
+  const onKey = (e) => {
+    if (!SCROLL_KEYS.has(e.key) || e.ctrlKey || e.metaKey || e.altKey) return
+    const a = document.activeElement
+    if (a && a !== document.body && a !== document.documentElement) return
+    const el = document.getElementById('main-scroll')
+    if (el && scrollRoot() === el) el.focus({ preventScroll: true })
+  }
+  document.addEventListener('keydown', onKey, true)
+  return () => document.removeEventListener('keydown', onKey, true)
+}

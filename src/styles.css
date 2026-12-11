@@ -78,6 +78,25 @@ body {
 
 .layout { display: flex; min-height: 100vh; }
 
+/* ═══ التمرير على اللابتوب: الوسط وحده بيتمرّر ═══
+   الشريط الجانبي ثابت بمطرحه، والصفحة نفسها (.main-scroll) هي يلّي بتتمرّر بشريط رفيع جوّاها —
+   مو النافذة كلّها. على الموبايل (< 1024) .main-scroll بيختفي من التخطيط (contents) والنافذة بتتمرّر متل قبل. */
+.main-scroll { display: contents; }
+@media (min-width: 1024px) {
+  .layout { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  .main-scroll {
+    display: block; flex: 1 1 auto; min-width: 0; height: 100%;
+    overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted) 38%, transparent) transparent;
+  }
+  .main-scroll:hover { scrollbar-color: color-mix(in srgb, var(--muted) 60%, transparent) transparent; }
+  .main-scroll:focus { outline: none; }
+}
+@media print {
+  .layout, .main-scroll { display: block !important; height: auto !important; overflow: visible !important; }
+}
+
 /* ═══ الشريط الجانبي ═══ */
 .sidebar {
   width: 250px;
@@ -179,15 +198,20 @@ body {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* شريط التمرير مخفي حتى يمرق الماوس فوق القائمة — كان يبيّن كأنّ الجانب كلّه عم يتمرّر مع الصفحة */
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
 }
+.sidebar nav:hover, .sidebar nav:focus-within { scrollbar-color: rgba(255, 255, 255, 0.28) transparent; }
 
-/* شريط تمرير خفيف لا يزاحم الروابط بصرياً */
+/* شريط تمرير خفيف لا يزاحم الروابط بصرياً (المتصفّحات القديمة) */
 .sidebar nav::-webkit-scrollbar { width: 6px; }
 .sidebar nav::-webkit-scrollbar-track { background: transparent; }
 .sidebar nav::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: transparent;
   border-radius: 3px;
 }
+.sidebar nav:hover::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); }
 .sidebar nav::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.3); }
 .sidebar nav a {
   display: flex;

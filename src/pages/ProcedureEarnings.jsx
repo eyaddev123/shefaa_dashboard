@@ -4,6 +4,7 @@ import { api, fmtDay } from '../api.js'
 import { PeriodBar, usePeriodParams } from '../components/PeriodBar.jsx'
 import ProcedureMaterialsDetail from '../components/ProcedureMaterialsDetail.jsx'
 import { useUnpaid, UnpaidPanel, EmptyVisitsList, LineEditor, LineHistory } from '../components/procedures/LineTools.jsx'
+import { scrollToY } from '../scroll.js'
 
 // ═══ مستحقات الدكاترة من الإجراءات — ومعها ما كان في «المراجعة» ═══
 // أسئلة المشرفة بترتيبها:
@@ -254,7 +255,7 @@ export default function ProcedureEarnings({ showToast, canEdit }) {
     for (const [k, v] of Object.entries(patch)) { if (v == null || v === '') next.delete(k); else next.set(k, v) }
     setParams(next, { replace: !push })
   }
-  const open = (id) => { update({ doctor: id }, { push: true }); window.scrollTo?.(0, 0) }
+  const open = (id) => { update({ doctor: id }, { push: true }); scrollToY(0) }
   const refresh = () => { setReload((n) => n + 1); reloadUnpaid() }
 
   const doctor = data && doctorId ? data.doctors.find((d) => d.doctorId === doctorId) : null

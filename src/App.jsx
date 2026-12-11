@@ -62,6 +62,7 @@ import PatientTurn from './pages/PatientTurn.jsx'
 import OnlineBooking from './pages/OnlineBooking.jsx'
 import PhoneCapturePage from './pages/PhoneCapturePage.jsx'
 import BrandLogo from './components/BrandLogo.jsx'
+import { installKeyboardScroll } from './scroll.js'
 
 const I = {
   home: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
@@ -223,6 +224,7 @@ function Shell() {
 
   // تبديل الصفحة يغلق الدرج ولو تمّ من زر رجوع المتصفح لا من رابط داخل القائمة
   useEffect(() => { setDrawer(false) }, [pathname])
+  useEffect(() => installKeyboardScroll(), [])
 
   // منع تمرير الصفحة خلف الدرج المفتوح — وإلا انزلق المحتوى تحت القائمة على الجوال
   useEffect(() => {
@@ -252,6 +254,8 @@ function Shell() {
       {canAnswerNurseCall(user.role) && <NurseCallAlert />}
       {/* رسالة واتساب لمن «لم يحضر» — نافذةٌ واحدة تفتحها كلّ أبواب «لم يحضر» */}
       <NoShowWhatsAppHost />
+      {/* على اللابتوب الوسط وحده بيتمرّر، والشريط الجانبي ثابت (scroll.js) */}
+      <div className="main-scroll" id="main-scroll" tabIndex={-1}>
       <main className="main">
         <Routes>
           <Route path="/" element={canSeeDoctorScreen(clinicRole) ? <Navigate to="/clinic/doctor" replace /> : <Dashboard />} />
@@ -326,6 +330,7 @@ function Shell() {
           <Route path="*" element={<Navigate to={homePathFor(role)} replace />} />
         </Routes>
       </main>
+      </div>
     </div>
   )
 }

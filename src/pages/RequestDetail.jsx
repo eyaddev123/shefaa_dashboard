@@ -14,6 +14,7 @@ import PhoneCapture from '../components/PhoneCapture.jsx'
 import CostSplit, { SplitBar, SplitLines, splitLines } from '../components/CostSplit.jsx'
 import { Modal } from '../components/inventory/shared.jsx'
 import SessionBar, { agendaName, committedOf, decisionLong, nextUndecided, sessionAgenda, toneOf } from '../components/board/SessionBar.jsx'
+import { atScrollEnd, onPageScroll } from '../scroll.js'
 
 // 09XXXXXXXX → 9639XXXXXXXX لرابط واتساب
 const waNumber = (mobile) => {
@@ -403,13 +404,12 @@ export default function RequestDetail() {
       let cur = secs[0].dataset.sec
       for (const s of secs) if (s.getBoundingClientRect().top <= line) cur = s.dataset.sec
       // آخر الصفحة: آخر قسم (قصير ما بيوصل للخط)
-      if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4)
-        cur = secs[secs.length - 1].dataset.sec
+      if (atScrollEnd()) cur = secs[secs.length - 1].dataset.sec
       setTab((t) => (t === cur ? t : cur))
     }
-    window.addEventListener('scroll', onScroll, { passive: true })
+    const off = onPageScroll(onScroll)
     window.addEventListener('resize', onScroll)
-    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll) }
+    return () => { off(); window.removeEventListener('resize', onScroll) }
   }, [hasR])
   // عالموبايل الشريط أعرض من الشاشة: القسم الملوّن بيضل ظاهر بالشريط
   useEffect(() => {

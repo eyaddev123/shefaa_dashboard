@@ -24,6 +24,7 @@ import RoomBadge from '../components/RoomBadge.jsx'
 import { campaignFor, campaignPrice, campaignLabel } from '../campaign.js'
 import { ProcedureOnlyBadge, isProcedureOnly } from '../components/ProcedureOnly.jsx'
 import { fmtDuration, AppointmentsBadge } from '../components/Punctuality.jsx'
+import { scrollToY, scrollY } from '../scroll.js'
 
 // شارة الأولوية — تُبرز من يتقدّم الطابور وسببه
 export function priorityBadge(priority) {
@@ -1699,7 +1700,7 @@ function useOpenVisit() {
   const navigate = useNavigate()
   const location = useLocation()
   return (a) => {
-    try { sessionStorage.setItem(scrollKey(a.session_id), String(window.scrollY)) } catch { /* تخزينٌ محجوب — يعود لأعلى الصفحة */ }
+    try { sessionStorage.setItem(scrollKey(a.session_id), String(scrollY())) } catch { /* تخزينٌ محجوب — يعود لأعلى الصفحة */ }
     navigate(visitPath(a), { state: { from: location.pathname + location.search } })
   }
 }
@@ -1724,7 +1725,7 @@ function useRestoreScroll(sessionId, ready) {
     if (!ready) return
     let y = null
     try { y = sessionStorage.getItem(scrollKey(sessionId)); sessionStorage.removeItem(scrollKey(sessionId)) } catch { /* لا شيء */ }
-    if (y != null) requestAnimationFrame(() => window.scrollTo(0, Number(y) || 0))
+    if (y != null) requestAnimationFrame(() => scrollToY(Number(y) || 0))
   }, [sessionId, ready])
 }
 
