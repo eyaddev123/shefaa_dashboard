@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
+import BottomSheet from '../components/BottomSheet.jsx'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, PARTY_KINDS, PAYMENT_METHODS, REFERABLE_DECISIONS, STATUSES, committedFromDecision, costSplit, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
@@ -7,7 +8,7 @@ import { canReferRequest } from '../permissions.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
 import ReferralLetter, { printLetter } from '../components/ReferralLetter.jsx'
-import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, caseSections, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
+import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, caseSections, EditHistory, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
 import { aidDecisionMessage } from '../aid-messages.js'
 import DiscountInput from '../components/DiscountInput.jsx'
 import PhoneCapture from '../components/PhoneCapture.jsx'
@@ -379,6 +380,7 @@ export default function RequestDetail() {
   const [err, setErr] = useState(null)
   const [tab, setTab] = useState('req')
   const [capturing, setCapturing] = useState(false)   // نافذة QR «صوّري بالموبايل»
+  const [showEdits, setShowEdits] = useState(false)   // سجلّ تعديلات الطلب بنافذة
   const { role, isDecider, member } = useRole()
 
   const load = useCallback(() => api.request(id).then(setR).catch((e) => setErr(e.message)), [id])
@@ -712,7 +714,13 @@ export default function RequestDetail() {
           <div className="rx-pane rx-stack">
             {caseSections(r, fam, study).map(([k, l]) => (
               <section key={k} id={`rx-sec-${k}`} data-sec={k} className="rx-sec" aria-labelledby={`rx-sec-h-${k}`}>
-                <h3 className="rx-sec-h" id={`rx-sec-h-${k}`}>{l}</h3>
+                <div className="rx-sec-top">
+                  <h3 className="rx-sec-h" id={`rx-sec-h-${k}`}>{l}</h3>
+                  {k === 'req' && r.edit_history?.length > 0 && (
+                    <button type="button" className="rx-edits-btn" onClick={() => setShowEdits(true)}
+                            title="مين عدّل الطلب وأيمتى، وشو تغيّر">✎ التعديلات <i>{r.edit_history.length}</i></button>
+                  )}
+                </div>
                 {panes[k]}
               </section>
             ))}
@@ -720,6 +728,12 @@ export default function RequestDetail() {
         </div>
         <aside className="rx-side">{side}</aside>
       </div>
+      {showEdits && (
+        <BottomSheet title="تعديلات الطلب" subtitle={`طلب ${r.id} · ${r.edit_history.length} ${r.edit_history.length === 1 ? 'تعديل' : 'تعديلات'}`}
+                     onClose={() => setShowEdits(false)}>
+          <EditHistory items={r.edit_history} />
+        </BottomSheet>
+      )}
       {capturing && <PhoneCapture requestId={r.id} onChange={() => load()} onClose={() => { setCapturing(false); load() }} />}
     </div>
   )

@@ -208,18 +208,17 @@ export function RequestPane({ r, fam, canUpload, onUpload, onPhoneCapture, onDel
       {viewing != null && <AttachmentViewer items={r.attachments} index={viewing} onClose={() => setViewing(null)}
         onDelete={onDeleteAttachment ? async (a) => { if (await onDeleteAttachment(a)) setViewing(null) } : null} />}
       {lockNote && <p className="er-lock small">🔒 {lockNote}</p>}
-      <EditHistory items={r.edit_history} />
     </>
   )
 }
 
 // ─── سجلّ تصحيحات الطلب: مين عدّل أيمتى، قبل وبعد، وليش ───
+// ما بيطلع بالصفحة (board-open: «ما بيهم كتير») — زر «التعديلات» جنب عنوان قسم الطلب بيفتحه بنافذة
 const EDIT_ACTIONS = { edit: 'عدّلت الطلب', cancel: 'ألغت الطلب', delete_attachment: 'مسحت مرفق' }
-function EditHistory({ items }) {
+export function EditHistory({ items }) {
   if (!items?.length) return null
   return (
     <div className="er-hist">
-      <h4>سجلّ التصحيحات <small>{items.length}</small></h4>
       <ol>
         {items.map((h) => (
           <li key={h.id}>
