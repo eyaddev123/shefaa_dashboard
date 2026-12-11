@@ -86,7 +86,7 @@ body {
   .layout { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
   .main-scroll {
     display: block; flex: 1 1 auto; min-width: 0; height: 100%;
-    overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+    overflow-y: auto; overflow-x: hidden; overscroll-behavior: none;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--muted) 38%, transparent) transparent;
   }
@@ -197,7 +197,7 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   /* شريط التمرير مخفي حتى يمرق الماوس فوق القائمة — كان يبيّن كأنّ الجانب كلّه عم يتمرّر مع الصفحة */
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
@@ -2118,7 +2118,7 @@ td > .proc-only-badge:first-child { margin-inline-start: 0; }
   position: absolute; z-index: 30; top: calc(100% + 6px); inset-inline: 0;
   /* قائمةٌ منسدلةٌ معتادة: سقفُ ارتفاعٍ يُظهر ~٧ نتائج ثم تُمرَّر القائمةُ
      وحدَها — لا الصفحةُ ولا البطاقة. وأقصاه ٦٠٪ من الشاشة كي لا تتجاوزها. */
-  max-height: min(340px, 60vh); overflow-y: auto; overscroll-behavior: contain;
+  max-height: min(340px, 60vh); overflow-y: auto; overscroll-behavior: none;
   margin: 0; padding: 4px; list-style: none;
   background: var(--surface-1); color: var(--text-primary);
   border: 1px solid var(--border); border-radius: var(--radius);
@@ -6726,13 +6726,13 @@ button.dk-pick:disabled .dk-pick-price { opacity: 0.7; }
   position: static; margin-top: 6px; width: 100%; box-sizing: border-box;
   max-height: min(300px, 46vh); max-height: min(300px, 46dvh);
 }
-.combo-panel.is-inline .combo-list { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.combo-panel.is-inline .combo-list { overflow-y: auto; overscroll-behavior: none; -webkit-overflow-scrolling: touch; }
 .combo-panel.is-inline .combo-meta { white-space: normal; }
 .combo :is(input, .combo-trigger) { scroll-margin-top: 8px; }
 /* ٣) الورقة بطول المنطقة المرئية (BottomSheet.jsx يضع الخلفية عليها): مع الكيبورد تقصر الورقة ويبقى
       زرّ «إضافة» والمجموع ظاهرين فوقه، والتمرير داخل الورقة لا يسحب الصفحة تحتها. */
 .bs-card { max-height: min(88vh, calc(100% - 12px)); }
-.bs-body { overscroll-behavior: contain; min-height: 0; flex: 1 1 auto; }
+.bs-body { overscroll-behavior: none; min-height: 0; flex: 1 1 auto; }
 .bs-grab, .bs-foot { flex: none; }
 .bs-foot { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 @media (min-width: 640px) {
@@ -7842,11 +7842,27 @@ button.sb-item.cur { background: var(--primary-soft); }
    العنوان والجلسة وخيارات القرار ثابتين فوق، وزرّ «اعتماد القرار» ثابت تحت،
    ويلّي أكبر من اللوحة (النسبة، الحسم، الملاحظة…) بيتمرّر جوّاها بس */
 .rx-form-body { display: flex; flex-direction: column; gap: 10px; }
+/* صفحة الطلب على الشاشة العريضة: لوحة القرار برّا التمرير خالص — ما بتلزق ولا بتنطّ.
+   الصفحة بطول الشاشة، عمود الأقسام وحده بيتمرّر بشريط رفيع، واللوحة جنبه واقفة بمطرحها */
 @media (min-width: 1151px) {
-  .rx-side:has(.rx-dec-form) { height: calc(100vh - 44px); max-height: none; overflow: hidden; }
+  .main-scroll:has(> .main > .rx-page) { overflow: hidden; }
+  .main:has(> .rx-page) { height: 100%; }
+  .rx-page { height: 100%; }
+  .rx-page > .rx-grid { height: 100%; align-items: stretch; }
+  .rx-page .rx-col { min-height: 0; overflow-y: auto; overscroll-behavior: none; padding-inline-end: 6px;
+    scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 38%, transparent) transparent; }
+  .rx-page .rx-col:hover { scrollbar-color: color-mix(in srgb, var(--muted) 60%, transparent) transparent; }
+  .rx-page .rx-col:focus { outline: none; }
+  .rx-page .rx-side { position: static; height: 100%; max-height: none; min-height: 0; }
+}
+@media print {
+  .main:has(> .rx-page), .rx-page, .rx-page > .rx-grid, .rx-page .rx-col, .rx-page .rx-side { height: auto !important; overflow: visible !important; }
+}
+@media (min-width: 1151px) {
+  .rx-side:has(.rx-dec-form) { overflow: hidden; }
   .rx-dec-form { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-bottom: 0; }
   .rx-dec-form > .rx-form { flex: 1 1 auto; min-height: 0; }
-  .rx-dec-form .rx-form-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  .rx-dec-form .rx-form-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: none;
     margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: thin; }
   .rx-dec-form > *:not(.rx-form), .rx-dec-form .rx-seg, .rx-dec-form .dec-submit { flex: none; }
 }

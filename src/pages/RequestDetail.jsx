@@ -652,7 +652,8 @@ export default function RequestDetail() {
     <div className="rx-page">
       {/* لوحة القرار جنب الصفحة من أوّلها: بحجم الشاشة الثابت، وزرّ القرار ظاهر من أوّل لحظة */}
       <div className="rx-grid">
-        <div className="rx-col">
+        {/* على الشاشة العريضة هالعمود وحده بيتمرّر ولوحة القرار برّاه ما بتتحرّك أبداً (scroll.js بيعرفه) */}
+        <div className="rx-col" data-page-scroll>
           {showBar && (
             <SessionBar data={bs} requestId={r.id} selfId={selfId} canDecide={isDecider && !!selfId}
               ending={ending} setEnding={setEnding} onChanged={() => Promise.all([load(), loadBs()])} />
