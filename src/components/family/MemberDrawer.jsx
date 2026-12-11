@@ -118,8 +118,13 @@ function initName(initial, father, surname, mode) {
   const tail = joinName(father, surname)
   if (!name) return { ...initial, first: '' }
   if (tail && name.endsWith(' ' + tail)) return { ...initial, first: name.slice(0, -(tail.length + 1)) }
-  // تعديل فرد محفوظ باسم قديم الشكل («عمر» لحاله): منعرضه متل ما هو وما منكمّله من عنّا
-  if (mode === 'edit') return { ...initial, nameEdited: true }
+  // تعديل ولد محفوظ باسمه الأول بس («ندى» من الأرشيف): بيكمل متل الجديد «ندى خليل الازوق» (قرار المستخدم 12-11)،
+  // واسم الأب الفاضي بياخد اسم رب الأسرة — ظاهر بالنافذة وبينعدّل قبل الحفظ.
+  // كلمتين = اسم مركّب («عبد الحليم»، «نور الهدى») متل الإضافة؛ 3 كلمات وأكتر = كامل أصلاً وبيضل متل ما هو.
+  if (mode === 'edit') {
+    if (name.split(' ').length > 2) return { ...initial, nameEdited: true }
+    return { ...initial, first: name, ...(joinName(initial.father_name) ? {} : { fatherEdited: false }) }
+  }
   return name.split(' ').length <= 2 ? { ...initial, first: name } : { ...initial, nameEdited: true }
 }
 
