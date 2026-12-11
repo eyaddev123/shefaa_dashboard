@@ -54,6 +54,9 @@ function Seg({ label, value, options, onChange, name }) {
 export default function SocialStudy() {
   const { id: familyParam, sid } = useParams()
   const navigate = useNavigate()
+  // بعد الحفظ/الحذف/«بعدين» منرجع لمطرح ما إجت منه (ملف العيلة أو صفحة الطلب) بدل ما نفتح صفحة جديدة،
+  // وإلا «رجوع» بالمتصفّح بيرجّع لنموذج الدراسة. بتاب جديد (ما في قبل) منبدّل النموذج بملف العيلة.
+  const leave = (fallback) => (window.history.state?.idx > 0 ? navigate(-1) : navigate(fallback, { replace: true }))
   const { role } = useRole()
   const dlg = useDialogs()
   const [family, setFamily] = useState(null)
@@ -159,7 +162,7 @@ export default function SocialStudy() {
     try {
       if (study) await api.updateSocialStudy(study.id, { ...body, version: study.version })
       else await api.addSocialStudy(family.id, body)
-      navigate(`/families/${family.id}`)
+      leave(`/families/${family.id}?tab=study`)
     } catch (e) { setErr(e.message); setBusy(false) }
   }
 
@@ -170,7 +173,7 @@ export default function SocialStudy() {
       placeholder: 'مثلاً: انعملت مرتين', confirmLabel: 'حذف الدراسة', danger: true, required: true,
     })
     if (!reason || !reason.trim()) return
-    try { await api.deleteSocialStudy(study.id, reason.trim()); navigate(`/families/${family.id}`) }
+    try { await api.deleteSocialStudy(study.id, reason.trim()); leave(`/families/${family.id}?tab=study`) }
     catch (e) { await dlg.alert({ title: 'ما انحذفت', body: e.message }) }
   }
 
@@ -189,7 +192,7 @@ export default function SocialStudy() {
         {canEdit && (
           <div className="ff-actions">
             {study && <button type="button" className="ghost" style={{ color: 'var(--status-bad)' }} onClick={remove}>حذف الدراسة</button>}
-            <button type="button" className="ghost" onClick={() => navigate(`/families/${family.id}`)}>{study ? 'رجوع' : 'بعدين'}</button>
+            <button type="button" className="ghost" onClick={() => leave(`/families/${family.id}`)}>{study ? 'رجوع' : 'بعدين'}</button>
             <button type="button" disabled={busy} onClick={save}>{busy ? 'جارٍ الحفظ…' : 'حفظ الدراسة'}</button>
           </div>
         )}

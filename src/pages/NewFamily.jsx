@@ -171,7 +171,10 @@ export default function NewFamily() {
       }
       const created = await api.addFamily(body)
       clearDraft()
-      navigate(thenStudy ? `/families/${created.id}/study/new` : `/families/${created.id}`)
+      // نموذج العيلة الجديدة بيتبدّل بملف العيلة (replace) فـ«رجوع» ما بيرجّع للنموذج؛
+      // ومع «وبعدها الدراسة» الدراسة بتنفتح فوق الملف، فبعد حفظها منرجع للملف
+      navigate(`/families/${created.id}`, { replace: true })
+      if (thenStudy) navigate(`/families/${created.id}/study/new`)
     } catch (ex) {
       setBusy(false)
       const d = ex.data || {}
