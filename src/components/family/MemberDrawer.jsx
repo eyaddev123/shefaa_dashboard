@@ -136,7 +136,7 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
   const [flags, setFlags] = useState(() => flagsOf(initial))
   const [statusTouched, setStatusTouched] = useState(() => hasStatus(initial))
   // الرقم الوطني والملاحظة: مخفيين لحدّ ما يلزموا (أو إذا في قيمة محفوظة)
-  const [more, setMore] = useState(() => !!(initial.national_id || initial.notes))
+  const [more, setMore] = useState(() => !!initial.national_id)
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape' && !busy) onCancel() }
     window.addEventListener('keydown', k)
@@ -340,9 +340,8 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
             {more ? (
               <div className="md-row md-r2">
                 <div className="field"><label htmlFor={id('nid')}>الرقم الوطني <span className="md-muted">(اختياري)</span></label><input id={id('nid')} value={m.national_id || ''} onChange={inp('national_id')} dir="ltr" inputMode="numeric" maxLength={30} /></div>
-                <div className="field"><label htmlFor={id('nt')}>ملاحظة <span className="md-muted">(اختياري)</span></label><input id={id('nt')} value={m.notes || ''} onChange={inp('notes')} maxLength={500} /></div>
               </div>
-            ) : <button type="button" className="md-more" onClick={() => setMore(true)}>+ الرقم الوطني أو ملاحظة</button>}
+            ) : <button type="button" className="md-more" onClick={() => setMore(true)}>+ الرقم الوطني</button>}
           </section>
 
           {/* ٢ — شو وضعه هلّق؟ (المتوفى: شو كان وضعه؟) */}
@@ -454,6 +453,13 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
               <div className="field md-field"><label htmlFor={id('dis')}>شو الإعاقة</label><input id={id('dis')} value={m.disability_notes || ''} onChange={inp('disability_notes')} placeholder="مثلاً: شلل نصفي" maxLength={300} /></div>
             )}
           </section>
+
+          {/* ٤ — ملاحظة: ظاهرة دايماً آخر النافذة (طلب المستخدم 12-11) */}
+          <section className="md-sec">
+            <label className="md-st" htmlFor={id('nt')}><span className="md-n">4</span>ملاحظة <span className="md-muted">(اختياري)</span></label>
+            <textarea id={id('nt')} className="md-note" rows={3} value={m.notes || ''} onChange={inp('notes')} maxLength={500}
+                      placeholder={fem(m.relation, 'أيّ شي بدّك تتذكّريه عنه', 'أيّ شي بدّك تتذكّريه عنها')} />
+          </section>
           {extra}
           {error && <div className="ff-row-error md-err" role="alert">{error}</div>}
         </div>
@@ -484,6 +490,7 @@ export function MemberCard({ m, onClick, error, isNew, empty }) {
       <span className="mc-nm">{m.name?.trim() || <span className="md-ph">{m.relation === 'head' ? 'رب الأسرة — اكتبي الاسم' : `${RELATIONS[m.relation]} — اكتبي الاسم`}</span>}</span>
       <span className="mc-rl">{memberSummary(m)}</span>
       {memberWork(m) && <span className="mc-ln">{memberWork(m)}</span>}
+      {m.notes?.trim() && <span className="mc-note" title={m.notes}>ملاحظة: {m.notes.trim()}</span>}
       {tags.length > 0 && <span className="mc-tags">{tags.map(([c, t], i) => <span key={i} className={`mc-t ${c}`}>{t}</span>)}</span>}
       {error && <span className="mc-err">{error}</span>}
     </button>
