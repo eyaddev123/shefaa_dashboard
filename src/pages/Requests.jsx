@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, AID_TYPES, STATUSES, awaitingReferral, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
+import BottomSheet from '../components/BottomSheet.jsx'
+import { EditHistory } from '../components/request/CaseFile.jsx'
 
 // لون كل حالة: بانتظار = كهرماني، عند المجلس = بنفسجي، صدر/صُرف = أخضر، مرفوض = أحمر، مغلق/ملغى = رمادي
 const STATUS_TONE = {
@@ -96,6 +98,14 @@ export default function Requests() {
   const { role } = useRole()
   const navigate = useNavigate()
   const inputRef = useRef(null)
+  // تعديلات الطلب: من هون بس (مش بصفحة الطلب — board-open) ⇒ { id, items|null, err }
+  const [edits, setEdits] = useState(null)
+  const openEdits = (e, r) => {
+    e.preventDefault(); e.stopPropagation()
+    setEdits({ id: r.id, items: null, err: null })
+    api.request(r.id).then((d) => setEdits((x) => (x?.id === r.id ? { ...x, items: d.edit_history || [] } : x)))
+      .catch((er) => setEdits((x) => (x?.id === r.id ? { ...x, err: er.message } : x)))
+  }
 
   // التبويب والصفحة والبحث والفلتر محفوظين بالـ URL فلا يضيعوا بالتحديث أو بالرجوع من طلب
   const [params, setParams] = useSearchParams()
@@ -258,6 +268,12 @@ export default function Requests() {
                 <span className="rq-c-no" role="cell">
                   <b className="num">{r.id}</b>
                   <small>{dayLabel(r.requested_at)}</small>
+                  {r.edits_count > 0 && (
+                    <button type="button" className="rq-edits" onClick={(e) => openEdits(e, r)}
+                            title="مين عدّل الطلب وأيمتى، وشو تغيّر" aria-label={`تعديلات طلب ${r.id} (${r.edits_count})`}>
+                      ✎ <span className="num">{r.edits_count}</span>
+                    </button>
+                  )}
                 </span>
                 <span className="rq-c-fam" role="cell">
                   <b>{r.head_name}</b>
@@ -313,6 +329,14 @@ export default function Requests() {
           </div>
         )}
       </div>
+      {edits && (
+        <BottomSheet title="تعديلات الطلب" subtitle={`طلب ${edits.id}`} onClose={() => setEdits(null)}>
+          {edits.err ? <p className="error">{edits.err}</p>
+            : !edits.items ? <p className="empty">جارٍ التحميل…</p>
+            : edits.items.length ? <EditHistory items={edits.items} />
+            : <p className="empty">ما في تعديلات.</p>}
+        </BottomSheet>
+      )}
     </>
   )
 }

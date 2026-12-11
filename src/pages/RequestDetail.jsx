@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
-import BottomSheet from '../components/BottomSheet.jsx'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, PARTY_KINDS, PAYMENT_METHODS, REFERABLE_DECISIONS, STATUSES, committedFromDecision, costSplit, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
@@ -8,7 +7,7 @@ import { canReferRequest } from '../permissions.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
 import ReferralLetter, { printLetter } from '../components/ReferralLetter.jsx'
-import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, caseSections, EditHistory, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
+import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, caseSections, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
 import { aidDecisionMessage } from '../aid-messages.js'
 import DiscountInput from '../components/DiscountInput.jsx'
 import PhoneCapture from '../components/PhoneCapture.jsx'
@@ -209,11 +208,12 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
         <textarea id="dec-text" rows={2} value={form.decision_text} onChange={set('decision_text')}
                   placeholder="القرار نفسه محسوب فوق — هون بس إذا في شي بدكن تضيفوه" />
       </div>
+      {err && <p className="error">{err}</p>}
+      {/* ثابت تحت اللوحة: النموذج بيتمرّر من فوقه وما بدّك تنزل لعنده */}
       <div className="dec-submit">
         <button type="submit" disabled={busy || (withDisc && discBad) || discMissing}>{editing ? 'حفظ التعديل' : 'اعتماد القرار'}</button>
         {editing && <button type="button" className="ghost" disabled={busy} onClick={onCancel}>إلغاء التعديل</button>}
       </div>
-      {err && <p className="error">{err}</p>}
     </form>
   )
 }
@@ -380,7 +380,6 @@ export default function RequestDetail() {
   const [err, setErr] = useState(null)
   const [tab, setTab] = useState('req')
   const [capturing, setCapturing] = useState(false)   // نافذة QR «صوّري بالموبايل»
-  const [showEdits, setShowEdits] = useState(false)   // سجلّ تعديلات الطلب بنافذة
   const { role, isDecider, member } = useRole()
 
   const load = useCallback(() => api.request(id).then(setR).catch((e) => setErr(e.message)), [id])
@@ -391,6 +390,28 @@ export default function RequestDetail() {
   const tabsRef = useRef(null)
   const spyLock = useRef(0)   // بعد الكبسة: التمرير الناعم ما بيلوّن الأقسام اللي بيمرق عليها
   const hasR = !!r
+  const sideRef = useRef(null)
+  // اللوحة الجانبية بطول الجزء الظاهر منها بالشاشة: أوّل الصفحة بتبلّش تحت الرأس، فلو أخدت طول الشاشة كلّه
+  // بيضيع زرّ «اعتماد القرار» تحت — هيك الزرّ ظاهر دايماً والنموذج بيتمرّر جوّاها
+  useEffect(() => {
+    if (!hasR) return undefined
+    let raf = 0
+    const fit = () => {
+      raf = 0
+      const el = sideRef.current
+      if (!el) return
+      if (!window.matchMedia('(min-width: 1151px)').matches) { el.style.maxHeight = ''; return }
+      const top = Math.max(14, el.getBoundingClientRect().top)
+      el.style.maxHeight = `${Math.max(200, window.innerHeight - top - 14)}px`
+    }
+    const on = () => { if (!raf) raf = requestAnimationFrame(fit) }
+    fit()
+    // رأس الصفحة (الملخّص، التنبيهات) بيكتمل بعد التحميل فبيزيح اللوحة لتحت — منعيد القياس
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(on) : null
+    ro?.observe(document.body)
+    window.addEventListener('scroll', on, { passive: true }); window.addEventListener('resize', on)
+    return () => { ro?.disconnect(); window.removeEventListener('scroll', on); window.removeEventListener('resize', on); if (raf) cancelAnimationFrame(raf) }
+  }, [hasR])
   useEffect(() => {
     if (!hasR) return undefined
     const onScroll = () => {
@@ -582,7 +603,7 @@ export default function RequestDetail() {
     </>
   ) : decided && canDecideHere && r.decision_editable ? (
     editingDec ? (
-      <div className="rx-dec">
+      <div className="rx-dec rx-dec-form">
         <h3>تعديل القرار</h3>
         <SessionLine s={sess} />
         <DecisionForm key={`edit-${r.id}`} request={r} editing onSaved={afterSave} onCancel={() => setEditingDec(false)} />
@@ -623,7 +644,7 @@ export default function RequestDetail() {
       ) : vouchersBox}
     </>
   ) : (
-    <div className="rx-dec">
+    <div className={`rx-dec ${canDecideHere ? 'rx-dec-form' : ''}`}>
       <h3>{canDecideHere ? 'القرار' : 'بانتظار قرار المجلس'}</h3>
       {r.auto_skip_reason && <div className="warn-box">ما انعتمد تلقائياً: {r.auto_skip_reason} — فمشي لجلسة المجلس.</div>}
       {canDecideHere ? (
@@ -714,26 +735,14 @@ export default function RequestDetail() {
           <div className="rx-pane rx-stack">
             {caseSections(r, fam, study).map(([k, l]) => (
               <section key={k} id={`rx-sec-${k}`} data-sec={k} className="rx-sec" aria-labelledby={`rx-sec-h-${k}`}>
-                <div className="rx-sec-top">
-                  <h3 className="rx-sec-h" id={`rx-sec-h-${k}`}>{l}</h3>
-                  {k === 'req' && r.edit_history?.length > 0 && (
-                    <button type="button" className="rx-edits-btn" onClick={() => setShowEdits(true)}
-                            title="مين عدّل الطلب وأيمتى، وشو تغيّر">✎ التعديلات <i>{r.edit_history.length}</i></button>
-                  )}
-                </div>
+                <h3 className="rx-sec-h" id={`rx-sec-h-${k}`}>{l}</h3>
                 {panes[k]}
               </section>
             ))}
           </div>
         </div>
-        <aside className="rx-side">{side}</aside>
+        <aside className="rx-side" ref={sideRef}>{side}</aside>
       </div>
-      {showEdits && (
-        <BottomSheet title="تعديلات الطلب" subtitle={`طلب ${r.id} · ${r.edit_history.length} ${r.edit_history.length === 1 ? 'تعديل' : 'تعديلات'}`}
-                     onClose={() => setShowEdits(false)}>
-          <EditHistory items={r.edit_history} />
-        </BottomSheet>
-      )}
       {capturing && <PhoneCapture requestId={r.id} onChange={() => load()} onClose={() => { setCapturing(false); load() }} />}
     </div>
   )

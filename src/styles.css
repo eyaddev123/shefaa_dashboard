@@ -7401,13 +7401,7 @@ button.fm-both.on { background: var(--primary); color: #fff; border-color: var(-
 /* جدول عريض (مساعداتنا السابقة) بيتمرّر جوّا قسمه، ما بيعرّض الصفحة كلها عالموبايل */
 .rx-sec { overflow-x: auto; }
 .rx-sec + .rx-sec { border-top: 1px solid var(--grid); margin-top: 22px; padding-top: 18px; }
-.rx-sec-h { font-size: 15px; font-weight: 800; margin: 0; color: var(--text); }
-.rx-sec-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
-/* زر صغير لسجلّ تعديلات الطلب — بدل ما يطلع السجلّ بالصفحة */
-.rx-edits-btn { background: none !important; border: 1px solid var(--grid); color: var(--text-secondary); box-shadow: none;
-  font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; min-height: 0; display: inline-flex; gap: 6px; align-items: center; }
-.rx-edits-btn:hover { color: var(--primary); border-color: var(--primary); }
-.rx-edits-btn i { font-style: normal; font-size: 11px; background: var(--grid); border-radius: 999px; padding: 0 7px; }
+.rx-sec-h { font-size: 15px; font-weight: 800; margin: 0 0 12px; color: var(--text); }
 @media (max-width: 1023px) {
   .rx-tabs { top: calc(54px + max(10px, env(safe-area-inset-top))); }
   .rx-sec { scroll-margin-top: calc(112px + env(safe-area-inset-top)); }
@@ -7820,6 +7814,17 @@ button.sb-item.cur { background: var(--primary-soft); }
 .sb-done-all { color: var(--status-good); font-weight: 700; background: var(--status-good-bg); border-radius: 10px; padding: 8px; }
 .sb-done-edit { font-size: 12px; color: var(--muted); }
 .dec-submit { display: flex; gap: 8px; } .dec-submit button[type='submit'] { flex: 1; }
+/* لوحة القرار على الشاشة العريضة: العنوان وسطر الجلسة ثابتين، النموذج وحده بيتمرّر جوّا اللوحة،
+   وزرّ «اعتماد القرار» لازق بأسفلها — ما بتتحرّك اللوحة كلها وما بدّك تنزل لعند الزرّ */
+@media (min-width: 1151px) {
+  .rx-side:has(.rx-dec-form) { overflow: hidden; }
+  .rx-dec-form { min-height: 0; overflow: hidden; padding-bottom: 0; }
+  .rx-dec-form > .rx-form { min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    margin: 0 -16px; padding: 2px 16px 0; scrollbar-width: thin; }
+}
+.rx-dec-form .dec-submit { position: sticky; bottom: 0; z-index: 2; background: var(--surface-1);
+  margin-top: 2px; padding: 10px 0 14px; border-top: 1px solid var(--grid); }
+.rx-dec-form .rx-form > .error { margin: 0; }
 .bs-idle { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .bs-idle h3 { margin: 0 0 4px; }
 @media (max-width: 760px) {
@@ -8137,6 +8142,10 @@ a.rq-row:hover { background: var(--primary-soft); border-bottom-color: transpare
 a.rq-row:hover .rq-go { color: var(--primary); translate: -3px 0; }
 a.rq-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .rq-row-head { padding-top: 4px; padding-bottom: 8px; font-size: 11.5px; font-weight: 700; color: var(--muted); border-bottom-color: var(--grid); }
+/* زر تعديلات الطلب بالقائمة (board-open: السجلّ من هون، مش من صفحة الطلب) */
+.rq-edits { background: none !important; border: 1px solid var(--grid); color: var(--text-secondary); box-shadow: none; min-height: 0;
+  font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; margin-top: 4px; width: fit-content; cursor: pointer; }
+.rq-edits:hover { color: var(--primary); border-color: var(--primary); }
 .rq-c-no b { font-size: 15px; font-weight: 800; color: var(--text-primary); }
 .rq-c-fam b { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .rq-desc { font-size: 13.5px; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

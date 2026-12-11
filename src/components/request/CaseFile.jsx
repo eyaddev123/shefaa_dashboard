@@ -213,7 +213,7 @@ export function RequestPane({ r, fam, canUpload, onUpload, onPhoneCapture, onDel
 }
 
 // ─── سجلّ تصحيحات الطلب: مين عدّل أيمتى، قبل وبعد، وليش ───
-// ما بيطلع بالصفحة (board-open: «ما بيهم كتير») — زر «التعديلات» جنب عنوان قسم الطلب بيفتحه بنافذة
+// ما بيطلع بصفحة الطلب (board-open: «ما بيهم كتير… ما يطلع بالطلب تبع المجلس») — زرّ «✎» بقائمة الطلبات وبحثها بيفتحه بنافذة
 const EDIT_ACTIONS = { edit: 'عدّلت الطلب', cancel: 'ألغت الطلب', delete_attachment: 'مسحت مرفق' }
 export function EditHistory({ items }) {
   if (!items?.length) return null
