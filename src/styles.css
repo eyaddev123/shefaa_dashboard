@@ -8496,3 +8496,7 @@ button.fd-chip small { font-size: 11px; color: var(--muted); font-weight: 500; }
 }
 /* «ترك المدرسة»: أزرار الصفوف بتلتفّ (12-11) */
 .md-grades { flex-wrap: wrap; }
+/* الدراسة: السكن قراءة بس (من نافذة الفرد) + «في بنت بتساعد؟» (12-11) */
+.ff-sep-ro { font-size: 13px; color: var(--text-secondary); }
+.ff-more-d { margin-top: 10px; }
+.ff-pick-d { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

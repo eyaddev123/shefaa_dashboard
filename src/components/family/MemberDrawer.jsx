@@ -197,7 +197,8 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
     // ما حدا لمس المفاتيح وما في اقتراح من العمر ⇒ منترك الشغل فاضي (مو «ما بيشتغل» من عنّا)
     if (statusTouched || (guessOn && !dead && guessFlags(age))) out = applyFlags(out, shown)
     if (minor) out.marital_status = 'single'
-    if (!isChild || m.marital_status !== 'married') out.lives_separately = false
+    // السكن بينكتب هون بس (مش بالدراسة، 12-11): لكلّ ابن/بنت 15+ — العازب غالباً مع أهله فالافتراضي «معهم»
+    if (!isChild || minor) out.lives_separately = false
     if (!out.has_chronic) { out.chronic_notes = ''; out.medication_cost = '' }
     if (!out.has_disability) out.disability_notes = ''
     if (!out.is_deceased) out.death_cause = ''
@@ -340,11 +341,11 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
                 <div className="field"><label htmlFor={id('dc')}>عدد البنات</label><input id={id('dc')} value={m.daughters_count ?? ''} onChange={inp('daughters_count')} inputMode="numeric" dir="ltr" /></div>
               </div>
             )}
-            {isChild && m.marital_status === 'married' && !dead && (
+            {isChild && !minor && !dead && (
               <label className="md-toggle">
                 <input type="checkbox" checked={!!m.lives_separately} onChange={(e) => set('lives_separately', e.target.checked)} />
                 <span className="md-sw" aria-hidden="true" />
-                {fem(m.relation, 'ساكن لحاله', 'ساكنة لحالها')} — {fem(m.relation, 'أجره', 'أجرها')} ما بينحسب على البيت
+                {fem(m.relation, 'ساكن لحاله', 'ساكنة لحالها')} (مو مع أهله) — {fem(m.relation, 'أجره', 'أجرها')} ما بينحسب على البيت
               </label>
             )}
             {/* متوفى: مفتاح لحاله — وكل التفاصيل (المواليد، الشغل، الصحة) بتضل تنكتب */}
