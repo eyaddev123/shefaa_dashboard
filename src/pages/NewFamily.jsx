@@ -4,7 +4,7 @@ import { api, todayLocal, mobileError, cleanMobile } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import useDraft, { fmtDraftTime } from '../useDraft.js'
 import { memberPayload } from '../components/family/MemberFields.jsx'
-import MemberDrawer, { MemberCard, DeadMembers, relationChoices } from '../components/family/MemberDrawer.jsx'
+import MemberDrawer, { MemberCard, relationChoices } from '../components/family/MemberDrawer.jsx'
 import { SimilarCard } from '../components/family/FamilyAside.jsx'
 import Combobox from '../components/Combobox.jsx'
 import { CHILD_RELATIONS, ageOf, firstName, isWife, nextWife, renumberWives, FATHER_STATUS, joinName, guessFirst, splitHeadName } from '../family-file.js'
@@ -323,7 +323,7 @@ export default function NewFamily() {
               <button type="button" onClick={() => setDrawer({ relation: 'son', n: 0 })}>+ إضافة فرد</button>
             </div>
             <div className="mc-grid">
-              {members.map((m, i) => (m.is_deceased ? null :
+              {members.map((m, i) => (
                 <MemberCard key={m.key} m={effective(m)} empty={!m.name.trim()}
                   error={err && err.index === i ? err.message : null}
                   onClick={() => setDrawer({ key: m.key })} />
@@ -332,8 +332,6 @@ export default function NewFamily() {
                 <span className="mc-add-t">+ إضافة فرد</span><span className="mc-add-s">ابن، ابنة، زوجة، أب، أم…</span>
               </button>
             </div>
-            <DeadMembers items={members.filter((m) => m.is_deceased).map((m) => ({ key: m.key, m: effective(m), onClick: () => setDrawer({ key: m.key }) }))} />
-            {err && members[err.index]?.is_deceased && <div className="ff-row-error" role="alert">{members[err.index].name}: {err.message}</div>}
             {drawer && (() => {
               const cur = drawer.key ? members.find((x) => x.key === drawer.key) : null
               const idx = cur ? members.indexOf(cur) : -1

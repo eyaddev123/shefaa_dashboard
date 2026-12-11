@@ -3,7 +3,7 @@ import { useDialogs } from '../dialogs.jsx'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, RELATIONS, STATUSES, MARITAL_STATUS, fmtDate, fmtDateTime, fmtMoney, todayLocal, cleanMobile } from '../api.js'
 import { memberPayload } from '../components/family/MemberFields.jsx'
-import MemberDrawer, { MemberCard, DeadMembers, relationChoices, WIFE_ORDERS } from '../components/family/MemberDrawer.jsx'
+import MemberDrawer, { MemberCard, relationChoices, WIFE_ORDERS } from '../components/family/MemberDrawer.jsx'
 import { AssetsTables } from '../components/family/StudyAssets.jsx'
 import ArchiveIssues from '../components/family/ArchiveIssues.jsx'
 import FamilyDocuments from '../components/family/FamilyDocuments.jsx'
@@ -607,8 +607,8 @@ export default function FamilyDetail() {
       {tab === 'members' && <>
         <p className="fx-line">{`${alive.length} ${alive.length >= 3 && alive.length <= 10 ? 'أفراد' : 'فرد'} · ${home} بالبيت · ${earners} ${earners === 1 ? 'شغّال' : 'شغّالين'}`}{canEdit && ' — كبسي على الفرد لتعدّليه'}</p>
         <div className="mc-grid">
-          {/* رب الأسرة ⇐ الزوجات ⇐ الشباب ⇐ البنات ⇐ الباقي (12-11)؛ المتوفون تحت بسطور */}
-          {sortMembers(h.members).filter((m) => !m.is_deceased).map((m) => (
+          {/* رب الأسرة ⇐ الزوجات ⇐ الشباب ⇐ البنات ⇐ الباقي (12-11)، والمتوفون آخر شي */}
+          {sortMembers(h.members).sort((a, b) => Number(!!a.is_deceased) - Number(!!b.is_deceased)).map((m) => (
             <MemberCard key={m.id} m={m} onClick={() => (canEdit ? openMember(String(m.id)) : navigate(`/persons/${m.id}`))} />
           ))}
           {canEdit && (
@@ -617,8 +617,6 @@ export default function FamilyDetail() {
             </button>
           )}
         </div>
-        <DeadMembers items={sortMembers(h.members).filter((m) => m.is_deceased).map((m) => ({
-          key: m.id, m, onClick: () => (canEdit ? openMember(String(m.id)) : navigate(`/persons/${m.id}`)) }))} />
         {adding && <AddMember familyId={id} family={h} members={h.members}
           onCreated={() => load().then(() => {})} onClose={() => setAdding(false)} />}
         {canEdit && editingId && (() => {
