@@ -16,7 +16,17 @@ export const RESOURCE_KINDS = { charity: 'جمعية', person: 'شخص' }
 // ═══ الصحة والدراسة ووضع الأب (case-details) ═══
 // الدراسة: none = ما بيدرس، graduated = متخرّج، والباقي = بيدرس هلّق
 export const EDUCATION_LEVELS = { none: 'ما بيدرس', primary: 'ابتدائي', middle: 'إعدادي', secondary: 'ثانوي',
-  institute: 'معهد', university: 'جامعة', graduated: 'متخرّج' }
+  institute: 'معهد', university: 'جامعة', graduated: 'متخرّج', left: 'ترك المدرسة' }
+// «ترك المدرسة»: لوين وصل — بينحفظ نصّ بـ education_notes (12-11)
+export const LEFT_GRADES = [['الصف الأول', '1'], ['الصف الثاني', '2'], ['الصف الثالث', '3'], ['الصف الرابع', '4'], ['الصف الخامس', '5'],
+  ['الصف السادس', '6'], ['الصف السابع', '7'], ['الصف الثامن', '8'], ['الصف التاسع', '9'], ['الصف العاشر', 'عاشر'],
+  ['الصف الحادي عشر', 'حادي عشر'], ['البكالوريا', 'بكالوريا'], ['الجامعة أو المعهد', 'جامعة/معهد']]
+// «ترك المدرسة بالصف السابع» · «ترك الدراسة بالجامعة أو المعهد»
+export const leftText = (m) => {
+  const f = isFemale(m.relation), g = m.education_notes
+  if (g === 'الجامعة أو المعهد') return `${f ? 'تركت' : 'ترك'} الدراسة بالجامعة أو المعهد`
+  return `${f ? 'تركت' : 'ترك'} المدرسة${g ? ` ب${g}` : ''}`
+}
 export const STUDYING_LEVELS = new Set(['primary', 'middle', 'secondary', 'institute', 'university'])
 export const isStudying = (m) => STUDYING_LEVELS.has(m?.education_level)
 // «جامعة — هندسة سنة تانية» · «متخرّج — معهد تمريض» · null

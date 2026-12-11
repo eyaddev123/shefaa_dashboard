@@ -8494,3 +8494,5 @@ button.fd-chip small { font-size: 11px; color: var(--muted); font-weight: 500; }
   .fx-actions { width: 100%; }
   .fx-actions > * { flex: 1; }
 }
+/* «ترك المدرسة»: أزرار الصفوف بتلتفّ (12-11) */
+.md-grades { flex-wrap: wrap; }

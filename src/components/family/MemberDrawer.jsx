@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { RELATIONS } from '../../api.js'
 import Combobox from '../Combobox.jsx'
 import { ageOf, CHILD_RELATIONS, MINOR_AGE, WITH_CHILDREN, isFemale, isWife, nextWife, firstName,
-  NOT_WORKING_REASONS, EDUCATION_LEVELS, STUDYING_LEVELS, fmtAmount, educationText, joinName, splitHeadName } from '../../family-file.js'
+  NOT_WORKING_REASONS, EDUCATION_LEVELS, STUDYING_LEVELS, fmtAmount, educationText, joinName, splitHeadName, LEFT_GRADES, leftText, isStudying } from '../../family-file.js'
 
 // ═══ نافذة الفرد الجانبية (members-drawer، 2026-12-05) ═══
 // فرد واحد بالمرّة، بثلاث أقسام: مين هو؟ · شو وضعه هلّق؟ · الصحة — والخانات بتطلع بس لما تلزم.
@@ -47,7 +47,7 @@ export function applyFlags(m, f) {
   if (f.work) { out.employment_status = 'working'; out.not_working_reason = ''; out.previous_occupation = '' }
   else { out.occupation = ''; out.monthly_wage = ''; out.workplace = '' }
   if (!f.study && STUDYING_LEVELS.has(out.education_level)) out.education_level = 'none'
-  if (!f.study) out.education_notes = out.education_level === 'graduated' ? out.education_notes : ''
+  if (!f.study) out.education_notes = ['graduated', 'left'].includes(out.education_level) ? out.education_notes : ''
   if (!f.work) {
     if (f.study) Object.assign(out, { employment_status: 'not_working', not_working_reason: STUDY_REASON, previous_occupation: '', pension_amount: '' })
     else if (isSmall(m, f)) Object.assign(out, { employment_status: null, not_working_reason: '', previous_occupation: '', pension_amount: '', education_level: 'none' })
@@ -78,7 +78,8 @@ export function memberSummary(m) {
   return bits.filter(Boolean).join(' · ')
 }
 export function memberWork(m) {
-  const grad = m.education_level === 'graduated' ? [fem(m.relation, 'متخرّج', 'متخرّجة'), m.education_notes].filter(Boolean).join(' ') : ''
+  const grad = m.education_level === 'graduated' ? [fem(m.relation, 'متخرّج', 'متخرّجة'), m.education_notes].filter(Boolean).join(' ')
+    : m.education_level === 'left' && !isStudying(m) ? leftText(m) : ''
   return [workLine(m), grad].filter(Boolean).join(' · ')
 }
 // التقاعد: للعايش «تقاعد X»؛ للمتوفى «تقاعده للعيلة X» — أهله بيضلّوا ياخدوه وبينحسب بالدخل (12-11)
@@ -428,11 +429,24 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
                 <div className="field md-field">
                   <span className="ff-lbl">الدراسة <span className="md-muted">(اختياري)</span></span>
                   <div className="md-seg md-seg-sm">
-                    {['none', 'graduated'].map((k) => (
+                    {['none', 'left', 'graduated'].map((k) => (
                       <button key={k} type="button" aria-pressed={m.education_level === k} className={m.education_level === k ? 'on' : ''}
-                        onClick={() => set('education_level', m.education_level === k ? '' : k)}>{k === 'none' ? fem(m.relation, 'ما درس', 'ما درست') : fem(m.relation, 'متخرّج', 'متخرّجة')}</button>
+                        onClick={() => setM((x) => ({ ...x, education_level: x.education_level === k ? '' : k, ...(k === 'left' || x.education_level === 'left' ? { education_notes: '' } : {}) }))}>
+                        {k === 'none' ? fem(m.relation, 'ما درس', 'ما درست') : k === 'left' ? fem(m.relation, 'ترك المدرسة', 'تركت المدرسة') : fem(m.relation, 'متخرّج', 'متخرّجة')}</button>
                     ))}
                   </div>
+                  {/* ترك المدرسة: لوين وصل (12-11) */}
+                  {m.education_level === 'left' && (
+                    <div className="field md-field">
+                      <span className="ff-lbl">لوين {fem(m.relation, 'وصل', 'وصلت')}؟</span>
+                      <div className="md-seg md-seg-sm md-grades" role="radiogroup" aria-label="لوين وصل">
+                        {LEFT_GRADES.map(([v, l]) => (
+                          <button key={v} type="button" role="radio" aria-checked={m.education_notes === v} className={m.education_notes === v ? 'on' : ''}
+                            onClick={() => set('education_notes', m.education_notes === v ? '' : v)}>{l}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {m.education_level === 'graduated' && (
                     <div className="md-row md-r-grad">
                       <div className="field">
