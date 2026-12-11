@@ -20,13 +20,14 @@ const decisionText = (r) => {
 function IdleCard({ data, selfId, onStarted }) {
   const [open, setOpen] = useState(false)
   const total = data.pending.reduce((a, p) => a + (Number(p.expected_cost) || 0), 0)
+  const noCostN = data.pending.filter((p) => !(Number(p.expected_cost) > 0)).length
   return (
     <div className="card highlight bs-idle">
       <div>
         <h3>ما في جلسة منعقدة هلّق</h3>
         <p className="bs-meta">
           {data.pending.length > 0
-            ? <>بانتظار قرار المجلس: <b>{data.pending.length}</b> {data.pending.length === 1 ? 'طلب' : 'طلبات'} · مجموع كلفتها <b>{fmtMoney(total)}</b></>
+            ? <>بانتظار قرار المجلس: <b>{data.pending.length}</b> {data.pending.length === 1 ? 'طلب' : 'طلبات'} · مجموع كلفتها <b>{fmtMoney(total)}</b>{noCostN > 0 && <> · <span className="badge warn">{noCostN} بلا كلفة</span></>}</>
             : 'ما في طلبات بانتظار قرار.'}
         </p>
       </div>
@@ -101,7 +102,7 @@ function CurrentSession({ data, canDecide, selfId, onChanged }) {
                   <td className="num">طلب {r.id}</td>
                   <td>{r.beneficiaries || r.head_name}</td>
                   <td>{AID_TYPES[r.aid_type]}</td>
-                  <td className="num">{r.expected_cost != null ? fmtMoney(r.expected_cost) : '—'}</td>
+                  <td className="num">{Number(r.expected_cost) > 0 ? fmtMoney(r.expected_cost) : <span className="badge warn">بلا كلفة</span>}</td>
                   <td>{fmtDate(r.requested_at)}</td>
                 </tr>
               ))}

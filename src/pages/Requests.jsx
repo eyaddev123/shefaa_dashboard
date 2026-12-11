@@ -289,7 +289,9 @@ export default function Requests() {
                   {toRefer && <small className="rq-act-note">بانتظار التوجيه</small>}
                 </span>
                 <span className="rq-c-cost" role="cell">
-                  {cost ? <b className="num">{fmtMoney(cost)}</b> : <span className="rq-none">—</span>}
+                  {cost ? <b className="num">{fmtMoney(cost)}</b>
+                    : ['submitted', 'under_review'].includes(r.status) ? <span className="badge warn">بلا كلفة</span>
+                    : <span className="rq-none">—</span>}
                   {paid && <small className="rq-paid">صُرف <span className="num">{fmtMoney(paid)}</span></small>}
                 </span>
                 <span className="rq-c-st" role="cell">

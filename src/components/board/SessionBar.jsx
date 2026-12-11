@@ -272,7 +272,7 @@ export default function SessionBar({ data, requestId, selfId, canDecide, ending,
             {agenda.map((a, k) => (
               <button key={a.id} type="button" role="menuitem" className={`sb-item ${k === i ? 'cur' : ''}`} onClick={() => { setListOpen(false); go(a.id) }}>
                 <span className={`sb-dot ${a.decided ? toneOf(a.decision_type) : ''}`}>{a.decided ? markOf(a.decision_type) : k + 1}</span>
-                <span className="sb-item-tx"><b>{agendaName(a)}</b><small>{AID_TYPES[a.aid_type]}{a.expected_cost != null && ` · ${fmtMoney(a.expected_cost)}`}</small></span>
+                <span className="sb-item-tx"><b>{agendaName(a)}</b><small>{AID_TYPES[a.aid_type]}{Number(a.expected_cost) > 0 ? ` · ${fmtMoney(a.expected_cost)}` : <> · <span className="badge warn">بلا كلفة</span></>}</small></span>
                 {a.decided && <span className={`badge ${toneOf(a.decision_type) === 'neu' ? '' : toneOf(a.decision_type)}`}>{decisionShort(a)}</span>}
               </button>
             ))}

@@ -63,7 +63,10 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
   useEffect(() => { api.treasury().then(setTreasury).catch(() => {}) }, [])
 
   const type = form.decision_type
-  const cost = Number(request.expected_cost) || 0
+  // الطلب وصل بلا كلفة (الموظفة ما عرفتها) ⇒ العضو بيكتبها هون وبتنحفظ مع القرار
+  const noCost = !(Number(request.expected_cost) > 0)
+  const [costIn, setCostIn] = useState('')
+  const cost = noCost ? Number(costIn) || 0 : Number(request.expected_cost)
   const disc = Number(discount) || 0
   const discBad = disc > 0 && (!cost || disc > cost)
   const pays = ['full_approval', 'percentage', 'fixed_amount'].includes(type)
@@ -96,6 +99,7 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
         decision_value: needsValue && form.decision_value ? Number(form.decision_value) : null,
         provider_discount: disc > 0 ? disc : null,
         percentage_basis: effBasis,
+        ...(noCost && Number(costIn) > 0 ? { expected_cost: Number(costIn) } : {}),
         ...(standingAllowed && standing.on ? {
           grant_standing_approval: true,
           standing_per_request_cap: Number(standing.cap),
@@ -121,6 +125,15 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
 
       {/* الخيارات فوق والزرّ تحت ثابتين؛ يلّي بيتمرّر هو هالجسم بس */}
       <div className="rx-form-body">
+      {noCost && withDisc && (
+        <div className="rx-row dec-cost">
+          <div className="field">
+            <label htmlFor="dec-cost">كلفة الطلب <span className="badge warn">الطلب وصل بلا كلفة</span></label>
+            <input id="dec-cost" type="number" min="0" step="any" inputMode="numeric" value={costIn}
+                   onChange={(e) => setCostIn(e.target.value)} placeholder="الكلفة الكاملة من ورقة المشفى" />
+          </div>
+        </div>
+      )}
       {needsValue && (
         <div className="rx-row">
           <div className="field">
@@ -163,8 +176,8 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
           {treasury && <span className="cs-note">المتاح بالخزينة {fmtMoney(treasury.available)}</span>}
         </div>
       )}
-      {pays && !cost && <div className="disc-msg muted">الطلب بلا كلفة — ما فينا نحسب حصّة الجمعية والمريض.</div>}
-      {discOnly && !cost && <div className="warn-box">⚠️ الطلب بلا كلفة — «حسم فقط» بدّه الكلفة الكاملة لينحسب الحسم منها. الموظفة بتضيفها من «تعديل الطلب».</div>}
+      {pays && !cost && <div className="disc-msg muted">اكتبوا كلفة الطلب فوق لتنحسب حصّة الجمعية والمريض.</div>}
+      {discOnly && !cost && <div className="warn-box">⚠️ «حسم فقط» بدّه الكلفة الكاملة لينحسب الحسم منها — اكتبوها فوق.</div>}
       {discSwallows && (
         <div className="warn-box">
           ⚠️ حسم الجمعية لحاله ({fmtMoney(disc)}) أكبر من {pctTxt} من الكلفة ({fmtMoney(share)}) ⇐ الجمعية ما بتدفع شي،
