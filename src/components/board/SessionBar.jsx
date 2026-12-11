@@ -22,13 +22,13 @@ export const committedOf = (d) => (PAYS.includes(d.decision_type)
   ? committedFromDecision(d.decision_type, d.decision_value, d.expected_cost, d.provider_discount, d.percentage_basis || 'full') : 0)
 export const agendaName = (a) => a.beneficiaries || a.head_name
 
-// جدول أعمال الجلسة: اللي انأخذ قراره فيها + اللي لسّا بانتظار — بترتيب التقديم، فالدوائر ما بتتحرّك
+// جدول أعمال الجلسة: اللي انأخذ قراره فيها + اللي لسّا بانتظار — الأحدث تقديماً أوّلاً (12-11: بكل النظام)، فالدوائر ما بتتحرّك
 export function sessionAgenda(data) {
   if (!data) return []
   const decided = (data.current?.decisions || []).map((d) => ({ ...d, decided: true }))
   const pending = (data.pending || []).map((p) => ({ ...p, decided: false }))
   return [...decided, ...pending].sort((a, b) =>
-    (new Date(a.requested_at) - new Date(b.requested_at)) || (Number(a.id) - Number(b.id)))
+    (new Date(b.requested_at) - new Date(a.requested_at)) || (Number(b.id) - Number(a.id)))
 }
 // أوّل طلب بلا قرار بعد هالطلب (ولفّة للأوّل)
 export function nextUndecided(agenda, id) {

@@ -458,7 +458,8 @@ export function AssetsPane({ fam, study }) {
 // ═══ تبويب مساعداتنا السابقة ═══
 export function HistoryPane({ r, fam }) {
   const others = r.family_requests.filter((q) => String(q.id) !== String(r.id))
-    .sort((a, b) => b.request_no - a.request_no)
+    // الأحدث أوّلاً (12-11) — بتاريخ التقديم، مش برقم الطلب (العيلة المدموجة أرقامها بتتلخبط)
+    .sort((a, b) => String(b.requested_ymd).localeCompare(String(a.requested_ymd)) || Number(b.id) - Number(a.id))
   const byId = new Map((fam?.members || r.family_members).map((m) => [String(m.id), m.name]))
   if (others.length === 0) return <p className="empty">هاد أول طلب لهالعيلة.</p>
   const dec = (q) => !q.decision_type ? '—'
