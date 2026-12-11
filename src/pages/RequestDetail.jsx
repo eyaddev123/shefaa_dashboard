@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, PARTY_KINDS, PAYMENT_METHODS, REFERABLE_DECISIONS, STATUSES, committedFromDecision, costSplit, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
@@ -7,7 +7,7 @@ import { canReferRequest } from '../permissions.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
 import ReferralLetter, { printLetter } from '../components/ReferralLetter.jsx'
-import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
+import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, caseSections, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
 import { aidDecisionMessage } from '../aid-messages.js'
 import DiscountInput from '../components/DiscountInput.jsx'
 import PhoneCapture from '../components/PhoneCapture.jsx'
@@ -131,8 +131,8 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
       {withDisc && (
         <div className="dec-disc">
           <DiscountInput id="dec-disc" cost={cost} value={discount} onChange={setDiscount} compact
-            hint={!cost ? null : discOnly ? 'قدّيش الطبيب رح يحسم؟ الجمعية ما بتدفع شي — بس بتوجّه المريض بكتاب فيه الحسم.'
-              : 'إذا الطبيب حسم شي للجمعية وما كان مكتوب، ضيفه هون.'} />
+            hint={!cost ? null : discOnly ? 'قدّيش حسم الجمعية؟ (من الطبيب أو المركز أو المشفى) الجمعية ما بتدفع شي — بس بتوجّه المريض بكتاب فيه الحسم.'
+              : 'إذا الجهة (طبيب، مركز، مشفى…) حسمت شي للجمعية وما كان مكتوب، ضيفه هون.'} />
           {request.provider_discount != null && disc !== Number(request.provider_discount) && (
             <div className="disc-msg muted">الموظفة كانت كاتبة {fmtMoney(request.provider_discount)} — تعديلك بينسجّل باسمك.</div>
           )}
@@ -164,7 +164,7 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
       {discOnly && !cost && <div className="warn-box">⚠️ الطلب بلا كلفة — «حسم فقط» بدّه الكلفة الكاملة لينحسب الحسم منها. الموظفة بتضيفها من «تعديل الطلب».</div>}
       {discSwallows && (
         <div className="warn-box">
-          ⚠️ حسم الطبيب لحاله ({fmtMoney(disc)}) أكبر من {pctTxt} من الكلفة ({fmtMoney(share)}) ⇐ الجمعية ما بتدفع شي،
+          ⚠️ حسم الجمعية لحاله ({fmtMoney(disc)}) أكبر من {pctTxt} من الكلفة ({fmtMoney(share)}) ⇐ الجمعية ما بتدفع شي،
           والمريض بيدفع {fmtMoney(cost - disc)}. إذا بدكم الجمعية تساعد، اختاروا «من المبلغ بعد الحسم» أو نسبة أعلى.
         </div>
       )}
@@ -366,7 +366,7 @@ function DecisionMeta({ r }) {
     <div className="dec-meta">
       <div>{r.session_no ? <>جلسة رقم <b>{r.session_no}</b></> : 'جلسة —'} · {fmtDate(r.board_session_held_on || r.decided_at)}</div>
       {att && <div>الحاضرون ({att.length}): {att.map((a) => a.name).join('، ')}</div>}
-      {r.decided_by_name && <div>أدخله: {r.decided_by_name}{r.decided_as_deputy ? ' (نائب)' : ''}</div>}
+      {r.decided_by_name && <div>أدخله: {r.decided_by_name}</div>}
     </div>
   )
 }
@@ -382,8 +382,45 @@ export default function RequestDetail() {
   const { role, isDecider, member } = useRole()
 
   const load = useCallback(() => api.request(id).then(setR).catch((e) => setErr(e.message)), [id])
-  // طلب جديد (التالي/السابق) ⇒ من أوّل تبويب
+  // طلب جديد (التالي/السابق) ⇒ من أوّل قسم
   useEffect(() => { setErr(null); setTab('req'); load() }, [load])
+
+  // الأقسام تحت بعضها والشريط ثابت فوق: القسم اللي وصلنا له بيتلوّن بالشريط (متل الكبسة عليه)
+  const tabsRef = useRef(null)
+  const spyLock = useRef(0)   // بعد الكبسة: التمرير الناعم ما بيلوّن الأقسام اللي بيمرق عليها
+  const hasR = !!r
+  useEffect(() => {
+    if (!hasR) return undefined
+    const onScroll = () => {
+      if (Date.now() < spyLock.current || !tabsRef.current) return
+      const secs = [...document.querySelectorAll('.rx-sec')]
+      if (!secs.length) return
+      // القسم بيصير «الحالي» لمّا يوصل راسه لخمس الشاشة تحت الشريط
+      const line = tabsRef.current.getBoundingClientRect().bottom + Math.min(120, window.innerHeight * 0.2)
+      let cur = secs[0].dataset.sec
+      for (const s of secs) if (s.getBoundingClientRect().top <= line) cur = s.dataset.sec
+      // آخر الصفحة: آخر قسم (قصير ما بيوصل للخط)
+      if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4)
+        cur = secs[secs.length - 1].dataset.sec
+      setTab((t) => (t === cur ? t : cur))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll) }
+  }, [hasR])
+  // عالموبايل الشريط أعرض من الشاشة: القسم الملوّن بيضل ظاهر بالشريط
+  useEffect(() => {
+    const nav = tabsRef.current, b = nav?.querySelector('.rx-tab.on')
+    if (!nav || !b) return
+    const nr = nav.getBoundingClientRect(), br = b.getBoundingClientRect()
+    if (br.left < nr.left) nav.scrollLeft -= nr.left - br.left + 12
+    else if (br.right > nr.right) nav.scrollLeft += br.right - nr.right + 12
+  }, [tab])
+  const pickSection = (k) => {
+    spyLock.current = Date.now() + 900
+    setTab(k)
+    document.getElementById(`rx-sec-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   // ملف العيلة + أحدث دراسة كاملة (السكن والمدخّنين ومساعدة الساكنين لحالهم)
   // الطلب المقرَّر بلقطة: وضع العيلة يوم القرار، مش اليوم (case-details)
@@ -492,7 +529,7 @@ export default function RequestDetail() {
   ]
 
   const ready = famReady
-  const pane = {
+  const panes = {
     req: <RequestPane r={r} fam={fam} canUpload={role === 'officer' && !cancelled} onUpload={uploadFile}
       onPhoneCapture={() => setCapturing(true)} onDeleteAttachment={canFix ? deleteAttachment : null}
       lockNote={role === 'officer' && !archived ? r.edit_lock : null} />,
@@ -500,10 +537,10 @@ export default function RequestDetail() {
     study: <StudyPane fam={ready ? fam : null} study={study} asOf={asOfYmd(r)} />,
     assets: <AssetsPane fam={ready ? fam : null} study={study} />,
     hist: <HistoryPane r={r} fam={fam} />,
-  }[tab]
+  }
 
   const isBoard = role === 'board' && !!member
-  // القرار: المدير أو النائب، بجلسة مفتوحة اليوم وهو من حاضريها — نفس بوابة الخادم
+  // القرار: أيّ عضو، بجلسة مفتوحة اليوم وهو من حاضريها — نفس بوابة الخادم
   const sess = r.current_board_session
   const canDecideHere = isBoard && isDecider && !!sess && sess.is_today
     && sess.attendees.some((a) => String(a.board_member_id) === String(member.id))
@@ -601,8 +638,8 @@ export default function RequestDetail() {
       ) : (
         <p className="rx-hint">
           {sess && sess.is_today
-            ? <>الجلسة رقم {sess.session_no} مفتوحة هلّق — القرار بيدخله المدير المسؤول{r.board?.some((m) => m.is_deputy) ? ' أو نائبه' : ''}.</>
-            : 'بينطرح بجلسة المجلس الجاية، والمدير المسؤول بيدخل القرار.'}
+            ? <>الجلسة رقم {sess.session_no} مفتوحة هلّق — القرار بيدخله عضو حاضر.</>
+            : 'بينطرح بجلسة المجلس الجاية.'}
         </p>
       )}
     </div>
@@ -671,8 +708,15 @@ export default function RequestDetail() {
 
       <div className="rx-grid">
         <div className="rx-col">
-          <CaseTabs tab={tab} setTab={setTab} r={r} fam={fam} study={study} />
-          <div className="rx-pane" role="tabpanel" aria-labelledby={`rx-tab-${tab}`}>{pane}</div>
+          <CaseTabs tab={tab} onPick={pickSection} r={r} fam={fam} study={study} navRef={tabsRef} />
+          <div className="rx-pane rx-stack">
+            {caseSections(r, fam, study).map(([k, l]) => (
+              <section key={k} id={`rx-sec-${k}`} data-sec={k} className="rx-sec" aria-labelledby={`rx-sec-h-${k}`}>
+                <h3 className="rx-sec-h" id={`rx-sec-h-${k}`}>{l}</h3>
+                {panes[k]}
+              </section>
+            ))}
+          </div>
         </div>
         <aside className="rx-side">{side}</aside>
       </div>

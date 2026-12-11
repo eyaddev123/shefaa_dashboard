@@ -13,12 +13,13 @@ export const CLINIC_ROLES = ['clinic_admin', 'clinic_reception', 'doctor', SUPER
 
 // المدير المسؤول (عضو مجلس بـ is_chairman) في العيادات = المدير (اطّلاع فقط) — قرار المستخدم 2026-11-03.
 // مرآة clinicActsAsManager في الخادم؛ صلاحياته في المساعدات (القرار النهائي) على دوره board كما هي.
-// العضو العادي (والنائب) بلا دور بالعيادات: null ⇒ ولا صفحة ولا رابط منها.
+// العضو العادي بلا دور بالعيادات: null ⇒ ولا صفحة ولا رابط منها.
 export const clinicRoleOf = (user) =>
   (user?.role === 'board' ? (user.is_chairman ? MANAGER : null) : user?.role || null)
 
-// صاحب القرار بجلسة المجلس: المدير المسؤول أو النائب اللي عيّنه — مرآة isDecider بالخادم
-export const isDecider = (user) => user?.role === 'board' && !!(user.is_chairman || user.is_deputy)
+// صاحب القرار بجلسة المجلس: أيّ عضو بالمجلس (board-open 2026-12-11: لا نائب) — مرآة isDecider بالخادم.
+// الحضور شرطٌ تاني: القرار لعضو معلَّم حاضر بالجلسة.
+export const isDecider = (user) => user?.role === 'board' && user.board_member_id != null
 
 // هل هذا الدور للاطّلاع فقط؟ تُستعمل لإخفاء أزرار الإضافة/التعديل/القرار في الواجهة.
 export const isReadOnly = (role) => role === MANAGER || role === SUPER_ADMIN
@@ -27,7 +28,7 @@ export const canReadAid = (role) => AID_ROLES.includes(role)
 export const canReadClinic = (role) => CLINIC_ROLES.includes(role)
 export const canSearchAid = (role) => AID_ROLES.includes(role)
 
-// صفحة «جلسات المجلس»: المجلس كلّه (المدير والنائب يفتحون ويقرّرون، العضو يطالع)، والمشرف العام والمدير يطالعان
+// صفحة «جلسات المجلس»: المجلس كلّه (أيّ عضو بيفتح، والحاضر بيقرّر)، والمشرف العام والمدير يطالعان
 export const canSeeBoardSessions = (role) => role === 'board' || role === SUPER_ADMIN || role === MANAGER
 
 // إدارة الموظفين وأدوارهم — المشرف العام حصراً

@@ -39,8 +39,6 @@ export function RoleProvider({ children }) {
       ? { id: user.board_member_id, name: user.display_name, title: user.member_title }
       : null,
     isChairman: !!user?.is_chairman,
-    // النائب اللي عيّنه المدير المسؤول: يفتح الجلسة ويدخل القرار بغيابه (جلسات المجلس 2026-12-04)
-    isDeputy: !user?.is_chairman && !!user?.is_deputy,
     isDecider: isDecider(user),
     // الدور في صفحات العيادات: المدير المسؤول (عضو مجلس بـ is_chairman) يطالعها كالمدير —
     // مرآة طبقة الخادم على /api/clinic. صفحات المساعدات تبقى على role.

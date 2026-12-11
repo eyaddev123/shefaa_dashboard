@@ -56,7 +56,7 @@ export function AttendeePicker({ members, picked, setPicked, selfId, min }) {
                     disabled={self} onClick={() => toggle(id)}>
               <span className="bs-tick">{on ? '✓' : ''}</span>
               <span className="bs-name">{m.name}</span>
-              <span className="bs-role">{m.is_chairman ? 'المدير المسؤول' : m.is_deputy ? 'النائب' : m.title || 'عضو'}{self ? ' · إنت' : ''}</span>
+              <span className="bs-role">{m.is_chairman ? 'المدير المسؤول' : m.title || 'عضو'}{self ? ' · إنت' : ''}</span>
             </button>
           )
         })}

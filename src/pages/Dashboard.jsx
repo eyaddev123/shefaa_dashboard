@@ -284,13 +284,13 @@ function AidDashboard() {
     )
   }
 
-  // ═══ لوحة عضو المجلس / المدير المسؤول / النائب (جلسات المجلس 2026-12-04) ═══
+  // ═══ لوحة عضو المجلس / المدير المسؤول (جلسات المجلس 2026-12-04؛ board-open: أيّ عضو بيبدأ جلسة) ═══
   // ما في تصويت فردي: الكل بيشوف شو بانتظار القرار، والجلسة، والخزينة. العضو بلا عيادات.
   const s = d.currentSession
-  const decider = isChairman || d.isDeputy
+  const decider = role === 'board'
   return (
     <>
-      <h2>لوحة القيادة — {isChairman ? 'المدير المسؤول' : d.isDeputy ? 'نائب المدير المسؤول' : ROLE_LABELS[role]}</h2>
+      <h2>لوحة القيادة — {isChairman ? 'المدير المسؤول' : ROLE_LABELS[role]}</h2>
       <p className="subtitle">أهلاً {user.display_name}</p>
 
       <div className={`card highlight ${s ? 'chairman' : ''}`}>

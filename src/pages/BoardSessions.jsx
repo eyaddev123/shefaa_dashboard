@@ -3,12 +3,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, AID_TYPES, DECISION_TYPES, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import { useDialogs } from '../dialogs.jsx'
-import Combobox from '../components/Combobox.jsx'
 import { PeriodBar, readPeriod } from '../components/PeriodBar.jsx'
 import { AttendeePicker, EndSessionDialog, StartSessionDialog, sessionAgenda } from '../components/board/SessionBar.jsx'
 
 // ═══ جلسات المجلس (2026-12-04) ═══
-// المجلس بيجتمع حضورياً: المدير المسؤول (أو نائبه) بيفتح جلسة، بيعلّم مين حضر (3 على الأقل)،
+// المجلس بيجتمع حضورياً: أيّ عضو بيفتح جلسة (board-open 2026-12-11: لا نائب)، بيعلّم مين حضر (3 على الأقل)،
 // وبيدخل قرار كل طلب من صفحته. العضو بيطالع: الجلسة المفتوحة، جدول الأعمال، والجلسات السابقة.
 
 const decisionText = (r) => {
@@ -42,7 +41,7 @@ function CurrentSession({ data, canDecide, selfId, onChanged }) {
   const navigate = useNavigate()
   const s = data.current
   const [editing, setEditing] = useState(false)
-  // صاحب القرار دايماً من الحاضرين (الخادم بيضيفه لحاله) — النائب اللي كمّل جلسة فتحها المدير مثلاً
+  // صاحب القرار دايماً من الحاضرين (الخادم بيضيفه لحاله) — عضو كمّل جلسة فتحها غيره مثلاً
   const initial = () => [...new Set([...s.attendees.map((a) => String(a.board_member_id)), ...(canDecide && selfId ? [selfId] : [])])]
   const [picked, setPicked] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -137,7 +136,7 @@ function DecisionRows({ rows }) {
             <td>{r.beneficiaries || r.head_name}</td>
             <td>{AID_TYPES[r.aid_type]}</td>
             <td><span className={`badge ${r.decision_type === 'rejected' ? 'bad' : r.decision_type === 'deferred' ? 'warn' : 'good'}`}>{decisionText(r)}</span></td>
-            <td>{r.decided_by_name || '—'}{r.decided_as_deputy ? ' (نائب)' : ''}</td>
+            <td>{r.decided_by_name || '—'}</td>
           </tr>
         ))}
       </tbody>
@@ -169,44 +168,6 @@ function PastSession({ s }) {
         </td></tr>
       )}
     </>
-  )
-}
-
-// النائب: المدير المسؤول بيعيّن عضو واحد وبيشيله أيمتى بدّه. الباقي بيشوفوا مين.
-function DeputyCard({ data, isChairman, onChanged }) {
-  const dlg = useDialogs()
-  const [busy, setBusy] = useState(false)
-  const deputy = data.members.find((m) => m.is_deputy)
-  const set = async (m, on) => {
-    const ok = await dlg.confirm(on
-      ? { title: `تعيين ${m.name} نائباً؟`, confirmLabel: 'تعيين',
-          body: `${m.name} بيصير يقدر يفتح جلسة ويدخل القرار بغيابك. كل قرار بيدخله بينكتب عليه «(نائب)».${deputy && deputy.id !== m.id ? ` و${deputy.name} ما عاد نائب.` : ''} فيك تشيلها أيمتى بدّك.` }
-      : { title: `شيل النيابة عن ${m.name}؟`, confirmLabel: 'شيل النيابة', body: 'ما عاد يقدر يفتح جلسة ولا يدخل قرار.' })
-    if (!ok) return
-    setBusy(true)
-    try { await api.setDeputy(m.id, on); await onChanged() }
-    catch (e) { await dlg.alert({ title: 'ما زبط', body: e.message }) } finally { setBusy(false) }
-  }
-  const others = data.members.filter((m) => !m.is_chairman)
-  const options = [{ value: '', label: 'بلا نائب' }, ...others.map((m) => ({ value: String(m.id), label: m.name }))]
-  const pick = (v) => {
-    if (v === (deputy ? String(deputy.id) : '')) return
-    if (!v) set(deputy, false)
-    else set(others.find((m) => String(m.id) === v), true)
-  }
-  return (
-    <div className="card bs-deputy">
-      <div className="bs-deputy-line">
-        <b>النائب</b>
-        {isChairman ? (
-          <div className="bs-deputy-pick">
-            <Combobox id="bs-deputy" options={options} value={deputy ? String(deputy.id) : ''} onChange={pick}
-              placeholder="بلا نائب" search={others.length > 6} />
-          </div>
-        ) : <span>{deputy ? deputy.name : <span className="muted">ما في نائب</span>}</span>}
-        <span className="muted bs-deputy-why">{busy ? 'جارٍ الحفظ…' : 'بيفتح الجلسة وبيدخل القرار لمّا المدير المسؤول غايب'}</span>
-      </div>
-    </div>
   )
 }
 
@@ -242,7 +203,7 @@ function SessionsList({ sessions }) {
 
 export default function BoardSessions() {
   const navigate = useNavigate()
-  const { user, isChairman, isDecider } = useRole()
+  const { user, isDecider } = useRole()
   const [data, setData] = useState(null)
   const [err, setErr] = useState(null)
   const load = useCallback(() => api.boardSessions().then(setData).catch((e) => setErr(e.message)), [])
@@ -257,7 +218,7 @@ export default function BoardSessions() {
     <div className="bs-page">
       <h2>جلسات المجلس</h2>
       <p className="subtitle">
-        المجلس بيجتمع، {canDecide ? 'وإنت بتعلّم مين حضر وبتدخل القرار' : 'والمدير المسؤول (أو نائبه) بيعلّم مين حضر وبيدخل القرار'}.
+        المجلس بيجتمع، {canDecide ? 'وأيّ عضو بيبدأ الجلسة وبيعلّم مين حضر، والحاضرين بيدخلوا القرار' : 'وأعضاؤه بيبدأوا الجلسة وبيدخلوا القرار'}.
         لازم {data.min_attendees} حاضرين على الأقل.
       </p>
 
@@ -274,8 +235,6 @@ export default function BoardSessions() {
               {data.pending.length > 0 && <p className="rx-hint"><Link className="plain" to={`/requests/${data.pending[0].id}`}>افتح أوّل طلب ←</Link></p>}
             </div>
           )}
-
-      <DeputyCard data={data} isChairman={isChairman} onChanged={load} />
 
       <SessionsList sessions={data.sessions} />
     </div>

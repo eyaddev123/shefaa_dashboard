@@ -24,7 +24,7 @@ export default function DiscountInput({ id = 'disc', cost, value, onChange, hint
     <div className={`disc-input ${compact ? 'compact' : ''}`}>
       <div className="disc-row">
         <div className="field">
-          <label htmlFor={`${id}-amt`}>{compact ? 'حسم الطبيب (ل.س)' : 'حسم الطبيب للجمعية (ل.س)'}</label>
+          <label htmlFor={`${id}-amt`}>{compact ? 'حسم الجمعية (ل.س)' : 'حسم الجمعية (ل.س)'}</label>
           <input id={`${id}-amt`} type="number" min="0" value={value} placeholder="ما في حسم"
                  onChange={(e) => onChange(e.target.value)} />
         </div>

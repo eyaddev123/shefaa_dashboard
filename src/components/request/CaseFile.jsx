@@ -66,7 +66,7 @@ export function CaseGlance({ r, fam, study }) {
   return (
     <div className="rx-glance">
       <div className="rx-tile main">
-        <span>{disc > 0 ? 'الكلفة بعد حسم الطبيب' : 'الكلفة المتوقعة'}</span>
+        <span>{disc > 0 ? 'الكلفة بعد حسم الجمعية' : 'الكلفة المتوقعة'}</span>
         <b>{cost ? amt(cost - Math.min(disc, cost)) : 'غير محدّدة'}</b>
         <small>{disc > 0 && cost ? `الكاملة ${amt(cost)} · الحسم ${amt(disc)}` : cost ? AID_TYPES[r.aid_type] : 'الطلب بلا كلفة مكتوبة'}</small>
       </div>
@@ -110,25 +110,30 @@ export function CaseFlags({ r, fam, study }) {
 }
 
 // ─── التبويبات ───
-export function CaseTabs({ tab, setTab, r, fam, study }) {
+// أقسام صفحة الطلب — تحت بعضها (board-open 2026-12-11: «تطلع تحت بعضها، حافظ عالشكل، ولمّا ينزل
+// يتلوّن القسم كأني كبست عليه»). الشريط ثابت فوق، والكبسة بتنزل لقسمها.
+export function caseSections(r, fam, study) {
   const others = r.family_requests.filter((q) => String(q.id) !== String(r.id))
   const stale = !study || (monthsSince(study.study_ymd, asOfYmd(r)) ?? 0) >= STUDY_STALE_MONTHS
-  const T = [
+  return [
     ['req', 'الطلب'],
     ['people', 'الأفراد', fam?.members?.filter((m) => !m.is_deceased).length],
     ['study', 'الدراسة الاجتماعية', null, stale],
     ['assets', 'الأملاك والموارد', fam ? (fam.resources?.length || 0) + (fam.properties?.length || 0) : null],
     ['hist', 'مساعداتنا السابقة', others.length],
   ]
+}
+
+export function CaseTabs({ tab, onPick, r, fam, study, navRef }) {
   return (
-    <div className="rx-tabs" role="tablist">
-      {T.map(([k, l, n, dot]) => (
-        <button key={k} type="button" role="tab" aria-selected={tab === k} id={`rx-tab-${k}`}
-                className={`rx-tab ${tab === k ? 'on' : ''} ${dot ? 'dot' : ''}`} onClick={() => setTab(k)}>
+    <nav className="rx-tabs" aria-label="أقسام الطلب" ref={navRef}>
+      {caseSections(r, fam, study).map(([k, l, n, dot]) => (
+        <button key={k} type="button" aria-current={tab === k ? 'true' : undefined} id={`rx-tab-${k}`}
+                className={`rx-tab ${tab === k ? 'on' : ''} ${dot ? 'dot' : ''}`} onClick={() => onPick(k)}>
           {l}{n != null && <i>{n}</i>}
         </button>
       ))}
-    </div>
+    </nav>
   )
 }
 
@@ -161,7 +166,7 @@ export function RequestPane({ r, fam, canUpload, onUpload, onPhoneCapture, onDel
           <>
             <div className="rx-cells" id="disc-break">
               <div className="rx-cell"><span>الكلفة الكاملة</span><b>{amt(cost)}</b></div>
-              <div className="rx-cell doc"><span>حسم الطبيب للجمعية</span><b>{amt(disc)}</b>
+              <div className="rx-cell doc"><span>حسم الجمعية</span><b>{amt(disc)}</b>
                 <small>يعني {(Math.round((disc / cost) * 1000) / 10).toLocaleString('ar-SY-u-nu-latn')}%</small></div>
               <div className="rx-cell net"><span>بعد الحسم</span><b>{amt(cost - Math.min(disc, cost))}</b></div>
             </div>

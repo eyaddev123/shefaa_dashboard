@@ -296,7 +296,7 @@ export default function NewRequest() {
               </div>
               {/* حسم الطبيب: الكلفة فوق هي الكاملة قبل الحسم */}
               <DiscountInput id="np-disc" cost={expectedCost} value={discount} onChange={setDiscount}
-                hint="إن حسم الطبيب أو المشفى مبلغاً للجمعية فاكتبيه هنا، وإلا فاتركيه — يستطيع المجلس إضافته." />
+                hint="إن حسمت الجهة (طبيب، مركز، مشفى…) مبلغاً للجمعية فاكتبيه هنا، وإلا فاتركيه — يستطيع المجلس إضافته." />
             </div>
             <div className="nr-party">
               <div className="field">
@@ -374,7 +374,7 @@ export default function NewRequest() {
               <dd>{AID_TYPES[aidType]}</dd>
               <dt>الكلفة</dt>
               <dd className="num">{Number(expectedCost) > 0 ? fmtMoney(expectedCost) : <i>لم تُكتب</i>}</dd>
-              {Number(discount) > 0 && <><dt>حسم الطبيب</dt><dd className="num nr-minus">− {fmtMoney(discount)}</dd></>}
+              {Number(discount) > 0 && <><dt>حسم الجمعية</dt><dd className="num nr-minus">− {fmtMoney(discount)}</dd></>}
               {net != null && Number(discount) > 0 && !discountBad && <><dt>بعد الحسم</dt><dd className="num nr-net">{fmtMoney(net)}</dd></>}
               {!editing && <><dt>الأوراق</dt><dd>{draftFiles.length ? `${draftFiles.length} ${draftFiles.length === 1 ? 'ورقة' : draftFiles.length === 2 ? 'ورقتان' : 'أوراق'}` : <i>لا شيء بعد</i>}</dd></>}
             </dl>

@@ -102,7 +102,7 @@ function SidebarSearch() {
 }
 
 function Sidebar({ onNavigate }) {
-  const { user, role, clinicRole, isChairman, isDeputy, logout } = useRole()
+  const { user, role, clinicRole, isChairman, logout } = useRole()
   const aid = canReadAid(role)
   // «الأسعار» لمن لاختصاصه إجراءات وحده (has_procedures من /my-profile، كـ«+ إجراء» في شاشتي)
   const isDoctor = canSeeDoctorScreen(clinicRole)
@@ -129,7 +129,7 @@ function Sidebar({ onNavigate }) {
       <div className="user-box">
         <div className="user-name">{user.display_name}</div>
         <div className="user-role">
-          {isChairman ? 'المدير المسؤول — قرار نهائي' : isDeputy ? 'نائب المدير المسؤول' : user.member_title || ROLE_LABELS[role]}
+          {isChairman ? 'المدير المسؤول' : user.member_title || ROLE_LABELS[role]}
         </div>
         {/* الإشعارات اليوم للمخزون وحده — فتظهر لمن يتسلّمها (المشرفة، لا من يطالع) */}
         {canWriteInventory(role) && <NotificationsBell />}

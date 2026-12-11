@@ -24,7 +24,7 @@ function coverText(r) {
   const disc = Math.min(Number(r.provider_discount) || 0, Number(r.expected_cost) || 0)
   if (disc > 0 && cost && ['full_approval', 'percentage', 'fixed_amount'].includes(r.decision_type)) {
     const sp = costSplit(r.decision_type, r.decision_value, r.expected_cost, disc, r.percentage_basis)
-    return `الكلفة ${cost}، وحسم الطبيب للجمعية ${fmtMoney(disc)}، فيصبح المبلغ ${fmtMoney(sp.cost - disc)}. ` +
+    return `الكلفة ${cost}، وحسم الجمعية ${fmtMoney(disc)}، فيصبح المبلغ ${fmtMoney(sp.cost - disc)}. ` +
       (sp.patient > 0
         ? `تتحمّل الجمعية منه ${fmtMoney(sp.charity)}، ويدفع المريض ${fmtMoney(sp.patient)}.`
         : `تتحمّل الجمعية كامله ${fmtMoney(sp.charity)}.`)

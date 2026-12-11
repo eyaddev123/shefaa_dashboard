@@ -7395,6 +7395,17 @@ button.fm-both.on { background: var(--primary); color: #fff; border-color: var(-
 .rx-tab.on i { background: var(--primary-soft); color: var(--primary); }
 .rx-tab.dot::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #f0b45a; }
 .rx-pane { border: 1px solid var(--grid); border-top: none; border-radius: 0 0 14px 14px; background: var(--surface-1); padding: 16px 18px; }
+/* صفحة الطلب: الأقسام تحت بعضها، والشريط ثابت فوق (board-open) */
+.rx-tabs { position: sticky; top: 0; z-index: 6; background: var(--page); }
+.rx-sec { scroll-margin-top: 58px; min-width: 0; }
+/* جدول عريض (مساعداتنا السابقة) بيتمرّر جوّا قسمه، ما بيعرّض الصفحة كلها عالموبايل */
+.rx-sec { overflow-x: auto; }
+.rx-sec + .rx-sec { border-top: 1px solid var(--grid); margin-top: 22px; padding-top: 18px; }
+.rx-sec-h { font-size: 15px; font-weight: 800; margin: 0 0 12px; color: var(--text); }
+@media (max-width: 1023px) {
+  .rx-tabs { top: calc(54px + max(10px, env(safe-area-inset-top))); }
+  .rx-sec { scroll-margin-top: calc(112px + env(safe-area-inset-top)); }
+}
 
 .rx-desc { font-size: 15px; line-height: 1.9; white-space: pre-wrap; }
 .rx-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 18px; margin-top: 12px; }
@@ -7712,9 +7723,6 @@ button.fm-both.on { background: var(--primary); color: #fff; border-color: var(-
 .bs-agenda h4 { font-size: 14px; margin: 0 0 8px; }
 .bs-caret { color: var(--muted); font-size: 11px; }
 .bs-detail > td { background: var(--page); padding: 8px 12px 14px; }
-.bs-deputy-list { display: flex; flex-direction: column; gap: 6px; }
-.bs-deputy-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--grid); border-radius: 10px; font-size: 14px; }
-.bs-deputy-row.on { border-color: var(--status-good); }
 /* عمود القرار بصفحة الطلب */
 .bs-line { font-size: 13px; border: 1px dashed var(--status-good); border-radius: 10px; padding: 8px 10px; line-height: 1.7; }
 .bs-line-who { color: var(--text-secondary); font-size: 12.5px; }
@@ -7818,14 +7826,9 @@ button.sb-item.cur { background: var(--primary-soft); }
 }
 .sb-ask { font-size: 16px; line-height: 1.9; margin: 4px 0 14px; }
 .sb-ask b { font-size: 18px; }
-.bs-deputy { padding-block: 10px; }
-.bs-deputy-line { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 14px; }
-.bs-deputy-why { font-size: 12.5px; flex: 1; }
-.bs-deputy-line + .bs-deputy-list { margin-top: 10px; }
 .bs-list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .bs-list-head h3 { margin: 0; }
 .bs-periods { margin: 10px 0; }
-.bs-deputy-pick { min-width: 200px; }
 .dr-year { min-width: 90px; justify-content: center; cursor: default; }
 
 /* ═══ الحملات المجانية (ClinicCampaigns.jsx) ═══ */

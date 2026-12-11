@@ -32,7 +32,7 @@ export function SplitBar({ sp }) {
 export function SplitLegend() {
   return (
     <div className="cs-legend">
-      <span><i className="d" />حسم الطبيب</span>
+      <span><i className="d" />حسم الجمعية</span>
       <span><i className="c" />بتدفعه الجمعية</span>
       <span><i className="p" />بيدفعه المريض</span>
     </div>
@@ -45,13 +45,13 @@ export function splitLines(type, value, sp, basis) {
   const net = sp.cost - sp.doctor
   if (type === 'discount_only') return [
     ['الكلفة الكاملة', amt(sp.cost)],
-    ['حسم الطبيب', amt(sp.doctor)],
+    ['حسم الجمعية', amt(sp.doctor)],
     ['بتدفع الجمعية', amt(0), 'tot'],
     ['بيدفع المريض', amt(sp.patient)],
   ]
   if (type === 'percentage' && basis !== 'net' && sp.doctor > 0) return [
     [`مساعدة المريض الكلّية (${v.toLocaleString(NUM_LOCALE)}% من ${amt(sp.cost)})`, amt((sp.cost * v) / 100)],
-    ['منها حسم الطبيب', amt(sp.doctor)],
+    ['منها حسم الجمعية', amt(sp.doctor)],
     ['بتدفع الجمعية', amt(sp.charity), 'tot'],
     ['بيدفع المريض', amt(sp.patient)],
   ]
