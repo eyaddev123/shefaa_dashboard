@@ -8591,3 +8591,13 @@ button.fd-chip small { font-size: 11px; color: var(--muted); font-weight: 500; }
 :root[data-theme='dark'] .who-rel.daughter { color: #f1a2bd; }
 .who-age { font-size: 13.5px; font-weight: 800; color: var(--text-primary); }
 .rx-p-h .who { margin-top: 4px; }
+
+/* ═══ المتوفون تحت بطاقات الأفراد: سطور مش مربعات (12-11) ═══ */
+.mdl { margin-top: 16px; border-top: 1px solid var(--grid); padding-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+.mdl-h { font-size: 13px; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px; }
+.mdl-r { all: unset; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 8px;
+  border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 14px; text-align: start; }
+.mdl-r b { font-weight: 600; color: var(--text-secondary); }
+.mdl-r span { font-size: 13px; color: var(--text-secondary); }
+.mdl-r:hover { background: var(--surface-2, rgba(0,0,0,.04)); }
+.mdl-r:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }

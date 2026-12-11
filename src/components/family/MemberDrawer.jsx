@@ -4,7 +4,7 @@ import Combobox from '../Combobox.jsx'
 import { ageOf, CHILD_RELATIONS, MINOR_AGE, WITH_CHILDREN, isFemale, isWife, nextWife, firstName,
   NOT_WORKING_REASONS, EDUCATION_LEVELS, STUDYING_LEVELS, fmtAmount, educationText, joinName, splitHeadName, LEFT_GRADES, leftText, isStudying } from '../../family-file.js'
 import MoneyHint from '../MoneyHint.jsx'
-import WhoBadge from './WhoBadge.jsx'
+import WhoBadge, { relationLabel } from './WhoBadge.jsx'
 
 // ═══ نافذة الفرد الجانبية (members-drawer، 2026-12-05) ═══
 // فرد واحد بالمرّة، بثلاث أقسام: مين هو؟ · شو وضعه هلّق؟ · الصحة — والخانات بتطلع بس لما تلزم.
@@ -512,6 +512,23 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
           <button type="button" className="ghost" disabled={busy} onClick={onCancel}>إلغاء</button>
         </footer>
       </aside>
+    </div>
+  )
+}
+
+// ═══ المتوفون: سطر لكل واحد تحت البطاقات، مش مربع متل الأحياء (المستخدم 12-11: «المتوفي يظهر بمربع، مو هيك يكون») ═══
+// items: [{ key, m, onClick }] — متل «متوفون» بصفحة الطلب
+export function DeadMembers({ items }) {
+  if (!items.length) return null
+  return (
+    <div className="mdl">
+      <div className="mdl-h">متوفون</div>
+      {items.map(({ key, m, onClick }) => (
+        <button type="button" key={key} className="mdl-r" onClick={onClick}>
+          <b>{m.name?.trim() || relationLabel(m)}</b>
+          <span>{[relationLabel(m), m.birth_year && `مواليد ${m.birth_year}`, memberWork(m), m.death_cause && `الوفاة: ${m.death_cause}`].filter(Boolean).join(' · ')}</span>
+        </button>
+      ))}
     </div>
   )
 }
