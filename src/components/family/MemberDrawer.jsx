@@ -85,7 +85,8 @@ function workLine(m) {
   const parts = []
   if (f.study) parts.push([verb(['بيدرس', 'بتدرس'], ['كان يدرس', 'كانت تدرس']), educationText(m)].filter(Boolean).join(' '))
   if (f.work) parts.push([m.occupation ? (was ? `${verb([], ['كان يشتغل', 'كانت تشتغل'])} ${m.occupation}` : m.occupation) : verb(['بيشتغل', 'بتشتغل'], ['كان يشتغل', 'كانت تشتغل']),
-    !was && Number(m.monthly_wage) > 0 && fmtAmount(m.monthly_wage)].filter(Boolean).join(' · '))
+    !was && Number(m.monthly_wage) > 0 && fmtAmount(m.monthly_wage),
+    !was && Number(m.pension_amount) > 0 && `تقاعد ${fmtAmount(m.pension_amount)}`].filter(Boolean).join(' · '))
   if (parts.length) return parts.join(' · ')
   if (isSmall(m, f) && m.employment_status == null) return verb(['صغير', 'صغيرة'], ['كان صغير', 'كانت صغيرة'])
   if (m.employment_status === 'not_working')
@@ -404,8 +405,12 @@ export default function MemberDrawer({ initial, familyLabel, parents = {}, surna
                     </div>
                     <div className="field"><label htmlFor={id('prev')}>شو كان {fem(m.relation, 'يشتغل', 'تشتغل')} قبل <span className="md-muted">(اختياري)</span></label><input id={id('prev')} value={m.previous_occupation || ''} onChange={inp('previous_occupation')} maxLength={150} /></div>
                   </div>
-                  <div className="field md-field"><label htmlFor={id('pen')}>راتب تقاعدي أو معونة بالشهر <span className="md-muted">(إذا في)</span></label><input id={id('pen')} value={m.pension_amount ?? ''} onChange={inp('pension_amount')} inputMode="numeric" dir="ltr" /></div>
                 </div>)}
+              {/* التقاعد/المعونة: لـ«بيشتغل» و«ما بيشتغل» سوا — في ناس بيشتغلوا وإلهم تقاعد (قرار المستخدم 12-11)؛
+                  مش للي بيدرس بس ولا للصغير */}
+              {(shown.work || (!shown.study && !small)) && (
+                <div className="field md-field md-pen"><label htmlFor={id('pen')}>راتب تقاعدي أو معونة بالشهر <span className="md-muted">(إذا في)</span></label><input id={id('pen')} value={m.pension_amount ?? ''} onChange={inp('pension_amount')} inputMode="numeric" dir="ltr" /></div>
+              )}
               {/* مو عم يدرس: خلّص جامعة/معهد؟ */}
               {!shown.study && !small && (
                 <div className="field md-field">
