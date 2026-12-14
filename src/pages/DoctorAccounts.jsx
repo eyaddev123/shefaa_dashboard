@@ -6,6 +6,7 @@ import { fmtClock, clockTitle } from '../components/Punctuality.jsx'
 import { accountLines, partsOf, salaryPatientsOf, workedDays, procOnlyOfNote } from '../pay-parts.js'
 import { useToast } from '../action-feedback.jsx'
 import { PeriodBar, usePeriodParams, periodSearch } from '../components/PeriodBar.jsx'
+import { Modal } from '../components/inventory/shared.jsx'
 
 // ═══ حسابات الدكاترة — لشهر أو يوم أو فترة ═══
 // صفحة «تقارير الدكاترة» وتبويب «حسابات الدكاترة» في صندوق العيادات يعرضان هذا نفسه.
@@ -129,11 +130,12 @@ function Summary({ data, active }) {
   const campDays = active.reduce((s, d) => s + (d.attendance.campaignDays || 0), 0)
   const minutes = active.reduce((s, d) => s + d.attendance.minutes, 0)
   const present = active.filter((d) => workedDays(d.attendance) > 0).length
-  // «دخل الشفاء» كامل (طلب المستخدم 2026-12-14): الكشوفات + الإجراءات + خدمات العيادة، والربح منه
-  const ironShifa = data.iron?.shifa || 0
-  const revenue = data.revenue ?? t.shifa + ironShifa
-  const net = t.diff + ironShifa
+  // «الدخل» كامل (طلب المستخدم 2026-12-14): الكشوفات + الإجراءات بما دفعه المريض + خدمات العيادة بسعرها،
+  // و«وين راحت المصاري؟» يفصّل ما راح منه — والباقي صافي الربح (buildIncome بالخادم)
+  const inc = data.income
+  const net = inc ? inc.net : t.diff + (data.iron?.shifa || 0)
   const campaigns = (data.campaignCosts?.campaigns || []).filter((c) => c.patients > 0)
+  const [open, setOpen] = useState(false)
   return (
     <div className="dr-summary">
       <div className="dr-stat">
@@ -150,12 +152,12 @@ function Summary({ data, active }) {
         <span className="dr-stat-foot">ومعها {procText(t.procedures)}</span>
       </div>
       <div className="dr-stat dr-stat-income">
-        <span className="dr-stat-lbl">دخل الشفاء</span>
-        <strong className="dr-stat-val">{fmtNum(revenue)}<small> ل.س</small></strong>
+        <span className="dr-stat-lbl">الدخل</span>
+        <strong className="dr-stat-val">{fmtNum(inc?.total ?? t.shifa)}<small> ل.س</small></strong>
         <ul className="dr-income-lines">
-          <li><span>الكشوفات</span><b>{fmtNum(t.visitShifa)}</b></li>
-          <li><span>الإجراءات</span><b>{fmtNum(t.procShifa)}</b></li>
-          {ironShifa > 0 && <li className="iron-revenue"><span>خدمات العيادة</span><b>{fmtNum(ironShifa)}</b></li>}
+          <li><span>الكشوفات</span><b>{fmtNum(inc?.visits ?? t.visitShifa)}</b></li>
+          <li><span>الإجراءات</span><b>{fmtNum(inc?.procedures ?? t.procShifa)}</b></li>
+          {inc?.services > 0 && <li className="iron-revenue"><span>خدمات العيادة</span><b>{fmtNum(inc.services)}</b></li>}
         </ul>
         {campaigns.map((c) => (
           <div key={c.id} className="dr-income-camp">
@@ -163,6 +165,7 @@ function Summary({ data, active }) {
             <span>{countText(c.patients, 'مريض واحد', 'مريضان', 'مرضى', 'مريضاً')} بلا كشفية{c.waived > 0 && <> ({fmtNum(c.waived)})</>}</span>
           </div>
         ))}
+        {inc && <button type="button" className="dr-income-btn" onClick={() => setOpen(true)}>تفصيل الدخل</button>}
       </div>
       <div className="dr-stat">
         <span className="dr-stat-lbl">المستحقّ للدكاترة</span>
@@ -184,10 +187,51 @@ function Summary({ data, active }) {
       <div className={`dr-stat dr-stat-hero${net < 0 ? ' is-loss' : ''}`}>
         <span className="dr-stat-lbl">{net < 0 ? 'صافي الخسارة' : 'صافي الربح'}</span>
         <strong className="dr-stat-val">{signed(net)}<small> ل.س</small></strong>
-        <span className="dr-stat-sub">{t.salary > 0 ? `بعد رواتب الدكاترة ${fmtNum(t.salary)}` : 'لا رواتب مضبوطة بعد'}</span>
-        <span className="dr-stat-foot">الدخل − الرواتب</span>
+        <span className="dr-stat-sub">{inc ? 'بعد الدكاترة والممرضات والمواد' : t.salary > 0 ? `بعد رواتب الدكاترة ${fmtNum(t.salary)}` : 'لا رواتب مضبوطة بعد'}</span>
+        <span className="dr-stat-foot">{inc ? 'الدخل − ما يُخصم منه' : 'الدخل − الرواتب'}</span>
       </div>
+      {open && inc && <IncomeDialog inc={inc} onClose={() => setOpen(false)} />}
     </div>
+  )
+}
+
+// ═══ «تفصيل الدخل» («وين راحت المصاري؟» 2026-12-14) — الدخل كلّه، وما خرج منه سطراً سطراً، والباقي صافي الربح ═══
+function IncomeDialog({ inc, onClose }) {
+  const out = [
+    ['رواتب الدكاترة', inc.salary],
+    ['حصص الدكاترة من الإجراءات', inc.doctorsProcedures],
+    ['حصص الدكاترة من خدمات العيادة', inc.doctorsServices],
+    ['أجور الممرضات', inc.nurses, 'من خدمات العيادة'],
+    ['المواد', inc.materials, [inc.materialsProcedures > 0 && `إجراءات ${fmtNum(inc.materialsProcedures)}`,
+      inc.materialsServices > 0 && `خدمات ${fmtNum(inc.materialsServices)}`].filter(Boolean).join(' + ') + ' — ثمنها للصندوق'],
+    ['الفاضل من خدمات العيادة', inc.surplus, 'للصندوق'],
+  ].filter(([, v]) => v > 0)
+  return (
+    <Modal title="تفصيل الدخل" subtitle="الدخل، وما يُخصم منه، والباقي صافي الربح" onClose={onClose} sheet>
+      <table className="dr-inc-table">
+        <tbody>
+          <tr className="is-group"><th colSpan={2}>الدخل</th></tr>
+          <tr><td>الكشوفات</td><td>{fmtNum(inc.visits)}</td></tr>
+          <tr><td>الإجراءات</td><td>{fmtNum(inc.procedures)}</td></tr>
+          {inc.services > 0 && <tr><td>خدمات العيادة</td><td>{fmtNum(inc.services)}</td></tr>}
+          <tr className="is-sum"><td>مجموع الدخل</td><td>{fmtNum(inc.total)}</td></tr>
+          <tr className="is-group"><th colSpan={2}>يُخصم منه</th></tr>
+          {out.map(([k, v, note]) => (
+            <tr key={k}><td>{k}{note && <small>{note}</small>}</td><td>− {fmtNum(v)}</td></tr>
+          ))}
+          <tr className={`is-net${inc.net < 0 ? ' is-loss' : ''}`}><td>{inc.net < 0 ? 'صافي الخسارة' : 'صافي الربح'}</td><td>{signed(inc.net)}</td></tr>
+        </tbody>
+      </table>
+      {inc.owed > 0 && (
+        <p className="dr-inc-note">
+          منه <b>{fmtNum(inc.owed)} ل.س</b> مستحقّة على جهات الإحالة، لم يدفعها المريض:{' '}
+          {[inc.owedVisits > 0 && `كشوفات ${fmtNum(inc.owedVisits)}`, inc.owedProcedures > 0 && `إجراءات ${fmtNum(inc.owedProcedures)}`,
+            inc.owedServices > 0 && `خدمات ${fmtNum(inc.owedServices)}`].filter(Boolean).join('، ')}.
+        </p>
+      )}
+      <p className="dr-inc-note">لا يشمل رواتب الموظفين والإيجار وباقي المصاريف.</p>
+      <div className="dialog-actions"><button type="button" className="ghost" onClick={onClose}>إغلاق</button></div>
+    </Modal>
   )
 }
 
@@ -266,16 +310,16 @@ function DoctorCard({ d, share, link }) {
           <span className="dr-fig-sub">{procText(d.procedures)}</span>
         </div>
         <div className="dr-fig">
-          <span className="dr-fig-lbl">دخل الشفاء</span>
-          <strong>{fmtNum(d.shifa)}</strong>
+          <span className="dr-fig-lbl">الدخل</span>
+          <strong>{fmtNum(d.income ?? d.shifa)}</strong>
           <span className="dr-fig-sub">كشوفات {fmtNum(d.visitShifa)}</span>
-          {d.procShifa > 0 && <span className="dr-fig-sub">إجراءات {fmtNum(d.procShifa)}</span>}
+          {(d.procFull ?? d.procShifa) > 0 && <span className="dr-fig-sub">إجراءات {fmtNum(d.procFull ?? d.procShifa)}</span>}
         </div>
       </div>
 
       <PunctStrip p={d.p} />
 
-      <div className="dr-share" title="حصّته من دخل الشفاء في الفترة">
+      <div className="dr-share" title="حصّته من الدخل كلّه في الفترة">
         <div className="dr-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}
           aria-label="حصّته من دخل الفترة"><span style={{ width: `${Math.max(share, share > 0 ? 2 : 0)}%` }} /></div>
         <span className="dr-share-txt">{fmtOne(share)}% من دخل الفترة</span>
@@ -350,8 +394,9 @@ export function DoctorsTab({ canWrite, linkDashboard = false, profitPdf = false 
   const searching = search.trim() !== ''
   // حصّة الدكتور من دخل الفترة كلّه (مع خدمات العيادة) — نفس رقم خانة «دخل الشفاء» فوق
   const shareOf = (d) => {
-    const total = data.revenue ?? data.totals.shifa
-    return total > 0 ? Math.round((d.shifa / total) * 1000) / 10 : 0
+    const total = data.income?.total ?? data.revenue ?? data.totals.shifa
+    const own = data.income ? d.income : d.shifa
+    return total > 0 ? Math.round((own / total) * 1000) / 10 : 0
   }
 
   return (
@@ -435,14 +480,14 @@ export function DoctorsTab({ canWrite, linkDashboard = false, profitPdf = false 
                 <dd>الأيام التي سُجّل فيها وصول الدكتور، والساعات من الوصول إلى الانصراف. يومٌ بلا انصراف يُعدّ يوماً بلا ساعات.</dd>
                 <dt>المرضى</dt>
                 <dd>الكشوف التي انتهت في جلسات الفترة. الإجراءات تُعدّ وحدها.</dd>
-                <dt>دخل الشفاء</dt>
-                <dd>من الكشوفات: رسم كلّ زيارةٍ حضرت (كما في الجرد)، ومريض الحملة بلا كشفية يُعدّ بصفر. ومن الإجراءات: حصّة الشفاء من كلّ إجراءٍ قُبض في الفترة.
-                  ومن خدمات العيادة: حصّة الشفاء من كلّ جلسة. دخل الدكتور في بطاقته كشوفاته وإجراءاته وحدها.</dd>
+                <dt>الدخل</dt>
+                <dd>الكشوفات: رسم كلّ زيارةٍ حضرت (كما في الجرد)، ومريض الحملة بلا كشفية يُعدّ بصفر. الإجراءات: كلّ ما دفعه المريض عن كلّ إجراءٍ قُبض في الفترة، مع المواد.
+                  خدمات العيادة: سعر كلّ جلسة. دخل الدكتور في بطاقته كشوفاته وإجراءاته وحدها. وما يُخصم منه في «تفصيل الدخل».</dd>
                 <dt>الالتزام بالدوام</dt>
                 <dd>من زرّ «وصل الطبيب»: بالوقت حتى {fmtNum(data.grace ?? 20)} دقيقة من بداية الدوام، وبعدها تأخير. نسبة التأخير = أيام التأخير ÷ أيام الحضور المسجَّل.
                   الغياب = يوم دوامٍ بلا وصول ولا مريض، والاعتذار لا يُعدّ غياباً. «بمواعيد خاصة» يأتي على مواعيده مع مرضاه فلا يُحسب عليه تأخير.</dd>
                 <dt>صافي الربح</dt>
-                <dd>فوق: دخل الشفاء كلّه ناقص رواتب الدكاترة. وفي بطاقة الدكتور: دخله ناقص راتبه. للعرض فقط: الراتب لا يُسحب من الإيرادات ولا يمسّ الجرد ولا الصندوق.</dd>
+                <dd>الدخل ناقص رواتب الدكاترة وحصصهم والممرضات والمواد وفاضل الخدمات — وهو حصّة الشفاء ناقص الرواتب. وفي بطاقة الدكتور: حصّة الشفاء من دخله ناقص راتبه. للعرض فقط: الراتب لا يُسحب من الإيرادات ولا يمسّ الجرد ولا الصندوق.</dd>
                 <dt>الراتب</dt>
                 <dd>بإعداد الدكتور الحالي: مجموع ما اختير له من المرضى × سعر المريض، والأيام × اليومية، والساعات × سعر الساعة.</dd>
                 <dt>المستحقّ للدكتور</dt>

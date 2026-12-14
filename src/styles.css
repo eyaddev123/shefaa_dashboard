@@ -8604,3 +8604,16 @@ button.fd-chip small { font-size: 11px; color: var(--muted); font-weight: 500; }
   display: flex; flex-direction: column; background: var(--accent-bg, color-mix(in srgb, var(--primary) 12%, transparent)); color: var(--accent-text); }
 .dr-income-camp b { font-weight: 800; }
 .dr-income-camp bdi { white-space: nowrap; }
+.dr-income-btn { align-self: flex-start; margin-top: 6px; padding: 6px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700;
+  background: transparent; color: var(--accent-text); border: 1px solid color-mix(in srgb, var(--accent-text) 40%, transparent); cursor: pointer; }
+.dr-income-btn:hover { background: color-mix(in srgb, var(--accent-text) 10%, transparent); }
+.dr-inc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dr-inc-table td, .dr-inc-table th { padding: 8px 4px; text-align: start; }
+.dr-inc-table td:last-child { text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dr-inc-table td small { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }
+.dr-inc-table tr + tr td { border-top: 1px solid var(--border); }
+.dr-inc-table .is-group th { padding-top: 14px; font-size: 12.5px; color: var(--text-secondary); font-weight: 800; }
+.dr-inc-table .is-sum td { font-weight: 800; color: var(--text-primary); }
+.dr-inc-table .is-net td { font-size: 16px; font-weight: 800; color: var(--status-good); border-top: 2px solid var(--border); }
+.dr-inc-table .is-net.is-loss td { color: var(--status-bad); }
+.dr-inc-note { margin: 10px 0 0; font-size: 13px; color: var(--text-secondary); line-height: 1.7; }
