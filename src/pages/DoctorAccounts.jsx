@@ -25,6 +25,11 @@ const daysText = (n) => (n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : 
 const hoursText = (m) => `${fmtClock(m)} ساعة`
 const countText = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : `${fmtNum(n)} ${n >= 3 && n <= 10 ? few : many}`)
 const procText = (n) => (n ? countText(n, 'إجراء واحد', 'إجراءان', 'إجراءات', 'إجراءً') : 'بلا إجراءات')
+// «5–7/12» لحملةٍ بشهرٍ واحد، و«28/11–3/12» لما تعبر شهراً
+const campRange = (from, to) => {
+  const [, m1, d1] = String(from).split('-').map(Number), [, m2, d2] = String(to).split('-').map(Number)
+  return from === to ? `${d1}/${m1}` : m1 === m2 ? `${d1}–${d2}/${m1}` : `${d1}/${m1}–${d2}/${m2}`
+}
 const initial = (name) => String(name || '').replace(/^د\.\s*/, '').trim().charAt(0) || '؟'
 
 const SORTS = [
@@ -124,6 +129,11 @@ function Summary({ data, active }) {
   const campDays = active.reduce((s, d) => s + (d.attendance.campaignDays || 0), 0)
   const minutes = active.reduce((s, d) => s + d.attendance.minutes, 0)
   const present = active.filter((d) => workedDays(d.attendance) > 0).length
+  // «دخل الشفاء» كامل (طلب المستخدم 2026-12-14): الكشوفات + الإجراءات + خدمات العيادة، والربح منه
+  const ironShifa = data.iron?.shifa || 0
+  const revenue = data.revenue ?? t.shifa + ironShifa
+  const net = t.diff + ironShifa
+  const campaigns = (data.campaignCosts?.campaigns || []).filter((c) => c.patients > 0)
   return (
     <div className="dr-summary">
       <div className="dr-stat">
@@ -139,11 +149,20 @@ function Summary({ data, active }) {
         <span className="dr-stat-sub">من حضر وقُطع وصله</span>
         <span className="dr-stat-foot">ومعها {procText(t.procedures)}</span>
       </div>
-      <div className="dr-stat">
+      <div className="dr-stat dr-stat-income">
         <span className="dr-stat-lbl">دخل الشفاء</span>
-        <strong className="dr-stat-val">{fmtNum(t.shifa)}<small> ل.س</small></strong>
-        <span className="dr-stat-sub">من الكشوفات {fmtNum(t.visitShifa)}</span>
-        <span className="dr-stat-foot">ومن الإجراءات {fmtNum(t.procShifa)}</span>
+        <strong className="dr-stat-val">{fmtNum(revenue)}<small> ل.س</small></strong>
+        <ul className="dr-income-lines">
+          <li><span>الكشوفات</span><b>{fmtNum(t.visitShifa)}</b></li>
+          <li><span>الإجراءات</span><b>{fmtNum(t.procShifa)}</b></li>
+          {ironShifa > 0 && <li className="iron-revenue"><span>خدمات العيادة</span><b>{fmtNum(ironShifa)}</b></li>}
+        </ul>
+        {campaigns.map((c) => (
+          <div key={c.id} className="dr-income-camp">
+            <b>حملة {c.name} <bdi dir="ltr">{campRange(c.startsOn, c.endsOn)}</bdi></b>
+            <span>{countText(c.patients, 'مريض واحد', 'مريضان', 'مرضى', 'مريضاً')} بلا كشفية{c.waived > 0 && <> ({fmtNum(c.waived)})</>}</span>
+          </div>
+        ))}
       </div>
       <div className="dr-stat">
         <span className="dr-stat-lbl">المستحقّ للدكاترة</span>
@@ -162,9 +181,9 @@ function Summary({ data, active }) {
             appt && `${fmtNum(appt)} بمواعيد خاصة`].filter(Boolean).join('، ') || 'لا غياب ولا اعتذار'}</span>
         </div>
       )}
-      <div className={`dr-stat dr-stat-hero${t.diff < 0 ? ' is-loss' : ''}`}>
-        <span className="dr-stat-lbl">{t.diff < 0 ? 'صافي الخسارة' : 'صافي الربح'}</span>
-        <strong className="dr-stat-val">{signed(t.diff)}<small> ل.س</small></strong>
+      <div className={`dr-stat dr-stat-hero${net < 0 ? ' is-loss' : ''}`}>
+        <span className="dr-stat-lbl">{net < 0 ? 'صافي الخسارة' : 'صافي الربح'}</span>
+        <strong className="dr-stat-val">{signed(net)}<small> ل.س</small></strong>
         <span className="dr-stat-sub">{t.salary > 0 ? `بعد رواتب الدكاترة ${fmtNum(t.salary)}` : 'لا رواتب مضبوطة بعد'}</span>
         <span className="dr-stat-foot">الدخل − الرواتب</span>
       </div>
@@ -329,7 +348,11 @@ export function DoctorsTab({ canWrite, linkDashboard = false, profitPdf = false 
     }
   }, [data, search, sort])
   const searching = search.trim() !== ''
-  const shareOf = (d) => (data.totals.shifa > 0 ? Math.round((d.shifa / data.totals.shifa) * 1000) / 10 : 0)
+  // حصّة الدكتور من دخل الفترة كلّه (مع خدمات العيادة) — نفس رقم خانة «دخل الشفاء» فوق
+  const shareOf = (d) => {
+    const total = data.revenue ?? data.totals.shifa
+    return total > 0 ? Math.round((d.shifa / total) * 1000) / 10 : 0
+  }
 
   return (
     <div className="dr">
@@ -392,12 +415,6 @@ export function DoctorsTab({ canWrite, linkDashboard = false, profitPdf = false 
               </div>
             )}
 
-            {data.iron?.count > 0 && (
-              <p className="dr-note iron-revenue">
-                خدمات العيادة ({fmtNum(data.iron.count)} جلسة) أدخلت للشفاء <strong>{fmtNum(data.iron.shifa)} ل.س</strong> خارج حساب الدكاترة —
-                فدخل الشفاء كلّه مع الخدمات <strong>{fmtNum(data.revenue)} ل.س</strong>.
-              </p>
-            )}
             {data.noPay > 0 && (
               <p className="dr-note">
                 {data.noPay === 1 ? 'دكتورٌ واحد' : `${fmtNum(data.noPay)} دكاترة`} لم يُضبط راتبهم بعد، فراتبهم صفرٌ هنا وربحهم = دخلهم كاملاً.
@@ -419,12 +436,13 @@ export function DoctorsTab({ canWrite, linkDashboard = false, profitPdf = false 
                 <dt>المرضى</dt>
                 <dd>الكشوف التي انتهت في جلسات الفترة. الإجراءات تُعدّ وحدها.</dd>
                 <dt>دخل الشفاء</dt>
-                <dd>من الكشوفات: رسم كلّ زيارةٍ حضرت (كما في الجرد). ومن الإجراءات: حصّة الشفاء من كلّ إجراءٍ قُبض في الفترة.</dd>
+                <dd>من الكشوفات: رسم كلّ زيارةٍ حضرت (كما في الجرد)، ومريض الحملة بلا كشفية يُعدّ بصفر. ومن الإجراءات: حصّة الشفاء من كلّ إجراءٍ قُبض في الفترة.
+                  ومن خدمات العيادة: حصّة الشفاء من كلّ جلسة. دخل الدكتور في بطاقته كشوفاته وإجراءاته وحدها.</dd>
                 <dt>الالتزام بالدوام</dt>
                 <dd>من زرّ «وصل الطبيب»: بالوقت حتى {fmtNum(data.grace ?? 20)} دقيقة من بداية الدوام، وبعدها تأخير. نسبة التأخير = أيام التأخير ÷ أيام الحضور المسجَّل.
                   الغياب = يوم دوامٍ بلا وصول ولا مريض، والاعتذار لا يُعدّ غياباً. «بمواعيد خاصة» يأتي على مواعيده مع مرضاه فلا يُحسب عليه تأخير.</dd>
                 <dt>صافي الربح</dt>
-                <dd>دخل الشفاء من الدكتور ناقص راتبه. للعرض فقط: الراتب لا يُسحب من الإيرادات ولا يمسّ الجرد ولا الصندوق.</dd>
+                <dd>فوق: دخل الشفاء كلّه ناقص رواتب الدكاترة. وفي بطاقة الدكتور: دخله ناقص راتبه. للعرض فقط: الراتب لا يُسحب من الإيرادات ولا يمسّ الجرد ولا الصندوق.</dd>
                 <dt>الراتب</dt>
                 <dd>بإعداد الدكتور الحالي: مجموع ما اختير له من المرضى × سعر المريض، والأيام × اليومية، والساعات × سعر الساعة.</dd>
                 <dt>المستحقّ للدكتور</dt>

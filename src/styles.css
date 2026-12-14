@@ -8595,3 +8595,12 @@ button.fd-chip small { font-size: 11px; color: var(--muted); font-weight: 500; }
 /* المتوفى بصفحة الطلب: كرت متل الفرد العادي + شارة «متوفى» (12-11) */
 .rx-p.dead { background: var(--status-neutral-bg); }
 .rx-t.dead { background: var(--status-neutral); border-color: var(--status-neutral); color: #fff; }
+
+/* «دخل الشفاء» كامل (2026-12-14): سطر لكلّ مصدر + الحملة إن وُجدت */
+.dr-income-lines { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.dr-income-lines li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--text-secondary); }
+.dr-income-lines b { font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.dr-income-camp { margin-top: 6px; padding: 6px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.6; font-weight: 600;
+  display: flex; flex-direction: column; background: var(--accent-bg, color-mix(in srgb, var(--primary) 12%, transparent)); color: var(--accent-text); }
+.dr-income-camp b { font-weight: 800; }
+.dr-income-camp bdi { white-space: nowrap; }
