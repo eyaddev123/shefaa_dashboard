@@ -1,9 +1,10 @@
 import FamilyDocuments from '../family/FamilyDocuments.jsx'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AID_TYPES, DECISION_TYPES, MARITAL_STATUS, PARTY_KINDS, RELATIONS, SERVICE_UNITS, STATUSES, fmtDate, fmtDateTime, fmtMoney, NUM_LOCALE, todayLocal } from '../../api.js'
-import { CONDITIONS, FURNITURE, HOUSING_OWNERSHIP, familyNumbers, fmtYmd, isFemale, isStudying, educationText, fatherText, sortMembers } from '../../family-file.js'
-import WhoBadge from '../family/WhoBadge.jsx'
+import { AID_TYPES, DECISION_TYPES, MARITAL_STATUS, PARTY_KINDS, RELATIONS, SERVICE_UNITS, isArchiveResult, statusLabel, fmtDate, fmtDateTime, fmtMoney, NUM_LOCALE, todayLocal } from '../../api.js'
+import { CONDITIONS, FURNITURE, HOUSING_OWNERSHIP, familyNumbers, fmtYmd, isFemale, isStudying, educationText, fatherText, sortMembers, byFamilyOrder, memberRank, isWife, CHILD_RELATIONS, firstName } from '../../family-file.js'
+import { normalizeAr } from '../../arabic-search.js'
+import { relationLabel } from '../family/WhoBadge.jsx'
 import { AssetsTables } from '../family/StudyAssets.jsx'
 import AttachmentViewer, { Thumb } from '../AttachmentViewer.jsx'
 
@@ -61,7 +62,7 @@ export function CaseGlance({ r, fam, study }) {
   // اللي قبل هالطلب بس — الطلب القديم ما بيعدّ اللي إجا بعده
   const others = r.family_requests.filter((q) => Number(q.request_no) < Number(r.request_no))
   const disbursedBefore = others.reduce((t, q) => t + (Number(q.disbursed_total) || 0), 0)
-  const helped = others.filter((q) => ['full_approval', 'percentage', 'fixed_amount'].includes(q.decision_type))
+  const helped = others.filter((q) => isArchiveResult(q) ? ['archive_approved', 'archive_mixed'].includes(q.status_key) : ['full_approval', 'percentage', 'fixed_amount'].includes(q.decision_type))
   const last = [...others].sort((a, b) => String(b.requested_ymd).localeCompare(String(a.requested_ymd)))[0]
   return (
     <div className="rx-glance">
@@ -113,8 +114,8 @@ export function caseSections(r, fam, study) {
   const others = r.family_requests.filter((q) => String(q.id) !== String(r.id))
   const stale = !study || (monthsSince(study.study_ymd, asOfYmd(r)) ?? 0) >= STUDY_STALE_MONTHS
   return [
-    ['req', 'الطلب'],
-    ['people', 'الأفراد', fam?.members?.filter((m) => !m.is_deceased).length],
+    ['people', 'الأفراد والطلب', fam?.members?.filter((m) => !m.is_deceased).length],
+    ['files', 'المرفقات', r.attachments.length],
     ['study', 'الدراسة الاجتماعية', null, stale],
     ['assets', 'الأملاك والموارد', fam ? (fam.resources?.length || 0) + (fam.properties?.length || 0) : null],
     ['hist', 'مساعداتنا السابقة', others.length],
@@ -134,32 +135,36 @@ export function CaseTabs({ tab, onPick, r, fam, study, navRef }) {
   )
 }
 
-// ═══ تبويب الطلب ═══
-export function RequestPane({ r, fam, canUpload, onUpload, onPhoneCapture, onDeleteAttachment, lockNote }) {
-  // الورقة المفتوحة بالعارض (فوق الصفحة، بلا تاب جديد)
-  const [viewing, setViewing] = useState(null)
+// ═══ الطلب نفسه: شو طالب، النوع والجهة والكلفة ═══
+// بيطلع بجدول الأفراد تحت سطر المريض فوراً (2026-12-13، طلب المدير: «اسم المريض وفوراً تحته الطلب»)
+function RequestBox({ r, fam }) {
   const cost = num(r.expected_cost), disc = num(r.provider_discount) || 0
   const byId = new Map((fam?.members || r.family_members).map((m) => [String(m.id), m]))
   return (
-    <>
-      <div className="rx-desc">{r.description}</div>
+    <div className="rx-rq">
+      <div className="rx-rq-h">الطلب</div>
+      <div className="rx-desc">{r.description?.trim() || <span className="muted">بلا وصف</span>}</div>
       <div className="rx-facts">
-        <div className="rx-fact"><span>{r.beneficiaries.length > 1 ? 'المستفيدين' : 'المستفيد'}</span>
+        {r.beneficiaries.length > 1 && <div className="rx-fact"><span>المستفيدين</span>
           <b>{r.beneficiaries.map((b) => {
             const m = byId.get(String(b.id)) || b
             const age = ageOf(m)
             return `${b.name} — ${RELATIONS[b.relation]}${age != null ? `، ${age} سنة` : ''}`
-          }).join(' · ')}</b></div>
+          }).join(' · ')}</b></div>}
         <div className="rx-fact"><span>نوع المساعدة</span><b>{AID_TYPES[r.aid_type]}</b></div>
         <div className="rx-fact"><span>الجهة</span>
           <b>{r.party_id ? <Link className="plain" to={`/parties/${r.party_id}`}>{r.party_name}</Link> : 'لسا ما تحدّدت'}</b>
-          {r.party_id && <small>{PARTY_KINDS[r.party_kind]}{r.referred_at ? ' · وُجِّه إليها' : ' · مقترحة'}</small>}</div>
+          {r.party_id && <small>{PARTY_KINDS[r.party_kind]}{r.referred_at ? ' · وُجِّه إليها' : r.party_decided_by ? ' · حدّدها المجلس' : ' · مقترحة'}</small>}</div>
         {r.service_name && <div className="rx-fact"><span>الخدمة</span>
           <b>{r.service_name}{r.quantity > 1 && ` × ${r.quantity} ${SERVICE_UNITS[r.service_unit] === 'شهرياً' ? 'شهر' : 'جلسة'}`}</b></div>}
+        {!(cost && disc > 0) && <div className="rx-fact"><span>الكلفة</span>
+          <b>{cost ? fmtMoney(cost) : <span className="badge warn">بلا كلفة</span>}</b></div>}
         <div className="rx-fact"><span>تاريخ التقديم</span><b>{fmtDate(r.requested_at)}</b></div>
+        {/* قبل 12-13 ما كان الاسم ينحفظ ⇒ «مو مسجّل»؛ والأرشيف بلا الخانة */}
+        {!r.source_ref && <div className="rx-fact"><span>أضاف الطلب</span>
+          <b>{r.created_by_name || <span className="muted">مو مسجّل</span>}</b></div>}
       </div>
-      {cost ? (
-        disc > 0 ? (
+      {cost && disc > 0 ? (
           <>
             <div className="rx-cells" id="disc-break">
               <div className="rx-cell"><span>الكلفة الكاملة</span><b>{amt(cost)}</b></div>
@@ -175,14 +180,24 @@ export function RequestPane({ r, fam, canUpload, onUpload, onPhoneCapture, onDel
                 : <>دخّلته {r.provider_discount_by_name || 'الموظفة'} مع الطلب.</>}
             </p>
           </>
-        ) : (
-          <div className="rx-cells one"><div className="rx-cell net"><span>الكلفة المتوقعة</span><b>{amt(cost)}</b></div></div>
-        )
-      ) : <p className="disc-src">ما في كلفة مكتوبة على هالطلب.</p>}
+      ) : null}
+      {Number(r.cost_before_board) > 0 && (
+        <p className="disc-src">المجلس عدّل الكلفة — الموظفة كانت كاتبة {fmtMoney(r.cost_before_board)}.</p>
+      )}
       {r.provider_discount == null && r.provider_discount_stage === 'decision' && r.provider_discount_requested != null && (
         <p className="disc-src">المجلس شال الحسم اللي كانت كاتبته الموظفة ({fmtMoney(r.provider_discount_requested)}).</p>
       )}
-      <div className="rx-files">
+    </div>
+  )
+}
+
+// ═══ تبويب المرفقات: أوراق الطلب ووثائق العيلة ═══
+export function FilesPane({ r, canUpload, onUpload, onPhoneCapture, onDeleteAttachment, lockNote }) {
+  // الورقة المفتوحة بالعارض (فوق الصفحة، بلا تاب جديد)
+  const [viewing, setViewing] = useState(null)
+  return (
+    <>
+      <div className="rx-files" style={{ marginTop: 0 }}>
         {r.attachments.map((a, k) => (
           <button key={a.id} type="button" className="rx-att" onClick={() => setViewing(k)} title={a.original_name}>
             <Thumb a={a} />
@@ -243,92 +258,128 @@ export function EditHistory({ items }) {
   )
 }
 
-// ═══ تبويب الأفراد: كرت لكل فرد ═══
-function PersonCard({ m, r, study, patient }) {
-  const smoker = (study?.smoker_ids || []).map(String).includes(String(m.id))
+// ═══ تبويب الأفراد: جدول، سطر لكل فرد (2026-12-13، طلب المدير: «نازلين ورا بعضهم») ═══
+// الترتيب بهالجدول: الأب ⇐ الزوجات ⇐ الأولاد الأكبر فالأصغر (صبيان وبنات سوا) ⇐ الباقي.
+// ملف العيلة والدراسة بيضلّوا على byFamilyOrder.
+const tableRank = (m) => { const k = memberRank(m); return k === 3 ? 2 : k }
+const byTableOrder = (a, b) => (tableRank(a) - tableRank(b)) || (tableRank(a) === 2
+  ? (Number(a.birth_year) || 9999) - (Number(b.birth_year) || 9999) || (Number(a.id) || 0) - (Number(b.id) || 0)
+  : byFamilyOrder(a, b))
+
+const Dash = () => <span className="muted">—</span>
+const Lines = ({ items }) => (items.length ? items.map((x, i) => <div key={i}>{x}</div>) : <Dash />)
+
+// الأولاد مجموعين حسب أمّهم إذا بالملف أكتر من زوجة (المستخدم 12-13: القرار بيختلف حسب الأم).
+// المطابقة باسم الأم المكتوب: الاسم كامل أو الاسم الأول لزوجة وحدة بس؛ غير هيك مجموعة باسمها المكتوب — بلا تخمين.
+function kidsByMother(kids, wives) {
+  const groups = wives.map((w) => ({ key: `w${w.id}`, wife: w, kids: [] }))
+  for (const k of kids) {
+    const mom = normalizeAr(String(k.mother_name || '').trim())
+    const full = groups.filter((g) => g.wife && mom && normalizeAr(g.wife.name) === mom)
+    const first = groups.filter((g) => g.wife && mom && normalizeAr(firstName(g.wife.name)) === normalizeAr(firstName(mom)))
+    let g = full.length === 1 ? full[0] : first.length === 1 ? first[0] : groups.find((x) => x.key === `n${mom}`)
+    if (!g) { g = { key: `n${mom}`, name: String(k.mother_name || '').trim(), kids: [] }; groups.push(g) }
+    g.kids.push(k)
+  }
+  // «الأم مو مكتوبة» آخر شي
+  return groups.filter((g) => g.kids.length).sort((a, b) => (a.key === 'n') - (b.key === 'n'))
+}
+
+// أم الولد (المستخدم 12-13: «كل ابن لأمه مين، خاصة وقت يكون في زوجتين») — من اسم الأم المكتوب، بلا تخمين.
+// بالملف أكتر من زوجة والأم مو مكتوبة ⇒ منقولها؛ زوجة وحدة ⇒ ما في داعي
+function MotherOf({ m, wives }) {
+  if (!CHILD_RELATIONS.has(m.relation)) return null
+  const name = String(m.mother_name || '').trim()
+  if (!name) return wives > 1 ? <span className="mom none">الأم مو مكتوبة</span> : null
+  return <span className="mom">{isFemale(m.relation) ? 'أمّها' : 'أمّه'} <b>{name}</b></span>
+}
+
+function PersonRow({ m, r, study, patient, wives }) {
+  const f = isFemale(m.relation), dead = !!m.is_deceased
   const sm = (study?.members || []).find((x) => String(x.person_id) === String(m.id))
-  const support = sm?.monthly_support
-  const notWorking = m.employment_status === 'not_working'
-  const pension = num(m.pension_amount)
+  const smoker = (study?.smoker_ids || []).map(String).includes(String(m.id))
   const kids = kidsText(m.sons_count, m.daughters_count)
   const married = m.marital_status === 'married'
-  const reqs = r.family_requests.filter((q) => (q.beneficiary_ids || []).map(String).includes(String(m.id)))
-  const age = ageOf(m)
-  const lines = []
-  const dead = !!m.is_deceased
-  const marital = maritalOf(m)
-  if (dead) {
-    // المتوفى (12-11): كرت متل الفرد العادي بس عليه «متوفى» — الشغل بالماضي وسبب الوفاة
-    // الأرشيف كاتب «متوفي» مكان الشغل أحياناً — ما منطلّعه «كان يشتغل متوفي»
-    if (m.occupation && !/^متوف/.test(m.occupation.trim())) lines.push(['الشغل', `${isFemale(m.relation) ? 'كانت تشتغل' : 'كان يشتغل'} ${m.occupation}`])
-    if (m.death_cause) lines.push(['الوفاة', m.death_cause])
-  } else if ((marital || kids) && !(isChild(m) && m.marital_status === 'single')) lines.push(['الحالة', [marital, kids && m.marital_status !== 'single' ? kids : null].filter(Boolean).join(' · ')])
+  const reqs = r.family_requests.filter((q) => String(q.id) !== String(r.id) && (q.beneficiary_ids || []).map(String).includes(String(m.id)))
+
+  // الحالة
+  const state = []
+  if (!(isChild(m) && m.marital_status === 'single')) {
+    if (maritalOf(m)) state.push(maritalOf(m))
+    if (kids && m.marital_status !== 'single') state.push(kids)
+  }
+  if (m.lives_separately && !dead && (kids != null || married))
+    state.push(`عيلت${ofWord(m)} ${1 + (married ? 1 : 0) + (num(m.sons_count) || 0) + (num(m.daughters_count) || 0)} أنفار`)
+
+  // الشغل والدراسة
+  const work = []
   const idle = dead ? null : idleKind(m)
-  if (dead) { /* الشغل فوق */ }
-  else if (idle === 'study') lines.push(['الشغل', isFemale(m.relation) ? 'ما بتشتغل — بتدرس' : 'ما بيشتغل — بيدرس'])
-  else if (idle === 'home') lines.push(['الشغل', HOMEMAKER])
-  else if (idle === 'old') {
-    lines.push(['الشغل', isFemale(m.relation) ? 'ما بتشتغل' : 'ما بيشتغل'])
-    if (m.not_working_reason) lines.push(['السبب', m.not_working_reason])
-  } else if (notWorking) {
-    lines.push(['الشغل', <span className="no">{isFemale(m.relation) ? 'ما بتشتغل' : 'ما بيشتغل'}</span>])
-    if (m.not_working_reason) lines.push(['السبب', m.not_working_reason])
-  } else if (m.occupation || m.employment_status === 'working') {
-    lines.push(['الشغل', <>{[m.occupation || 'بيشتغل', m.workplace].filter(Boolean).join(' · ')}
-      {num(m.monthly_wage) > 0 && <> · <span className="money">{amt(m.monthly_wage)}</span></>}</>])
-  } else if (!isChild(m)) lines.push(['الشغل', <span className="muted">مو مكتوب</span>])
-  if (m.previous_occupation && !dead) lines.push(['قبل', m.previous_occupation])
-  if (educationText(m) && !dead) lines.push(['الدراسة', educationText(m)])
-  if (m.has_chronic) lines.push(['المرض', <>{m.chronic_notes || 'مرض'}{num(m.medication_cost) > 0 && <> · دوا <span className="money">{amt(m.medication_cost)}</span> بالشهر</>}</>])
-  if (m.has_disability) lines.push(['الإعاقة', m.disability_notes || 'إعاقة'])
-  if (pension > 0) lines.push([dead ? 'الراتب التقاعدي' : 'التقاعد', <span className="money">{amt(pension)} بالشهر</span>])
-  // مساعدة الأهل من الدراسة (children-help): بيساعد ونسبته التقريبية، أو ما بيساعد أبداً
-  if (sm?.helps_parents) {
-    const f = isFemale(m.relation)
-    lines.push([`مساعدت${isFemale(m.relation) ? "ها" : "ه"}`, sm.helps_parents === 'yes'
-      ? `${f ? 'بتساعد' : 'بيساعد'}${sm.help_percent != null ? ` — تقريباً ${sm.help_percent}%` : ''}`
-      : <span className="no">{f ? 'ما بتساعد أبداً' : 'ما بيساعد أبداً'}</span>])
-  }
-  if (m.lives_separately) {
-    if (num(support) > 0) lines.push(['بيساعدهم', <span className="money">{amt(support)} بالشهر</span>])
-    if (kids != null || married) lines.push([`عيلت${ofWord(m)}`, `${1 + (married ? 1 : 0) + (num(m.sons_count) || 0) + (num(m.daughters_count) || 0)} أنفار`])
-  }
-  if (reqs.length) lines.push([isFemale(m.relation) ? 'طلباتها' : 'طلباته',
-    `${reqs.length}${reqs.some((q) => String(q.id) === String(r.id)) ? ' (هاد منهن)' : ''}`])
-  if (m.notes) lines.push(['ملاحظة', m.notes])
+  const notWork = f ? 'ما بتشتغل' : 'ما بيشتغل'
+  if (dead) {
+    // الأرشيف كاتب «متوفي» مكان الشغل أحياناً — ما منطلّعه «كان يشتغل متوفي»
+    if (m.occupation && !/^متوف/.test(m.occupation.trim())) work.push(`${f ? 'كانت تشتغل' : 'كان يشتغل'} ${m.occupation}`)
+  } else if (idle === 'study') { if (!educationText(m)) work.push(f ? 'بتدرس' : 'بيدرس') }
+  else if (idle === 'home') work.push(HOMEMAKER)
+  else if (idle) work.push(<><span className={idle === 'idle' ? 'no' : undefined}>{notWork}</span>{m.not_working_reason && ` — ${m.not_working_reason}`}</>)
+  else if (m.occupation || m.employment_status === 'working') {
+    work.push(<>{[m.occupation || 'بيشتغل', m.workplace].filter(Boolean).join(' · ')}{num(m.monthly_wage) > 0 && <> · <b>{amt(m.monthly_wage)}</b></>}</>)
+  } else if (m.not_working_reason) work.push(m.not_working_reason)
+  if (m.previous_occupation && !dead) work.push(`قبل: ${m.previous_occupation}`)
+  if (educationText(m) && !dead) work.push(educationText(m))
+  if (num(m.pension_amount) > 0) work.push(<>{dead ? 'الراتب التقاعدي' : 'تقاعد'} <b>{amt(m.pension_amount)}</b></>)
+  if (sm?.helps_parents) work.push(sm.helps_parents === 'yes'
+    ? `${f ? 'بتساعد أهلها' : 'بيساعد أهله'}${sm.help_percent != null ? ` — تقريباً ${sm.help_percent}%` : ''}`
+    : <span className="no">{f ? 'ما بتساعد أهلها أبداً' : 'ما بيساعد أهله أبداً'}</span>)
+  if (m.lives_separately && num(sm?.monthly_support) > 0) work.push(<>بيساعدهم <b>{amt(sm.monthly_support)}</b> بالشهر</>)
+
+  // الصحة والملاحظات
+  const health = []
+  if (m.has_chronic) health.push(<><span className="no">{m.chronic_notes || 'مرض'}</span>{num(m.medication_cost) > 0 && <> · دوا <b>{amt(m.medication_cost)}</b> بالشهر</>}</>)
+  if (m.has_disability) health.push(<span className="no">إعاقة{m.disability_notes && `: ${m.disability_notes}`}</span>)
+  if (dead && m.death_cause) health.push(`سبب الوفاة: ${m.death_cause}`)
+  if (smoker) health.push(`🚬 ${f ? 'مدخّنة' : 'مدخّن'}`)
+  // «حالة رب الأسرة: متوفى» من الأرشيف تكرار لشارة «متوفى»
+  if (m.notes && !(dead && /^حالة رب الأسرة\s*:\s*متوف\S*$/.test(m.notes.trim()))) health.push(m.notes)
+  if (reqs.length) health.push(<span className="muted">طلبات{ofWord(m)} السابقة: {reqs.length}</span>)
+
+  const age = ageOf(m)
   return (
-    <div className={`rx-p ${patient ? 'pat' : ''} ${m.lives_separately && !dead ? 'away' : ''} ${dead ? 'dead' : ''}`}>
-      <div className="rx-p-h">
+    <tr className={`${patient ? 'pat' : ''} ${dead ? 'dead' : ''}`}>
+      <td className="rt-title">
         <Link className="plain" to={`/persons/${m.id}`}><b>{m.name}</b></Link>
-        <WhoBadge m={m} />
-      </div>
-      {(dead || patient || pension > 0 || smoker || m.lives_separately || m.has_chronic || m.has_disability) && (
-        <div className="rx-p-tags">
-          {dead && <span className="rx-t dead">{isFemale(m.relation) ? 'متوفاة' : 'متوفى'}</span>}
+        <small>{relationLabel(m)}
+          <MotherOf m={m} wives={wives} />
           {patient && <span className="rx-t pat">المريض</span>}
-          {m.has_chronic && <span className="rx-t sick">مرض</span>}
-          {m.has_disability && <span className="rx-t dis">إعاقة</span>}
-          {pension > 0 && !dead && <span className="rx-t ret">متقاعد</span>}
-          {smoker && <span className="rx-t smk">🚬 {isFemale(m.relation) ? 'مدخّنة' : 'مدخّن'}</span>}
-          {m.lives_separately && !dead && <span className="rx-t sep">{isFemale(m.relation) ? 'ساكنة لحالها' : 'ساكن لحاله'}</span>}
-        </div>
-      )}
-      <div className="rx-p-l">{lines.map(([k, v], i) => <span key={i} className="rx-p-row"><span>{k}</span><span>{v}</span></span>)}</div>
-    </div>
+          {dead && <span className="rx-t dead">{f ? 'متوفاة' : 'متوفى'}</span>}
+          {m.lives_separately && !dead && <span className="rx-t sep">{f ? 'ساكنة لحالها' : 'ساكن لحاله'}</span>}
+        </small>
+      </td>
+      <td data-label="العمر" className="age">{dead ? (m.birth_year ? <small>مواليد {m.birth_year}</small> : <Dash />) : age == null ? <Dash /> : age < 1 ? <small>أقل من سنة</small> : age}</td>
+      <td data-label="الحالة"><Lines items={state} /></td>
+      <td data-label="الشغل والدراسة"><Lines items={work} /></td>
+      <td data-label="الصحة وملاحظات"><Lines items={health} /></td>
+    </tr>
   )
 }
 
 export function PeoplePane({ r, fam, study }) {
   if (!fam) return <p className="empty">جارٍ تحميل الأفراد…</p>
-  // المتوفون (discount-deceased) خارج العدّ والدخل — بيطلعوا تحت بكروت متل الأحياء وعليها «متوفى» (12-11)
-  // الترتيب (12-11): رب الأسرة ⇐ الزوجات ⇐ الشباب ⇐ البنات ⇐ الباقي — حتى لقطة القرار القديمة
+  // المتوفون خارج العدّ والدخل — بالجدول بمكانهم، بلون باهت وعليهم «متوفى»
   const all = sortMembers(fam.members)
-  const dead = all.filter((m) => m.is_deceased)
   const members = all.filter((m) => !m.is_deceased)
   const living = members.filter((m) => !m.lives_separately)
   const away = members.filter((m) => m.lives_separately)
   const n = familyNumbers({ members, resources: fam.resources || [], properties: fam.properties || [], study })
   const patients = new Set(r.beneficiaries.map((b) => String(b.id)))
+  const wives = all.filter((m) => isWife(m.relation))
+  const ordered = [...all].sort(byTableOrder)
+  const isKid = (m) => CHILD_RELATIONS.has(m.relation)
+  const groups = wives.length > 1 ? kidsByMother(ordered.filter(isKid), wives) : null
+  const sequence = groups
+    ? [...ordered.filter((m) => tableRank(m) < 2), ...groups.flatMap((g) => [{ group: g }, ...g.kids]), ...ordered.filter((m) => tableRank(m) > 2)]
+    : ordered
+  // الطلب تحت آخر مستفيد بالجدول؛ والمستفيد مو بالملف (انتقل أو انحذف) ⇒ فوق الجدول
+  const lastPatient = sequence.filter((x) => !x.group && patients.has(String(x.id))).pop()
   const awaySize = away.reduce((s, m) => s + 1 + (m.marital_status === 'married' ? 1 : 0) + (num(m.sons_count) || 0) + (num(m.daughters_count) || 0), 0)
   const kidsOf = (rel) => {
     const all = members.filter((m) => m.relation === rel), home = all.filter((m) => !m.lives_separately).length
@@ -353,16 +404,23 @@ export function PeoplePane({ r, fam, study }) {
   return (
     <>
       <div className="rx-fsum">{chips.map(([k, v, x]) => <span key={k}>{k} <b>{v}</b>{x}</span>)}</div>
-      <div className="rx-grp">ساكنين بالبيت</div>
-      <div className="rx-people">{living.map((m) => <PersonCard key={m.id} m={m} r={r} study={study} patient={patients.has(String(m.id))} />)}</div>
-      {away.length > 0 && <>
-        <div className="rx-grp">ساكنين لحالهم</div>
-        <div className="rx-people">{away.map((m) => <PersonCard key={m.id} m={m} r={r} study={study} patient={patients.has(String(m.id))} />)}</div>
-      </>}
-      {dead.length > 0 && <>
-        <div className="rx-grp">متوفون</div>
-        <div className="rx-people">{dead.map((m) => <PersonCard key={m.id} m={m} r={r} study={study} patient={patients.has(String(m.id))} />)}</div>
-      </>}
+      {!lastPatient && <RequestBox r={r} fam={fam} />}
+      <table className="rx-mt rtable">
+        <colgroup><col style={{ width: '30%' }} /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} /><col style={{ width: '23%' }} /><col style={{ width: '23%' }} /></colgroup>
+        <thead><tr><th>الاسم</th><th>العمر</th><th>الحالة</th><th>الشغل والدراسة</th><th>الصحة وملاحظات</th></tr></thead>
+        <tbody>{sequence.map((m) => (m.group ? (
+          <tr key={m.group.key} className="rx-mg"><td colSpan={5} className="rt-full">
+            {m.group.wife ? <>أولاد <b>{m.group.wife.name}</b> <span>{[relationLabel(m.group.wife), m.group.wife.is_deceased ? 'متوفاة' : maritalOf(m.group.wife)].filter(Boolean).join(' · ')}</span></>
+              : m.group.name ? <>أولاد <b>{m.group.name}</b></> : <>أولاد أمّهم مو مكتوبة</>}
+            <i>{m.group.kids.length}</i>
+          </td></tr>
+        ) : (
+          <Fragment key={m.id}>
+            <PersonRow m={m} r={r} study={study} wives={wives.length} patient={patients.has(String(m.id))} />
+            {m === lastPatient && <tr className="rx-rq-row"><td colSpan={5} className="rt-full"><RequestBox r={r} fam={fam} /></td></tr>}
+          </Fragment>
+        )))}</tbody>
+      </table>
       {!study && <p className="disc-src">مين مدخّن وقديش بيساعد الساكن لحاله بينكتبوا بالدراسة الاجتماعية — وهالعيلة ما إلها دراسة.</p>}
     </>
   )
@@ -418,7 +476,7 @@ export function StudyPane({ fam, study, asOf, full = false }) {
   return (
     <>
       <div className="rx-study-h">
-        <span><b>دراسة {fmtYmd(study.study_ymd)}</b>{study.created_by_name && <span className="muted"> · كتبتها {study.created_by_name}</span>}</span>
+        <span><b>دراسة {fmtYmd(study.study_ymd)}</b>{study.created_by_name && <span className="st-author">كتب الدراسة: <b>{study.created_by_name}</b></span>}</span>
         {months != null && (months >= STUDY_STALE_MONTHS
           ? <span className="rx-flag warn">عمرها {monthsText(months)} — يمكن الوضع تغيّر</span>
           : <span className="rx-flag ok">عمرها {monthsText(months)}</span>)}
@@ -470,7 +528,7 @@ export function HistoryPane({ r, fam }) {
     .sort((a, b) => String(b.requested_ymd).localeCompare(String(a.requested_ymd)) || Number(b.id) - Number(a.id))
   const byId = new Map((fam?.members || r.family_members).map((m) => [String(m.id), m.name]))
   if (others.length === 0) return <p className="empty">هاد أول طلب لهالعيلة.</p>
-  const dec = (q) => !q.decision_type ? '—'
+  const dec = (q) => !q.decision_type || q.status_key === 'archive_mixed' ? '—'
     : `${DECISION_TYPES[q.decision_type]}${q.decision_type === 'percentage' && q.decision_value != null ? ` ${Number(q.decision_value)}%` : q.decision_type === 'fixed_amount' ? ` ${amt(q.decision_value)}` : ''}`
   return (
     <>
@@ -485,7 +543,7 @@ export function HistoryPane({ r, fam }) {
               <td>{(q.beneficiary_ids || []).map((x) => byId.get(String(x))).filter(Boolean).join('، ') || '—'}</td>
               <td>{dec(q)}</td>
               <td className="num">{amt(q.disbursed_total)}</td>
-              <td><span className="badge">{STATUSES[q.status]}</span></td>
+              <td><span className="badge">{statusLabel(q)}</span></td>
             </tr>
           ))}
         </tbody>
@@ -543,7 +601,7 @@ export function snapshotDiff(then, now) {
 export function SnapshotBar({ r, onLoadNow }) {
   const snap = r.decision_snapshot
   const [diff, setDiff] = useState(null)       // null | 'loading' | {items} | {error}
-  if (!r.decision_type) return null
+  if (!r.decision_type || r.awaiting_decision) return null
   if (!snap) return (
     <div className="rx-snap none">ما في لقطة يوم القرار لهالطلب (انقرّر قبل هالميزة) — اللي تحت هو وضع العيلة اليوم.</div>
   )

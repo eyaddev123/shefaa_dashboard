@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, AID_TYPES, STATUSES, awaitingReferral, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
+import { api, AID_TYPES, ARCHIVE_TONES, STATUSES, awaitingReferral, statusLabel, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import BottomSheet from '../components/BottomSheet.jsx'
+import { ArchiveButtons } from '../components/request/ArchiveResult.jsx'
 import { EditHistory } from '../components/request/CaseFile.jsx'
 
 // لون كل حالة: بانتظار = كهرماني، عند المجلس = بنفسجي، صدر/صُرف = أخضر، مرفوض = أحمر، مغلق/ملغى = رمادي
 const STATUS_TONE = {
   submitted: 'warn', under_review: 'blue', decided: 'good', disbursing: 'good', disbursed: 'good',
-  rejected: 'bad', closed: '', cancelled: '',
+  rejected: 'bad', closed: '', cancelled: '', ...ARCHIVE_TONES,
 }
-const statusBadge = (status) => <span className={`badge ${STATUS_TONE[status] ?? ''}`}>{STATUSES[status] || status}</span>
+const statusBadge = (r) => <span className={`badge ${STATUS_TONE[r.status_key || r.status] ?? ''}`}>{statusLabel(r)}</span>
 // ترتيب أزرار الحالة: مسار الطلب من التقديم للإغلاق
-const STATUS_ORDER = ['submitted', 'under_review', 'decided', 'disbursing', 'disbursed', 'closed', 'rejected', 'cancelled']
+const STATUS_ORDER = ['submitted', 'under_review', 'decided', 'disbursing', 'disbursed', 'closed', 'rejected', 'cancelled',
+  'archive_approved', 'archive_refused', 'archive_mixed', 'archive_unclear']
 const SEARCH_HINT = { name: 'ابحث باسم رب العائلة أو المستفيد…', phone: 'ابحث برقم الهاتف…', request_no: 'ابحث برقم الطلب…' }
 
 // «اليوم» و«أمس» أوضح من التاريخ للطلبات الجديدة
@@ -100,6 +102,9 @@ export default function Requests() {
   const inputRef = useRef(null)
   // تعديلات الطلب: من هون بس (مش بصفحة الطلب — board-open) ⇒ { id, items|null, err }
   const [edits, setEdits] = useState(null)
+  // آخر طلب أرشيف انحدّدت نتيجته من القائمة: السطر بيختفي من الفلتر، فالتراجع لازم يضلّ ظاهر
+  const [justSet, setJustSet] = useState(null)
+  const undoSet = async () => { await api.setArchiveResult(justSet.id, null).catch(() => {}); setJustSet(null); fetchRows() }
   const openEdits = (e, r) => {
     e.preventDefault(); e.stopPropagation()
     setEdits({ id: r.id, items: null, err: null })
@@ -246,6 +251,13 @@ export default function Requests() {
           </div>
         )}
 
+        {justSet && (
+          <div className="ar-done" role="status">
+            طلب {justSet.id}: {justSet.result === 'approved' ? 'تمت الموافقة' : 'عدم الموافقة'}
+            <button type="button" className="link-btn" onClick={undoSet}>تراجع</button>
+          </div>
+        )}
+
         <div className={`rq-list${loading && data ? ' rq-loading' : ''}`} role="table" aria-label="الطلبات">
           <div className="rq-row rq-row-head" role="row">
             <span role="columnheader">الطلب</span><span role="columnheader">العائلة</span>
@@ -282,7 +294,8 @@ export default function Requests() {
                 </span>
                 <span className="rq-c-what" role="cell">
                   <span className="rq-desc" title={r.description || ''}>{r.description?.trim() || <i>بلا وصف</i>}</span>
-                  <small><span className="rq-type">{AID_TYPES[r.aid_type] || r.aid_type}</span>{who && <> · لـ {who}</>}</small>
+                  {r.status_key === 'archive_unclear' && <span className="ar-said" title={r.decision_text || ''}>{r.decision_text?.trim() ? `القرار: ${r.decision_text.trim()}` : 'لا يوجد نصّ قرار'}</span>}
+                  <small><span className="rq-type">{AID_TYPES[r.aid_type] || r.aid_type}</span>{who && <> · لـ {who}</>}{r.created_by_name && <> · أضافه <b className="rq-adder">{r.created_by_name}</b></>}</small>
                 </span>
                 <span className="rq-c-party" role="cell">
                   {r.party_name || <span className="rq-none">—</span>}
@@ -295,7 +308,10 @@ export default function Requests() {
                   {paid && <small className="rq-paid">صُرف <span className="num">{fmtMoney(paid)}</span></small>}
                 </span>
                 <span className="rq-c-st" role="cell">
-                  {statusBadge(r.status)}
+                  {statusBadge(r)}
+                  {role === 'officer' && r.status_key === 'archive_unclear' && (
+                    <ArchiveButtons id={r.id} compact onSaved={(result) => { setJustSet({ id: r.id, result }); fetchRows() }} />
+                  )}
                   {r.session_no && <small>جلسة <span className="num">{r.session_no}</span></small>}
                 </span>
                 <span className="rq-go" aria-hidden="true">‹</span>

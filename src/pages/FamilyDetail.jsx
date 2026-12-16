@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, AID_TYPES, DECISION_TYPES, RELATIONS, STATUSES, MARITAL_STATUS, fmtDate, fmtDateTime, fmtMoney, todayLocal, cleanMobile } from '../api.js'
+import { api, AID_TYPES, DECISION_TYPES, RELATIONS, ARCHIVE_TONES, isArchiveResult, statusLabel, MARITAL_STATUS, fmtDate, fmtDateTime, fmtMoney, todayLocal, cleanMobile } from '../api.js'
 import { memberPayload } from '../components/family/MemberFields.jsx'
 import MemberDrawer, { MemberCard, relationChoices, WIFE_ORDERS } from '../components/family/MemberDrawer.jsx'
 import { AssetsTables } from '../components/family/StudyAssets.jsx'
@@ -12,13 +12,15 @@ import { CHILD_RELATIONS, HOUSING_OWNERSHIP, RESOURCE_KINDS, PROPERTY_OWNERSHIP,
 import Combobox from '../components/Combobox.jsx'
 import { useRole } from '../RoleContext.jsx'
 
-function statusBadge(status) {
+function statusBadge(r) {
+  const { status } = r
   const cls =
-    status === 'rejected' ? 'bad'
+    isArchiveResult(r) ? ARCHIVE_TONES[r.status_key]
+    : status === 'rejected' ? 'bad'
     : ['decided', 'disbursing', 'disbursed', 'closed'].includes(status) ? 'good'
     : ['submitted', 'under_review'].includes(status) ? 'warn'
     : ''
-  return <span className={`badge ${cls}`}>{STATUSES[status] || status}</span>
+  return <span className={`badge ${cls}`}>{statusLabel(r)}</span>
 }
 
 // ═══ إضافة فرد لملف قائم — نافذة جانبية، فرد واحد بالمرّة (members-drawer) ═══
@@ -284,7 +286,7 @@ function StudiesCard({ familyId, studies, canEdit }) {
             <tbody>
               {studies.map((s, i) => (
                 <tr key={s.id}>
-                  <td data-label="التاريخ"><Link to={`/social-studies/${s.id}`}>{fmtYmd(s.study_ymd)}</Link>{i === 0 && <span className="badge blue" style={{ marginInlineStart: 6 }}>الأحدث</span>}{s.locked_at && <span className="badge" style={{ marginInlineStart: 6 }}>مقفلة</span>}</td>
+                  <td data-label="التاريخ"><Link to={`/social-studies/${s.id}`}>{fmtYmd(s.study_ymd)}</Link>{i === 0 && <span className="badge blue" style={{ marginInlineStart: 6 }}>الأحدث</span>}{s.locked_at && <span className="badge" style={{ marginInlineStart: 6 }}>مقفلة</span>}{s.created_by_name && <small className="ff-by">كتبها: {s.created_by_name}</small>}</td>
                   <td data-label="السكن">{HOUSING_OWNERSHIP[s.housing_ownership] || '—'}{s.rent_amount != null && ` · ${fmtAmount(s.rent_amount)}`}</td>
                   <td data-label="بيساعدوا أهلهم">{s.helpers_text ? s.helpers_text : Number(s.members_support) > 0 ? fmtAmount(s.members_support) : '—'}</td>
                 </tr>
@@ -354,7 +356,7 @@ function HistoryCard({ history }) {
               <span className="ff-hist-when">{fmtDateTime(x.changed_at)} · {x.changed_by_name || '—'}</span>
               <span className="ff-hist-what">
                 {x.action === 'create' && (x.entity === 'family' ? <b>فتح الملف</b>
-                  : <><b>إضافة</b> {ENTITY_LABEL[x.entity]} {x.subject}{x.new_value ? ` (${x.new_value})` : ''}</>)}
+                  : <><b>إضافة</b> {ENTITY_LABEL[x.entity] || (x.entity === 'person' ? 'فرد:' : '')} {x.subject}{x.new_value ? ` (${x.new_value})` : ''}</>)}
                 {x.action === 'delete' && <><b className="ff-bad">حذف</b> {ENTITY_LABEL[x.entity] || (x.entity === 'person' ? 'فرد:' : '')} {x.subject}{x.old_value ? ` (${x.old_value})` : ''}{x.reason && <> — السبب: {x.reason}</>}</>}
                 {x.action === 'update' && <>
                   {x.subject && <b>{x.subject} · </b>}{x.entity === 'family' && <b>بيانات الملف · </b>}
@@ -530,8 +532,8 @@ export default function FamilyDetail() {
                 <strong>{DECISION_TYPES[active.decision_type] || active.decision_type}</strong>
                 {active.decision_type === 'percentage' && active.decision_value != null &&
                   <> — {Number(active.decision_value)}%</>}
-                {' · السقف لكل طلب: '}<strong>{fmtMoney(active.per_request_cap)}</strong>
-                {active.review_date && <> · تاريخ إعادة النظر: {fmtDate(active.review_date)}</>}
+                {' · الحد الأعلى لكل طلب: '}<strong>{fmtMoney(active.per_request_cap)}</strong>
+                {active.review_date && <> · صالح لحد {fmtDate(active.review_date)}</>}
               </p>
               <p className="hint">
                 مُنح من الطلب رقم{' '}
@@ -539,7 +541,7 @@ export default function FamilyDetail() {
                 {' '}بواسطة {active.granted_by_name || '—'} في {fmtDate(active.granted_at)}.
               </p>
               <p className="hint">
-                يمرّ الطلب تلقائياً إذا: التزامه ضمن السقف، ولم يفت تاريخ إعادة النظر،
+                يمرّ الطلب تلقائياً إذا: التزامه ضمن الحد الأعلى، ولم تنتهِ مدّة الاعتماد،
                 ولا يتضمن عملية، ولا في ملف العائلة مشكلة بيانات حاجبة.
               </p>
               {/* ═══ معلّق: عُدّلت هوية رب الأسرة، بانتظار تأكيد المدير المسؤول ═══ */}
@@ -654,7 +656,7 @@ export default function FamilyDetail() {
                   ))}
                 </td>
                 <td>{fmtDate(r.requested_at)}</td>
-                <td>{statusBadge(r.status)}</td>
+                <td>{statusBadge(r)}</td>
                 <td className="num">{fmtMoney(r.disbursed_total)}</td>
               </tr>
             ))}

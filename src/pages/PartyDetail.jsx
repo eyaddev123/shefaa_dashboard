@@ -5,6 +5,7 @@ import { useRole } from '../RoleContext.jsx'
 import { useDialogs } from '../dialogs.jsx'
 import { canWriteParties } from '../permissions.js'
 import PartyDialog from '../components/PartyDialog.jsx'
+import { servicesAr } from '../components/prices/offers.jsx'
 import { peopleAr, requestsAr, yearAr, yearsBack } from './Parties.jsx'
 
 // ═══ جهة خارجية واحدة — بياناتها، وما عملته معنا في السنة طلباً طلباً ═══
@@ -34,6 +35,19 @@ function RequestRow({ r }) {
           : <>{r.expected_cost != null ? fmtMoney(r.expected_cost) : '—'}<span>الكلفة المتوقعة</span></>}
       </div>
     </li>
+  )
+}
+
+// أسعارها إلها ورقة لحالها (/catalog/:id) — هون بس ملخّص وكبسة
+function PartyPrices({ party }) {
+  const [n, setN] = useState(null)
+  useEffect(() => { api.prices.list().then((d) => setN(d.prices.filter((p) => String(p.party_id) === String(party.id)).length)).catch(() => {}) }, [party.id])
+  if (n == null) return null
+  return (
+    <Link className="card pli-link" to={`/catalog/${party.id}`}>
+      <span><b>الأسعار</b><small>{n ? servicesAr(n) : 'بلا أسعار'}{party.discount_percent && ` · حسم الجمعية ${Number(party.discount_percent)}%`}</small></span>
+      <i aria-hidden="true">←</i>
+    </Link>
   )
 }
 
@@ -68,7 +82,7 @@ export default function PartyDetail() {
     catch (ex) { await dlg.alert({ title: 'تعذّر التنفيذ', body: ex.message }) }
   }
   const remove = async () => {
-    const ok = await dlg.confirm({ title: 'حذف الجهة', body: `حذف «${p.name}» نهائياً؟ (لا طلبات عليها)`, confirmLabel: 'حذف', danger: true })
+    const ok = await dlg.confirm({ title: 'حذف الجهة', body: `حذف «${p.name}» نهائياً؟ (لا طلبات عليها)\nوأسعارها المسجّلة تُحذف معها.`, confirmLabel: 'حذف', danger: true })
     if (!ok) return
     try { await api.deleteParty(p.id); navigate('/parties') }
     catch (ex) { await dlg.alert({ title: 'تعذّر التنفيذ', body: ex.message }) }
@@ -114,6 +128,8 @@ export default function PartyDetail() {
           </select>
         </div>
       </div>
+
+      <PartyPrices party={p} />
 
       {waiting.length > 0 && (
         <div className="card">

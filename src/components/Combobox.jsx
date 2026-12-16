@@ -84,8 +84,9 @@ function FloatingPanel({ anchorRef, onClose, children }) {
     raf = requestAnimationFrame(follow)
     return () => { window.removeEventListener('mousedown', onDoc); cancelAnimationFrame(raf) }
   }, [])
+  // opacity لا visibility: الحقل المخفيّ لا يقبل autoFocus، فكان البحث يحتاج كبسة ثانية
   return createPortal(
-    <div className="combo-panel" ref={panelRef} dir="rtl" style={pos || { visibility: 'hidden' }}>{children}</div>,
+    <div className="combo-panel" ref={panelRef} dir="rtl" style={pos || { top: 0, right: 0, opacity: 0 }}>{children}</div>,
     document.body)
 }
 
@@ -124,8 +125,9 @@ function listKeys(e, { list, active, setActive, onPick, onClose }) {
 // search: حقل فلترة أعلى القائمة (القوائم الطويلة). القصيرة (search={false}) تُفتح وتُختار بلا حقل.
 // custom: نصّ خانةٍ أسفل القائمة لقيمةٍ ليست فيها («اكتبي نوعاً آخر…») — Enter أو «+ «…»» يختارها،
 //         والقيمة الحرّة تظهر بالزرّ كما كُتبت. (بديل datalist — قائمة المتصفح رُفضت شكلاً.)
+// onNew(text): زرّ ثابت أسفل القائمة (newLabel) لعنصرٍ غير موجود — الإضافة نفسها عند المستدعي. Enter بلا نتيجة = الزرّ.
 export default function Combobox({ id, options, value, onChange, placeholder, emptyText = 'لا خيارات', invalid, describedBy,
-  search = true, custom }) {
+  search = true, custom, onNew, newLabel }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -138,12 +140,14 @@ export default function Combobox({ id, options, value, onChange, placeholder, em
   const current = options.find((o) => o.value === value) || (custom && value ? { value, label: value } : null)
   const listId = `${id}-list`
 
-  const show = () => { setQuery(''); setActive(Math.max(options.findIndex((o) => o.value === value), 0)); setOpen(true) }
+  const show = (text = '') => { setQuery(text); setActive(text ? 0 : Math.max(options.findIndex((o) => o.value === value), 0)); setOpen(true) }
   const close = () => { setOpen(false); triggerRef.current?.focus() }
   const pick = (o) => { onChange(o.value); close() }
+  const addNew = () => { setOpen(false); onNew(typed) }
   const keys = (e) => {
     // كتابة حرّة ثمّ Enter: القيمة المكتوبة (أو الخيار المطابق لها) لا العنصر المضاء
     if (custom && !search && e.key === 'Enter' && typed) { e.preventDefault(); pick(match || { value: typed }); return }
+    if (onNew && e.key === 'Enter' && !list.length) { e.preventDefault(); addNew(); return }
     listKeys(e, { list, active, setActive, onPick: pick, onClose: close })
   }
   const filterInput = (
@@ -164,6 +168,8 @@ export default function Combobox({ id, options, value, onChange, placeholder, em
         onKeyDown={(e) => {
           if (open) { if (!search && !custom) keys(e); return }
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); show() }
+          // إدخال متتالٍ: الكتابة على الزرّ تفتح القائمة وتفلترها
+          else if (onNew && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); show(e.key) }
         }}>
         <span className={`combo-value${current ? '' : ' is-empty'}`}>{current ? current.label : placeholder}</span>
         <span className="combo-chevron" aria-hidden="true" />
@@ -174,6 +180,7 @@ export default function Combobox({ id, options, value, onChange, placeholder, em
           <ComboList id={listId} options={list} active={active} selected={value} setActive={setActive} onPick={pick}
             emptyText={options.length === 0 ? emptyText : 'لا نتيجة بهذا الاسم'} />
           {custom && !search && filterInput}
+          {onNew && <button type="button" className="combo-new" onClick={addNew}>＋ {typed && !match ? `إضافة «${typed}»` : newLabel}</button>}
         </ComboPanel>
       )}
     </div>

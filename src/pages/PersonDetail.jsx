@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, AID_TYPES, DECISION_TYPES, RELATIONS, STATUSES, MARITAL_STATUS, maritalLabel, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
+import { api, AID_TYPES, DECISION_TYPES, RELATIONS, ARCHIVE_TONES, isArchiveResult, statusLabel, MARITAL_STATUS, maritalLabel, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import { isReadOnly } from '../permissions.js'
 import { workText, fmtAmount, EDUCATION_LEVELS, educationText } from '../family-file.js'
 
-function statusBadge(status) {
+function statusBadge(r) {
+  const { status } = r
   const cls =
-    status === 'rejected' ? 'bad'
+    isArchiveResult(r) ? ARCHIVE_TONES[r.status_key]
+    : status === 'rejected' ? 'bad'
     : ['decided', 'disbursing', 'disbursed', 'closed'].includes(status) ? 'good'
     : ['submitted', 'under_review'].includes(status) ? 'warn'
     : ''
-  return <span className={`badge ${cls}`}>{STATUSES[status] || status}</span>
+  return <span className={`badge ${cls}`}>{statusLabel(r)}</span>
 }
 
 // الابن/الابنة وحدهما تُفرض عليهما الحالة الاجتماعية
@@ -113,11 +115,11 @@ export default function PersonDetail() {
                 <td>{fmtDate(r.requested_at)}</td>
                 <td className="num">{r.session_no ? `جلسة ${r.session_no}` : '—'}</td>
                 <td>
-                  {r.decision_type
+                  {r.decision_type && r.status_key !== 'archive_mixed'
                     ? <>{DECISION_TYPES[r.decision_type]}{r.decision_value != null && ` — ${r.decision_type === 'percentage' ? Number(r.decision_value) + '%' : fmtMoney(r.decision_value)}`}</>
                     : '—'}
                 </td>
-                <td>{statusBadge(r.status)}</td>
+                <td>{statusBadge(r)}</td>
                 <td className="num">{fmtMoney(r.disbursed_total)}</td>
               </tr>
             ))}

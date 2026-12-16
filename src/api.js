@@ -88,6 +88,13 @@ async function postForm(path, form) {
   return data
 }
 
+const priceForm = ({ file, text, party_id }, choices) => {
+  const f = new FormData(); f.append('choices', JSON.stringify(choices))
+  if (party_id) f.append('party_id', party_id)
+  if (file) f.append('file', file); else f.append('text', text)
+  return f
+}
+
 export const api = {
   login: (username, password) =>
     http('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
@@ -237,10 +244,26 @@ export const api = {
   treasury: () => http('/treasury'),
   income: () => http('/income'),
   addIncome: (body) => http('/income', { method: 'POST', body: JSON.stringify(body) }),
-  catalog: () => http('/catalog'),
-  addDisease: (body) => http('/diseases', { method: 'POST', body: JSON.stringify(body) }),
-  addService: (body) => http('/services', { method: 'POST', body: JSON.stringify(body) }),
-  updateService: (id, body) => http(`/services/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  // ═══ أسعار الجهات ═══ { prices: [{party_id, service_id, price, discount, net…}], services: [{id, name, section}] }
+  prices: {
+    list: () => http('/prices'),
+    add: (body) => http('/prices', { method: 'POST', body: JSON.stringify(body) }),
+    update: (id, body) => http(`/prices/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+    remove: (id) => http(`/prices/${id}`, { method: 'DELETE' }),
+    history: (id) => http(`/prices/${id}/history`),
+    renameService: (id, body) => http(`/price-services/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    template: () => downloadFile('/api/prices/template', 'أسعار الجهات.xlsx'),
+    partyDiscount: (partyId, discount_percent) => http(`/parties/${partyId}/discount`, { method: 'PUT', body: JSON.stringify({ discount_percent }) }),
+    // src: { file } أو { text } ملصوق، وparty_id من ورقة جهة محدّدة
+    importPreview: (src, choices) => {
+      const f = priceForm(src, choices)
+      return postForm('/prices/import/preview', f)
+    },
+    importCommit: (src, choices, fingerprint) => {
+      const f = priceForm(src, choices); f.append('fingerprint', fingerprint)
+      return postForm('/prices/import/commit', f)
+    },
+  },
   // إدارة الموظفين والصلاحيات — المشرف العام حصراً
   users: () => http('/users'),
   userOptions: () => http('/users/options'),
@@ -638,6 +661,7 @@ export const api = {
   // تصوير الأوراق بالموبايل (QR) — phone-capture.js
   // تصحيح الطلب قبل أول صوت — السبب إجباري (request-edit.js)
   updateRequest: (id, body) => http(`/requests/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  setArchiveResult: (id, result) => http(`/requests/${id}/archive-result`, { method: 'PUT', body: JSON.stringify({ result }) }),
   cancelRequest: (id, reason) => http(`/requests/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
   deleteAttachment: (id, reason) => http(`/attachments/${id}/delete`, { method: 'POST', body: JSON.stringify({ reason }) }),
   captureStart: (body) => http('/capture-sessions', { method: 'POST', body: JSON.stringify(body) }),
@@ -768,7 +792,15 @@ export const STATUSES = {
   closed: 'مغلق',
   rejected: 'مرفوض',
   cancelled: 'ملغى',
+  // طلبات الأرشيف: نتيجتها من نصّ القرار بدل «مغلق» (status_key من الخادم)
+  archive_approved: 'تمت الموافقة',
+  archive_mixed: 'موافقة ورفض',
+  archive_refused: 'عدم الموافقة',
+  archive_unclear: 'غير واضح',
 }
+export const ARCHIVE_TONES = { archive_approved: 'good', archive_refused: 'bad', archive_mixed: 'warn', archive_unclear: '' }
+export const statusLabel = (r) => STATUSES[r.status_key] || STATUSES[r.status] || r.status
+export const isArchiveResult = (r) => !!r.status_key?.startsWith('archive_')
 
 export const DECISION_TYPES = {
   full_approval: 'موافقة كاملة',
@@ -822,27 +854,10 @@ export const INCOME_KINDS = {
   other: 'أخرى',
 }
 
-export const SERVICE_TYPES = {
-  surgery: 'عملية',
-  medicine: 'دواء',
-  session: 'جلسة',
-  equipment: 'تجهيزات',
-  test: 'تحليل/صورة',
-  other: 'أخرى',
-}
-
 export const SERVICE_UNITS = {
   once: 'مرة واحدة',
   month: 'شهرياً',
   session: 'بالجلسة',
-}
-
-export const DISEASE_CATEGORIES = {
-  chronic: 'مزمن',
-  surgical: 'جراحي',
-  acute: 'حاد',
-  disability: 'إعاقة',
-  other: 'أخرى',
 }
 
 // ─── نظام العيادات ───

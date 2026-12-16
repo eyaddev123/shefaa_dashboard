@@ -89,7 +89,7 @@ export default function ReferralLetter({ r, signer }) {
       <p>
         من ملف الجمعية رقم <bdi dir="ltr">{r.file_number}</bdi>، وذلك من أجل:
       </p>
-      <p className="pl-need">{r.description}</p>
+      <p className="pl-need">{r.service_name && <><b>{r.service_name}</b><br /></>}{r.description}</p>
 
       <div className="pl-cover">
         <div className="pl-cover-label">ما تتحمّله الجمعية</div>

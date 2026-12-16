@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, AID_TYPES, RELATIONS, STATUSES, fmtDate } from '../api.js'
+import { api, AID_TYPES, RELATIONS, statusLabel, fmtDate } from '../api.js'
 
 export default function Search() {
   const [params, setParams] = useSearchParams()
@@ -98,7 +98,7 @@ export default function Search() {
                   <td>{r.head_name}</td>
                   <td>{AID_TYPES[r.aid_type]}</td>
                   <td>{fmtDate(r.requested_at)}</td>
-                  <td><span className="badge">{STATUSES[r.status]}</span></td>
+                  <td><span className="badge">{statusLabel(r)}</span></td>
                 </tr>
               ))}
             </tbody>

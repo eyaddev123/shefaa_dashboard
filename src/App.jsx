@@ -30,7 +30,8 @@ import BoardSessions from './pages/BoardSessions.jsx'
 import Vouchers from './pages/Vouchers.jsx'
 import Reconciliation from './pages/Reconciliation.jsx'
 import Treasury from './pages/Treasury.jsx'
-import Catalog from './pages/Catalog.jsx'
+import Prices from './pages/Prices.jsx'
+import PriceSheet from './pages/PriceSheet.jsx'
 import Parties from './pages/Parties.jsx'
 import PartyDetail from './pages/PartyDetail.jsx'
 import ClinicDoctors from './pages/ClinicDoctors.jsx'
@@ -279,7 +280,8 @@ function Shell() {
           <Route path="/data-quality" element={aid(<DataQuality />)} />
           <Route path="/vouchers" element={<Guard allow={canSeeAidFinance}><Vouchers /></Guard>} />
           <Route path="/treasury" element={<Guard allow={canSeeAidFinance}><Treasury /></Guard>} />
-          <Route path="/catalog" element={<Guard allow={canSeeCatalogPage}><Catalog /></Guard>} />
+          <Route path="/catalog" element={<Guard allow={canSeeCatalogPage}><Prices /></Guard>} />
+          <Route path="/catalog/:id" element={<Guard allow={canSeeCatalogPage}><PriceSheet /></Guard>} />
           <Route path="/reconciliation" element={
             <Guard allow={canSeeReconciliation}><Reconciliation /></Guard>} />
           <Route path="/clinic/doctors" element={

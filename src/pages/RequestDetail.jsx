@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, AID_TYPES, DECISION_TYPES, PARTY_KINDS, PAYMENT_METHODS, REFERABLE_DECISIONS, STATUSES, committedFromDecision, costSplit, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
+import { api, AID_TYPES, DECISION_TYPES, PARTY_KINDS, PAYMENT_METHODS, REFERABLE_DECISIONS, ARCHIVE_TONES, isArchiveResult, statusLabel, committedFromDecision, costSplit, fmtDate, fmtDateTime, fmtMoney, todayLocal } from '../api.js'
+import { fmtYmd } from '../family-file.js'
 import { useRole } from '../RoleContext.jsx'
 import { canReferRequest } from '../permissions.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
+import { PriceCompare, PriceLink, usePriceOffers } from '../components/prices/offers.jsx'
+import ArchiveResult, { ArchiveSet } from '../components/request/ArchiveResult.jsx'
 import ReferralLetter, { printLetter } from '../components/ReferralLetter.jsx'
-import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, caseSections, HistoryPane, PeoplePane, RequestPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
+import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, caseSections, HistoryPane, PeoplePane, FilesPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
 import { aidDecisionMessage } from '../aid-messages.js'
 import DiscountInput, { digitsOnly } from '../components/DiscountInput.jsx'
 import MoneyHint from '../components/MoneyHint.jsx'
@@ -41,6 +44,17 @@ const DECISION_SHORT = { full_approval: 'موافقة كاملة', percentage: '
 // فكان يعلق للأبد بـ«بانتظار التنفيذ». يبقى بـ DECISION_TYPES ليُعرض أيّ قرارٍ قديم أو مستورد به.
 const DECISION_CHOICES = Object.entries(DECISION_TYPES).filter(([k]) => k !== 'exemption')
 
+// مدّة الاعتماد الدائم بالشهور (المستخدم 12-13: «ما بدي يكون تاريخ، حط لي شهور») — بتنحفظ review_date:
+// آخر يوم صالح، وبعده طلبات العيلة بترجع للمجلس لحالها (evaluateStandingApproval)
+export function addMonths(ymd, n) {
+  const [y, m, d] = ymd.split('-').map(Number)
+  const t = y * 12 + (m - 1) + n, yy = Math.floor(t / 12), mm = (t % 12) + 1
+  const dd = Math.min(d, new Date(Date.UTC(yy, mm, 0)).getUTCDate())   // 31/1 + شهر ⇒ آخر شباط
+  return `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`
+}
+const monthsUntil = (ymd, from) => { for (let n = 1; n <= 99; n++) if (addMonths(from, n) >= ymd) return n; return 99 }
+const monthWord = (n) => (n === 1 ? 'شهر واحد' : n === 2 ? 'شهرين' : n <= 10 ? `${n} شهور` : `${n} شهر`)
+
 function DecisionForm({ request, onSaved, editing, onCancel }) {
   // تعديل قرار بنفس الجلسة: يبدأ بالقرار المحفوظ
   const [form, setForm] = useState(() => (editing ? {
@@ -50,12 +64,10 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
   } : { decision_type: 'percentage', decision_value: '', decision_text: '' }))
   // حسم الطبيب: يبدأ بما كتبته الموظفة، والمجلس يضيفه أو يعدّله أو يشيله
   const [discount, setDiscount] = useState(request.provider_discount != null ? String(Number(request.provider_discount)) : '')
-  // أساس النسبة مع الحسم: full = من الكاملة والحسم من ضمنها (الافتراضي)، net = من المبلغ بعد الحسم
-  const [basis, setBasis] = useState(editing && request.percentage_basis === 'net' ? 'net' : 'full')
   // الاعتماد الدائم: خيار يُضاف للقرار نفسه لا شاشة منفصلة — القرار ومنحُه فعل واحد
   const g = editing ? request.granted_standing : null
-  const [standing, setStanding] = useState(g ? { on: true, cap: String(Number(g.per_request_cap)), review_date: g.review_date || '' }
-    : { on: false, cap: '', review_date: '' })
+  const [standing, setStanding] = useState(g ? { on: true, cap: String(Number(g.per_request_cap)), months: g.review_date ? monthsUntil(g.review_date, todayLocal()) : 1 }
+    : { on: false, cap: '', months: 1 })
   const [treasury, setTreasury] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
@@ -64,31 +76,51 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
   useEffect(() => { api.treasury().then(setTreasury).catch(() => {}) }, [])
 
   const type = form.decision_type
-  // الطلب وصل بلا كلفة (الموظفة ما عرفتها) ⇒ العضو بيكتبها هون وبتنحفظ مع القرار
-  const noCost = !(Number(request.expected_cost) > 0)
-  const [costIn, setCostIn] = useState('')
-  const cost = noCost ? Number(costIn) || 0 : Number(request.expected_cost)
+  // الكلفة بتطلع متل ما كتبتها الموظفة والمجلس بيعدّلها (12-13: «المريض جايب مشفى غالي ونحنا عنا أرخص»)
+  const curCost = Number(request.expected_cost) || 0
+  const noCost = !curCost
+  const [costIn, setCostIn] = useState(curCost ? String(curCost) : '')
+  const cost = Number(costIn) || 0
+  // كلفة الموظفة: 0 = كانت فاضية وكتبها المجلس (راجع cost_before_board)
+  const officerCost = request.cost_before_board != null ? Number(request.cost_before_board) : curCost
+  // الجهة: بتبدأ باللي اقترحته الموظفة، والمجلس بيحدّد غيرها أو بيضيف جهة جديدة
+  const [partyId, setPartyId] = useState(request.party_id ? String(request.party_id) : '')
+  const [parties, setParties] = useState([])
+  const [addingParty, setAddingParty] = useState(false)
+  const loadParties = useCallback(() => api.parties().then((d) => setParties(d.parties)).catch(() => {}), [])
+  useEffect(() => { loadParties() }, [loadParties])
+  // الأسعار المسجّلة بنافذة «مقارنة الأسعار»؛ الكلفة والجهة والحسم خانات عادية ظاهرة دايماً (12-16)
+  const [serviceId, setServiceId] = useState(request.service_id ? String(request.service_id) : '')
+  const po = usePriceOffers({ serviceId, setServiceId, partyId, setPartyId, cost: costIn, setCost: setCostIn, disc: discount, setDisc: setDiscount,
+    currentService: request.service_id ? { id: request.service_id, name: request.service_name } : null })
   const disc = Number(discount) || 0
   const discBad = disc > 0 && (!cost || disc > cost)
+  // التوفير = الفرق بالمبلغ بعد الحسم، مو بالكلفة الكاملة: 8,000−800 ⇐ 6,000−3,000 يعني 4,200 مو 2,000 (12-16)
+  const officerDisc = Number(request.provider_discount_requested ?? (request.provider_discount_stage === 'decision' ? 0 : request.provider_discount)) || 0
+  const officerNet = officerCost - officerDisc
+  const netDiff = officerCost > 0 && cost > 0 && !discBad ? officerNet - (cost - disc) : 0
+  // سعر مسجّل أقل لنفس الخدمة عند جهة تانية ⇒ شريط، وكبسة وحدة بتختاره (12-16: «حبيت شكل اختيار الجهة الأرخص»)
+  const top = serviceId ? po.offersOf(serviceId)[0] : null
+  const best = top && String(top.party_id) !== partyId && (!cost || top.net < cost - disc) ? top : null
   const pays = ['full_approval', 'percentage', 'fixed_amount'].includes(type)
   // «حسم الجمعية فقط»: الجمعية ما بتدفع — مساعدتها الحسم اللي أخدته من الطبيب، فالحسم إجباري
   const discOnly = type === 'discount_only'
   const withDisc = pays || discOnly
   const discMissing = discOnly && !(disc > 0)
   // الكلفة إجبارية للموافقة الكاملة وبالنسبة (قرار المستخدم 12-11) — نفس شرط الخادم (COST_REQUIRED)
-  const costRequired = ['full_approval', 'percentage'].includes(type)
-  const costMissing = costRequired && !(cost > 0)
+  const costRequired = ['full_approval', 'percentage'].includes(type) || !noCost
+  const costMissing = withDisc && costRequired && !(cost > 0)
   const needsValue = type === 'percentage' || type === 'fixed_amount'
   const value = Number(form.decision_value) || 0
-  // الأساس يهمّ فقط مع نسبة وحسم؛ غير هيك الحساب نفسه
-  const showBasis = type === 'percentage' && disc > 0 && cost > 0 && !discBad
-  const effBasis = showBasis ? basis : 'full'
+  // النسبة دايماً من الكلفة الكاملة والحسم من ضمنها (قرار المستخدم 12-16 بالأرقام: 50% من 750,000 = 375,000،
+  // منها 225,000 حسم، والجمعية بتكمّل 150,000) — فما في سؤال «النسبة من شو؟»
+  const effBasis = 'full'
 
   const committed = committedFromDecision(type, form.decision_value, cost, discBad ? 0 : disc, effBasis)
   const exceeds = treasury && committed > treasury.available
+  // الحسم لحاله بيغطّي حصّة النسبة ⇒ الجمعية ما بتدفع شي
   const share = (cost * value) / 100
-  // الحسم لحاله أكبر من حصّة النسبة (بالأساس أ) ⇒ الجمعية ما بتدفع شي
-  const discSwallows = type === 'percentage' && effBasis === 'full' && disc > 0 && cost > 0 && value > 0 && disc >= share
+  const discSwallows = type === 'percentage' && disc > 0 && cost > 0 && !discBad && value > 0 && disc >= share
   // الاعتماد الدائم متاح فقط مع الموافقة الكاملة أو النسبة — نفس شرط الخادم حرفياً.
   const standingAllowed = ['full_approval', 'percentage'].includes(type)
   const sp = (pays && !discBad && (!needsValue || value > 0)) || (discOnly && disc > 0 && !discBad)
@@ -103,19 +135,20 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
         decision_value: needsValue && form.decision_value ? Number(form.decision_value) : null,
         provider_discount: disc > 0 ? disc : null,
         percentage_basis: effBasis,
-        ...(noCost && Number(costIn) > 0 ? { expected_cost: Number(costIn) } : {}),
+        ...(withDisc && cost > 0 && cost !== curCost ? { expected_cost: cost } : {}),
+        ...(withDisc ? { party_id: partyId ? Number(partyId) : null, service_id: serviceId ? Number(serviceId) : null } : {}),
         ...(standingAllowed && standing.on ? {
           grant_standing_approval: true,
           standing_per_request_cap: Number(standing.cap),
-          standing_review_date: standing.review_date || null,
+          standing_review_date: addMonths(todayLocal(), standing.months),
         } : {}),
       })
       onSaved()
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
-  const pctTxt = `${value || '؟'}%`
 
   return (
+    <>
     <form id="decision-form" className="rx-form" onSubmit={submit}>
       <div className="rx-seg" role="radiogroup" aria-label="نوع القرار">
         {(form.decision_type === 'exemption' ? Object.entries(DECISION_TYPES) : DECISION_CHOICES).map(([k, v]) => (
@@ -129,14 +162,40 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
 
       {/* الخيارات فوق والزرّ تحت ثابتين؛ يلّي بيتمرّر هو هالجسم بس */}
       <div className="rx-form-body">
-      {noCost && withDisc && (
+      {withDisc && best && (
+        <div className="dec-best">
+          <div>
+            <b>{cost ? 'سعر أقل' : 'سعر مسجّل'}: {fmtMoney(best.net)}</b>
+            <small>{best.party_name}{cost > 0 && <> · توفير {fmtMoney(cost - disc - best.net)}</>}</small>
+          </div>
+          <button type="button" onClick={() => po.pick(serviceId, best)}>اختياره</button>
+        </div>
+      )}
+      {/* الرقم أوّل (12-16): أغلب الطلبات — متل الأدوية الدائمة — ما إلها سعر مسجّل */}
+      {withDisc && (
         <div className="rx-row dec-cost">
           <div className="field money-field">
-            <label htmlFor="dec-cost">كلفة الطلب{costRequired && ' *'} <span className="badge warn">الطلب وصل بلا كلفة</span></label>
+            <label htmlFor="dec-cost">كلفة الطلب{costRequired && ' *'} {noCost && <span className="badge warn">الطلب وصل بلا كلفة</span>}</label>
             <MoneyHint value={costIn} />
             <input id="dec-cost" type="text" inputMode="numeric" dir="ltr" autoComplete="off" value={costIn} required={costRequired}
                    onChange={(e) => setCostIn(digitsOnly(e.target.value))} placeholder="الكلفة الكاملة من ورقة المشفى" />
+            {officerCost > 0 && cost !== officerCost && <div className="disc-msg muted">الموظفة كانت كاتبة {fmtMoney(officerCost)}.</div>}
           </div>
+        </div>
+      )}
+      {withDisc && (
+        <div className="field dec-party">
+          <label htmlFor="dec-party">الجهة</label>
+          <div className="dec-party-row">
+            <Combobox id="dec-party" value={partyId} onChange={po.chooseParty} placeholder="غير محدّدة"
+              emptyText="لا توجد جهات"
+              options={[{ value: '', label: 'غير محدّدة' },
+                ...parties.filter((p) => p.is_active || String(p.id) === partyId).sort(byNameAr)
+                  .map((p) => ({ value: String(p.id), label: p.name, meta: PARTY_KINDS[p.kind] }))]} />
+            <button type="button" className="ghost" onClick={() => setAddingParty(true)}>＋ جهة جديدة</button>
+          </div>
+          <PriceLink po={po} partyId={partyId} />
+          {!partyId && <div className="disc-msg muted">إن لم تُحدَّد، تختارها الموظفة بعد القرار.</div>}
         </div>
       )}
       {needsValue && (
@@ -164,17 +223,10 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
         </div>
       )}
 
-      {showBasis && value > 0 && (
-        <div className="rx-basis" role="radiogroup" aria-label="النسبة من شو؟">
-          <span className="ff-lbl">النسبة من شو؟</span>
-          <label className={basis === 'full' ? 'on' : ''}>
-            <input type="radio" name="basis" checked={basis === 'full'} onChange={() => setBasis('full')} />
-            {pctTxt} من الكلفة الكاملة والحسم من ضمنها
-          </label>
-          <label className={basis === 'net' ? 'on' : ''}>
-            <input type="radio" name="basis" checked={basis === 'net'} onChange={() => setBasis('net')} />
-            {pctTxt} من المبلغ بعد الحسم
-          </label>
+      {withDisc && netDiff !== 0 && (
+        <div className={`dec-save${netDiff < 0 ? ' more' : ''}`}>
+          <b>{netDiff > 0 ? 'التوفير' : 'الزيادة'}: {fmtMoney(Math.abs(netDiff))}</b>
+          <small>{officerDisc || disc ? 'بعد الحسم: ' : ''}كانت {fmtMoney(officerNet)} وصارت {fmtMoney(cost - disc)}</small>
         </div>
       )}
 
@@ -190,8 +242,8 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
       {discOnly && !cost && <div className="warn-box">⚠️ «حسم الجمعية فقط» بدّه الكلفة الكاملة لينحسب الحسم منها — اكتبوها فوق.</div>}
       {discSwallows && (
         <div className="warn-box">
-          ⚠️ حسم الجمعية لحاله ({fmtMoney(disc)}) أكبر من {pctTxt} من الكلفة ({fmtMoney(share)}) ⇐ الجمعية ما بتدفع شي،
-          والمريض بيدفع {fmtMoney(cost - disc)}. إذا بدكم الجمعية تساعد، اختاروا «من المبلغ بعد الحسم» أو نسبة أعلى.
+          ⚠️ الحسم ({fmtMoney(disc)}) يغطّي نسبة {value}% من الكلفة ({fmtMoney(share)})، فالجمعية لا تدفع شيئاً
+          والمريض يدفع {fmtMoney(cost - disc)}. لتدفع الجمعية، اختاروا نسبة أعلى.
         </div>
       )}
       {exceeds && (
@@ -209,23 +261,32 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
             <span>اعتماد العائلة كحالة دائمة</span>
           </label>
           <p className="hint">
-            طلبات هالعيلة بعد اليوم بتنعتمد تلقائياً بنفس القرار بلا مجلس — ضمن السقف، وبلا عمليات، وبلا مشاكل بيانات حاجبة.
+            طلبات هالعيلة بعد اليوم بتنعتمد تلقائياً بنفس القرار بلا مجلس — ضمن الحد الأعلى والمدّة، وبلا عمليات، وبلا مشاكل بيانات حاجبة.
             {type === 'percentage' && ' والحسم بالطلبات الجاية بينحسب من ضمن النسبة.'}
           </p>
           {standing.on && (
             <div className="rx-row">
               <div className="field money-field">
-                <label>السقف لكل طلب</label>
+                <label htmlFor="st-cap">الحد الأعلى</label>
                 <MoneyHint value={standing.cap} />
-                <input type="text" inputMode="numeric" dir="ltr" autoComplete="off" required value={standing.cap}
+                <input id="st-cap" type="text" inputMode="numeric" dir="ltr" autoComplete="off" required value={standing.cap}
                        onChange={(e) => setStanding((v) => ({ ...v, cap: digitsOnly(e.target.value) }))} />
               </div>
               <div className="field">
-                <label>إعادة النظر</label>
-                <input type="date" value={standing.review_date}
-                       onChange={(e) => setStanding((v) => ({ ...v, review_date: e.target.value }))} />
+                <span className="st-lbl" id="st-months-l">صالح كم شهر؟</span>
+                <div className="st-step" role="group" aria-labelledby="st-months-l">
+                  <button type="button" aria-label="شهر أقل" disabled={standing.months <= 1}
+                          onClick={() => setStanding((v) => ({ ...v, months: Math.max(1, v.months - 1) }))}>−</button>
+                  <output aria-live="polite">{monthWord(standing.months)}</output>
+                  <button type="button" aria-label="شهر زيادة" disabled={standing.months >= 99}
+                          onClick={() => setStanding((v) => ({ ...v, months: Math.min(99, v.months + 1) }))}>+</button>
+                </div>
               </div>
             </div>
+          )}
+          {standing.on && (
+            <p className="st-until">صالح <b>{monthWord(standing.months)}</b>، لحد <b>{fmtYmd(addMonths(todayLocal(), standing.months))}</b>.
+              {Number(standing.cap) > 0 && <> كل طلب على الجمعية منه <b>{fmtMoney(Number(standing.cap))}</b> أو أقل بينعتمد لحاله.</>} بعدها بترجع الطلبات للمجلس.</p>
           )}
         </div>
       )}
@@ -242,6 +303,13 @@ function DecisionForm({ request, onSaved, editing, onCancel }) {
         {editing && <button type="button" className="ghost" disabled={busy} onClick={onCancel}>إلغاء التعديل</button>}
       </div>
     </form>
+    {/* برّا الفورم: نافذة الجهة فورم لحالها */}
+    {po.comparing && <PriceCompare po={po} serviceId={serviceId} partyId={partyId} />}
+    {addingParty && (
+      <PartyDialog onClose={() => setAddingParty(false)}
+        onSaved={async (p) => { setAddingParty(false); await loadParties(); po.chooseParty(String(p.id)) }} />
+    )}
+    </>
   )
 }
 
@@ -278,6 +346,12 @@ function ReferralCard({ r, onChanged }) {
     if (changing && r.letter_printed_at) {
       const ok = await dlg.confirm({ title: 'تغيير الجهة', confirmLabel: 'تغيير الجهة',
         body: `طُبع كتاب تحويل إلى «${r.party_name}». بعد التغيير يُطبع كتابٌ جديد للجهة الجديدة، والقديم لا يُعتمد.` })
+      if (!ok) return
+    }
+    // المجلس حدّد الجهة (غالباً لأن سعرها أرخص) ⇒ تغييرها بدّه تأكيد، وبينكتب بسجلّ الطلب
+    if (r.party_decided_by && String(r.party_id) !== partyId) {
+      const ok = await dlg.confirm({ title: 'المجلس حدّد الجهة', confirmLabel: 'غيّر الجهة',
+        body: `المجلس قرّر يبعته على «${r.party_name}»، والكلفة محسوبة على هالأساس. إذا غيّرتها بينكتب التغيير باسمك بسجلّ الطلب.` })
       if (!ok) return
     }
     await api.referRequest(r.id, Number(partyId))
@@ -323,6 +397,7 @@ function ReferralCard({ r, onChanged }) {
         <>
           <p className="ap-refer-hint">
             {r.referred_at ? 'اختر الجهة الجديدة.'
+              : r.party_decided_by ? <>صدر القرار، والمجلس حدّد الجهة: <strong>{r.party_name}</strong>. ثبّت التوجيه واطبع الكتاب.</>
               : r.party_id ? <>صدر القرار. الجهة المقترحة مع الطلب: <strong>{r.party_name}</strong> — ثبّتها أو اختر غيرها.</>
               : 'صدر القرار. اختر الجهة التي سيُحوَّل إليها المستفيد.'}
           </p>
@@ -342,7 +417,7 @@ function ReferralCard({ r, onChanged }) {
         </>
       ) : (
         <p className="empty">
-          بانتظار موظف الإدخال لتثبيت الجهة{r.party_name && <> — المقترحة: <strong>{r.party_name}</strong></>}
+          بانتظار موظف الإدخال لتثبيت الجهة{r.party_name && <> — {r.party_decided_by ? 'حدّدها المجلس' : 'المقترحة'}: <strong>{r.party_name}</strong></>}
         </p>
       )}
     </div>
@@ -405,13 +480,13 @@ export default function RequestDetail() {
   const { id } = useParams()
   const [r, setR] = useState(null)
   const [err, setErr] = useState(null)
-  const [tab, setTab] = useState('req')
+  const [tab, setTab] = useState('people')
   const [capturing, setCapturing] = useState(false)   // نافذة QR «صوّري بالموبايل»
   const { role, isDecider, member } = useRole()
 
   const load = useCallback(() => api.request(id).then(setR).catch((e) => setErr(e.message)), [id])
   // طلب جديد (التالي/السابق) ⇒ من أوّل قسم
-  useEffect(() => { setErr(null); setTab('req'); load() }, [load])
+  useEffect(() => { setErr(null); setTab('people'); load() }, [load])
 
   // الأقسام تحت بعضها والشريط ثابت فوق: القسم اللي وصلنا له بيتلوّن بالشريط (متل الكبسة عليه)
   const tabsRef = useRef(null)
@@ -488,7 +563,9 @@ export default function RequestDetail() {
   if (err) return <p className="error">{err}</p>
   if (!r || String(r.id) !== String(id)) return <p className="empty">جارٍ التحميل…</p>
 
-  const decided = !!r.decision_type
+  // المؤجّل بعد ما تتسكّر جلسته بيرجع ناطر قرار (awaiting_decision من الخادم) — مو «صدر القرار»
+  const back = r.decision_type === 'postponed' && r.awaiting_decision
+  const decided = !!r.decision_type && !back
   // طلب مُغلق بلا قرار (أرشيف الاستيراد: كل طلبات الإنتاج closed) — لا تصويت ولا خطوة «الآن»؛
   // الخادم يرفض الرأي عليه أصلاً (REVIEW_LOCKED)
   const archived = !decided && !['submitted', 'under_review'].includes(r.status)
@@ -551,13 +628,13 @@ export default function RequestDetail() {
     { key: 'decided', label: decided && r.board_session_no ? `قرار المجلس — جلسة ${r.board_session_no}` : 'قرار المجلس بجلسة',
       done: decided, now: !decided && !archived && !cancelled },
     ...(referable || !decided ? [{ key: 'referred', label: r.referred_at ? `وُجِّه إلى ${r.party_name}` : 'التوجيه لجهة', done: !!r.referred_at, now: referable && !r.referred_at && !archived }] : []),
-    { key: 'notified', label: 'إبلاغ المستفيد', done: !!r.notified_at, now: decided && !r.notified_at && (!referable || !!r.referred_at) },
-    { key: 'fulfilled', label: 'استفاد (مطابقة الأمين)', done: !!r.fulfilled_at, now: !!r.notified_at && !r.fulfilled_at && !archived },
+    { key: 'notified', label: 'إبلاغ المستفيد', done: decided && !!r.notified_at, now: decided && !r.notified_at && (!referable || !!r.referred_at) },
+    { key: 'fulfilled', label: 'استفاد (مطابقة الأمين)', done: !!r.fulfilled_at, now: decided && !!r.notified_at && !r.fulfilled_at && !archived },
   ]
 
   const ready = famReady
   const panes = {
-    req: <RequestPane r={r} fam={fam} canUpload={role === 'officer' && !cancelled} onUpload={uploadFile}
+    files: <FilesPane r={r} canUpload={role === 'officer' && !cancelled} onUpload={uploadFile}
       onPhoneCapture={() => setCapturing(true)} onDeleteAttachment={canFix ? deleteAttachment : null}
       lockNote={role === 'officer' && !archived ? r.edit_lock : null} />,
     people: <PeoplePane r={r} fam={ready ? fam : null} study={study} />,
@@ -601,7 +678,8 @@ export default function RequestDetail() {
     <>
       <div className="rx-dec">
         <h3>طلب من الأرشيف</h3>
-        <p className="rx-hint">مُغلق بالأرشيف بلا قرار مسجّل بالنظام — ما في قرار عليه.</p>
+        {isArchiveResult(r) ? <ArchiveResult r={r} canSet={role === 'officer'} onSaved={load} />
+          : <p className="rx-hint">طلب مغلق بلا قرار مسجّل.</p>}
       </div>
       {r.vouchers.length > 0 && vouchersBox}
     </>
@@ -620,13 +698,14 @@ export default function RequestDetail() {
     <>
       <div className="rx-dec">
         <h3>القرار</h3>
-        <div className={`decision-box ${r.decision_type === 'rejected' ? 'rejected' : ''}`}>
-          <strong>{DECISION_TYPES[r.decision_type]}</strong>
-          {r.decision_value != null && (
+        <div className={`decision-box ${(isArchiveResult(r) ? r.status_key === 'archive_refused' : r.decision_type === 'rejected') ? 'rejected' : ''}`}>
+          <strong>{isArchiveResult(r) ? statusLabel(r) : DECISION_TYPES[r.decision_type]}</strong>
+          {r.decision_value != null && r.status_key !== 'archive_mixed' && (
             <> — {r.decision_type === 'percentage' ? `${Number(r.decision_value)}%` : fmtMoney(r.decision_value)}</>
           )}
           <CostSplit r={r} />
-          {r.decision_text && <p style={{ fontSize: 13, marginTop: 6 }}>{r.decision_text}</p>}
+          {r.decision_text && <p className={isArchiveResult(r) ? 'ar-text' : undefined} style={{ fontSize: 13, marginTop: 6 }}>{r.decision_text}</p>}
+          {(r.status_key === 'archive_unclear' || r.archive_result) && <ArchiveSet r={r} canSet={role === 'officer'} onSaved={load} />}
           <DecisionMeta r={r} />
           <button className="whatsapp" style={{ marginTop: 12 }} onClick={notifyWhatsApp}>
             {r.notified_at ? 'إعادة إرسال إشعار واتساب' : '📱 إبلاغ المستفيد عبر واتساب'}
@@ -650,6 +729,12 @@ export default function RequestDetail() {
   ) : (
     <div className={`rx-dec ${canDecideHere ? 'rx-dec-form' : ''}`}>
       <h3>{canDecideHere ? 'القرار' : 'بانتظار قرار المجلس'}</h3>
+      {/* تأجّل بجلسة تسكّرت: الموظفة لسّا لازم تبلّغ العيلة بالتأجيل (لوحتها بتدلّها لهون) */}
+      {back && role === 'officer' && (
+        <button type="button" className="whatsapp" style={{ marginBottom: 10 }} onClick={notifyWhatsApp}>
+          {r.notified_at ? 'إعادة إرسال إشعار واتساب' : '📱 إبلاغ المستفيد عبر واتساب'}
+        </button>
+      )}
       {r.auto_skip_reason && <div className="warn-box">ما انعتمد تلقائياً: {r.auto_skip_reason} — فمشي لجلسة المجلس.</div>}
       {canDecideHere ? (
         <>
@@ -708,11 +793,13 @@ export default function RequestDetail() {
                 <div className="rx-crumb"><Link className="plain" to={`/requests/${bs.pending[0].id}`}>{bs.pending.length} {bs.pending.length === 1 ? 'طلب' : 'طلبات'} بانتظار قرار المجلس ←</Link></div>
               )}
               <h2>{AID_TYPES[r.aid_type]} — {r.beneficiaries.map((b) => b.name).join('، ')}</h2>
+              {/* شو الطلب من أوّل نظرة — التفاصيل تحت سطر المريض بالجدول */}
+              {r.description?.trim() && <p className="rx-ask">{r.description.trim()}</p>}
               <div className="rx-sub">
                 طلب {r.id} · ملف <Link className="plain" to={`/families/${r.family_id}`}>{r.file_number}</Link>
                 {!r.beneficiaries.some((b) => b.relation === 'head') && <> · رب الأسرة {r.head_name}</>}
-                {' '}· قُدّم {fmtDate(r.requested_at)} · <span className="badge blue">{STATUSES[r.status]}</span>
-                {r.notified_at && <> <span className="badge good">أُبلغ ✓</span></>}
+                {' '}· قُدّم {fmtDate(r.requested_at)} · <span className={`badge ${isArchiveResult(r) ? ARCHIVE_TONES[r.status_key] : 'blue'}`}>{statusLabel(r)}</span>
+                {decided && r.notified_at && <> <span className="badge good">أُبلغ ✓</span></>}
                 {r.fulfilled_at && <> <span className="badge good">استفاد ✓</span></>}
               </div>
             </div>

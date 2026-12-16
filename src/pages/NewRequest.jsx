@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, AID_TYPES, PARTY_KINDS, RELATIONS, fmtMoney } from '../api.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
+import { PriceCompare, PriceLink, usePriceOffers } from '../components/prices/offers.jsx'
 import DiscountInput, { digitsOnly } from '../components/DiscountInput.jsx'
 import MoneyHint from '../components/MoneyHint.jsx'
 import PhoneCapture from '../components/PhoneCapture.jsx'
@@ -38,8 +39,8 @@ export default function NewRequest() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   const fileInput = useRef(null)
-  // الكلفة المتوقعة: بتنكتب باليد من ورقة المشفى. المرض والخدمة والكمية انشالوا من النموذج
-  // (2026-12-09، ما حدا كان يعبّيهن والكتالوج فاضي) — الطلبات القديمة بتحتفظ بقيمها.
+  // الكلفة المتوقعة: بتنكتب باليد من ورقة المشفى. المرض والكمية انشالوا من النموذج
+  // (2026-12-09، ما حدا كان يعبّيهن) — الطلبات القديمة بتحتفظ بقيمها.
   const [expectedCost, setExpectedCost] = useState('')
   // حسم الطبيب (اختياري): من ورقة التسعيرة — المجلس يقدر يضيفه أو يعدّله عند القرار
   const [discount, setDiscount] = useState('')
@@ -47,6 +48,11 @@ export default function NewRequest() {
   const [parties, setParties] = useState([])
   const [partyId, setPartyId] = useState('')
   const [addingParty, setAddingParty] = useState(false)
+  // الخدمة من قائمة الأسعار (اختياري): الجهة بتعبّي الكلفة والحسم، ويلّي مو بالقائمة بتنكتب كلفته باليد
+  const [serviceId, setServiceId] = useState('')
+  const po = usePriceOffers({ serviceId, setServiceId, partyId, setPartyId, cost: expectedCost, setCost: setExpectedCost, disc: discount, setDisc: setDiscount,
+    currentService: orig?.service_id ? { id: orig.service_id, name: orig.service_name } : null })
+  const offered = po.partyServices(partyId)
   const loadParties = () => api.parties().then((d) => setParties(d.parties)).catch(() => {})
 
   useEffect(() => { loadParties() }, [])
@@ -62,6 +68,7 @@ export default function NewRequest() {
       setDescription(r.description || '')
       setExpectedCost(r.expected_cost != null ? String(Number(r.expected_cost)) : '')
       setPartyId(r.party_id ? String(r.party_id) : '')
+      setServiceId(r.service_id ? String(r.service_id) : '')
       setDiscount(r.provider_discount != null ? String(Number(r.provider_discount)) : '')
     }).catch((e) => setErr(e.message))
   }, [editing, editId])
@@ -78,8 +85,8 @@ export default function NewRequest() {
   // مسودة على الخادم (request-drafts، 2026-12-09): بتنحفظ أوّل بأوّل مع ملفاتها، لصاحبتها بس،
   // وبتلاقيها بقائمة الطلبات تحت «مسوداتي». كانت بالمتصفح وبلا ملفات فراحت أوراق 2026-12-07.
   const draftState = useMemo(
-    () => ({ familyId, selected, aidType, description, expectedCost, partyId, discount }),
-    [familyId, selected, aidType, description, expectedCost, partyId, discount])
+    () => ({ familyId, selected, aidType, description, expectedCost, partyId, discount, serviceId }),
+    [familyId, selected, aidType, description, expectedCost, partyId, discount, serviceId])
   const draft = useServerDraft({
     enabled: !editing && role === 'officer',
     draftId: params.get('draft'),
@@ -93,6 +100,7 @@ export default function NewRequest() {
       setExpectedCost(d.expectedCost || '')
       setPartyId(d.partyId || '')
       setDiscount(d.discount || '')
+      setServiceId(d.serviceId || '')
     },
     // العيلة لحالها ما بتعمل مسودة (فتح «طلب جديد» من صفحة العيلة وتركه) — الوصف أو مستفيد أو ملف بيعمل
     isEmpty: (st, n) => !st.description.trim() && st.selected.length === 0 && n === 0,
@@ -152,8 +160,8 @@ export default function NewRequest() {
       try {
         await api.updateRequest(editId, {
           aid_type: aidType, description, beneficiary_ids: selected,
-          // الخدمة والكمية ما عاد بالنموذج: منرجّع القديمة متل ما هي كي ما تنمسح
-          service_id: orig?.service_id ?? null,
+          service_id: serviceId ? Number(serviceId) : null,
+          // الكمية ما عاد بالنموذج: منرجّع القديمة متل ما هي كي ما تنمسح
           quantity: orig?.quantity || 1,
           expected_cost: expectedCost === '' ? null : Number(expectedCost),
           party_id: partyId ? Number(partyId) : null,
@@ -175,6 +183,7 @@ export default function NewRequest() {
         beneficiary_ids: selected,
         ...(expectedCost ? { expected_cost: Number(expectedCost) } : {}),
         ...(partyId ? { party_id: Number(partyId) } : {}),
+        ...(serviceId ? { service_id: Number(serviceId) } : {}),
         ...(Number(discount) > 0 ? { provider_discount: Number(discount) } : {}),
         ...(draftId ? { draft_id: draftId } : {}),
       }, [])
@@ -283,8 +292,34 @@ export default function NewRequest() {
             </div>
           </Step>
 
-          {/* 3 — الكلفة والجهة */}
-          <Step n={3} done={steps.cost} title="الكلفة والجهة" hint="الكلفة الكاملة من ورقة المشفى — عليها يُبنى قرار المجلس">
+          {/* 3 — الجهة والخدمة والكلفة */}
+          <Step n={3} done={steps.cost} title="الجهة والكلفة" hint="الكلفة الكاملة من ورقة المشفى — عليها يُبنى قرار المجلس">
+            <div className="nr-party">
+              <div className="field">
+                <label htmlFor="np-party">الجهة التي سيُحوَّل إليها <small>— إن كانت معروفة</small></label>
+                <div className="nr-party-row">
+                  <Combobox id="np-party" value={partyId} onChange={po.switchParty} placeholder="لم تُحدَّد بعد"
+                    emptyText="لا جهات بعد — أضيفي واحدة"
+                    options={[{ value: '', label: 'لم تُحدَّد بعد' },
+                      ...parties.filter((p) => p.is_active).sort(byNameAr)
+                        .map((p) => ({ value: String(p.id), label: p.name, meta: PARTY_KINDS[p.kind] }))]} />
+                  <button type="button" className="ghost" onClick={() => setAddingParty(true)}>＋ جهة جديدة</button>
+                </div>
+                <small className="nr-help">مقترحة — تُثبَّت بعد قرار المجلس، ويمكن تغييرها حينها.</small>
+              </div>
+              {/* خدمات هالجهة بأسعارها: الاختيار بينزّل الكلفة والحسم فوراً */}
+              {partyId && po.ready && (offered.length > 0 ? (
+                <div className="field">
+                  <label htmlFor="np-service">الخدمة</label>
+                  <div className="nr-party-row">
+                    <Combobox id="np-service" value={serviceId} onChange={po.chooseService} placeholder="اختيار الخدمة"
+                      options={serviceId ? [{ value: '', label: 'بلا تحديد' }, ...offered] : offered} />
+                  </div>
+                  {!serviceId && <small className="nr-help">إن لم تكن الخدمة في القائمة فاكتبي كلفتها أدناه.</small>}
+                </div>
+              ) : <p className="nr-noprice">لا توجد أسعار مسجّلة لهذه الجهة — اكتبي الكلفة أدناه.</p>)}
+              <PriceLink po={po} partyId={partyId} named={offered.length > 0} />
+            </div>
             <div className="nr-cost">
               <div className="field money-field">
                 <label htmlFor="np-cost">الكلفة المتوقعة</label>
@@ -298,20 +333,6 @@ export default function NewRequest() {
               {/* حسم الطبيب: الكلفة فوق هي الكاملة قبل الحسم */}
               <DiscountInput id="np-disc" cost={expectedCost} value={discount} onChange={setDiscount}
                 hint="إن حسمت الجهة (طبيب، مركز، مشفى…) مبلغاً للجمعية فاكتبيه هنا، وإلا فاتركيه — يستطيع المجلس إضافته." />
-            </div>
-            <div className="nr-party">
-              <div className="field">
-                <label htmlFor="np-party">الجهة التي سيُحوَّل إليها <small>— إن كانت معروفة</small></label>
-                <div className="nr-party-row">
-                  <Combobox id="np-party" value={partyId} onChange={setPartyId} placeholder="لم تُحدَّد بعد"
-                    emptyText="لا جهات بعد — أضيفي واحدة"
-                    options={[{ value: '', label: 'لم تُحدَّد بعد' },
-                      ...parties.filter((p) => p.is_active).sort(byNameAr)
-                        .map((p) => ({ value: String(p.id), label: p.name, meta: PARTY_KINDS[p.kind] }))]} />
-                  <button type="button" className="ghost" onClick={() => setAddingParty(true)}>＋ جهة جديدة</button>
-                </div>
-                <small className="nr-help">مقترحة — تُثبَّت بعد قرار المجلس، ويمكن تغييرها حينها.</small>
-              </div>
             </div>
           </Step>
 
@@ -373,6 +394,8 @@ export default function NewRequest() {
               <dd>{people.length ? people.map((m) => m.name).join('، ') : <i>لم يُحدَّد أحد</i>}</dd>
               <dt>النوع</dt>
               <dd>{AID_TYPES[aidType]}</dd>
+              {partyId && <><dt>الجهة</dt><dd>{parties.find((p) => String(p.id) === String(partyId))?.name}</dd></>}
+              {po.serviceName && <><dt>الخدمة</dt><dd>{po.serviceName}</dd></>}
               <dt>الكلفة</dt>
               <dd className="num">{Number(expectedCost) > 0 ? fmtMoney(expectedCost) : <i>لم تُكتب</i>}</dd>
               {Number(discount) > 0 && <><dt>حسم الجمعية</dt><dd className="num nr-minus">− {fmtMoney(discount)}</dd></>}
@@ -396,9 +419,10 @@ export default function NewRequest() {
           </div>
         </aside>
       </form>
+      {po.comparing && <PriceCompare po={po} serviceId={serviceId} partyId={partyId} />}
       {addingParty && (
         <PartyDialog onClose={() => setAddingParty(false)}
-          onSaved={async (p) => { setAddingParty(false); await loadParties(); setPartyId(String(p.id)) }} />
+          onSaved={async (p) => { setAddingParty(false); await loadParties(); po.switchParty(String(p.id)) }} />
       )}
       {capturing && draft.id && (
         <PhoneCapture draftId={draft.id}
