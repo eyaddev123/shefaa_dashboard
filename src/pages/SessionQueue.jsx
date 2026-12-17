@@ -4,7 +4,7 @@ import { Modal } from '../components/inventory/shared.jsx'
 import { loadPrinter, ticketFrom } from '../ticket-print.js'
 import { printViaHelper } from '../print-helper.js'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, APPOINTMENT_STATUSES, STAFF_BOOKING_TYPES, VISIT_TYPES, REGULAR_VISIT_TYPES, PROCEDURE_ONLY, PRIORITIES, DELAY_CAUSES, WEEKDAYS, addDays, todayLocal, fmtMoney, fmtTime, fmtDay, toLatinDigits, cleanMobile, mobileError } from '../api.js'
+import { api, APPOINTMENT_STATUSES, STAFF_BOOKING_TYPES, VISIT_TYPES, REGULAR_VISIT_TYPES, PROCEDURE_ONLY, feeSwapView, feeAlreadyPaid, diffText, PRIORITIES, DELAY_CAUSES, WEEKDAYS, addDays, todayLocal, fmtMoney, fmtTime, fmtDay, toLatinDigits, cleanMobile, mobileError } from '../api.js'
 import MobileInput from '../components/MobileInput.jsx'
 import { openNoShowWhatsApp, NoShowHistoryBadge } from '../components/NoShowWhatsApp.jsx'
 import TimeChangeNotice from '../components/TimeChangeNotice.jsx'
@@ -1177,7 +1177,8 @@ function CampaignBadge({ appt }) {
     </span>
   )
 }
-function FeeCell({ appt }) {
+function FeeCell({ appt: raw }) {
+  const appt = feeSwapView(raw), paidFee = feeAlreadyPaid(appt)
   const r = (appt.referrals || []).length > 0
   if (appt.campaign_id && !appt.procedures_total && !r) {
     return (
@@ -1209,7 +1210,7 @@ function FeeCell({ appt }) {
   const unpaid = waiting ? 0 : live.filter((l) => !l.paid_at).length
   return (
     <span className="fee-breakdown">
-      {isProcedureOnly(appt) ? <span>بلا كشفية</span>
+      {paidFee > 0 ? <span>الكشفية {fmtMoney(paidFee)} من ضمن الإجراء</span> : isProcedureOnly(appt) ? <span>بلا كشفية</span>
         : <span>{VISIT_TYPES[appt.visit_type] || 'زيارة'} {fmtMoney(appt.fee)}{appt.campaign_id && <> <CampaignBadge appt={appt} /></>}</span>}
       <span>إجراءات {fmtMoney(appt.procedures_total)}</span>
       {/* سطران لا سطرٌ واحد: الأصل مشطوباً ثمّ المطلوب — فلا يتّسع العمود فيضيق الاسم */}
@@ -1225,7 +1226,7 @@ function FeeCell({ appt }) {
           {/* بعد خصم الإحالة على الإجراءات (إن شملها النطاق) — ما يُستوفى فعلاً */}
           {waiting
             ? <>إجراء: {names} — يُطبع ويُقبض مع {isProcedureOnly(appt) ? 'الحضور' : 'الكشفية'} عند «حضر»</>
-            : <>إجراء: {names} — خذي {fmtMoney(r ? appt.patient_total - appt.patient_fee : appt.procedures_total)}{isProcedureOnly(appt) ? '' : ' زيادة'}</>}
+            : <>إجراء: {names} — {diffText((r ? appt.patient_total - appt.patient_fee : appt.procedures_total) - paidFee)}{isProcedureOnly(appt) && !paidFee ? '' : ' زيادة'}</>}
         </span>
       )}
       {unpaid > 0 && <span className="pay-badge is-unpaid">⏳ بانتظار المحاسبة {unpaid.toLocaleString('ar-SY-u-nu-latn')}</span>}

@@ -914,6 +914,19 @@ export const STAFF_BOOKING_TYPES = { walk_in: BOOKING_TYPES.walk_in, phone: BOOK
 export const REGULAR_VISIT_TYPES = { consultation: 'معاينة', followup: 'مراجعة' }
 // «إجراء فقط»: جاء للإجراء وحده فلا كشفية، وكلّ ما عدا ذلك كالزيارة العادية
 export const PROCEDURE_ONLY = 'procedure_only'
+// ═══ إجراء «بدل الكشفية» (استشارة قلبية، 2026-12-17) ═══ المريض بيدفع كشفية أو استشارة، مو التنين.
+// الخادم بيبدّل لمّا ينقبض الإجراء (fee_swap.paid = كم دفع كشفية). وإجراء الدكتور «بانتظار المحاسبة»
+// لسّا ما تبدّل ⇒ منعرضه كأنّه تبدّل، لتعرف الموظفة شو تاخد قبل ما تكبس «تمت المحاسبة».
+export const feeSwapView = (a) => {
+  if (a.fee_swap || a.visit_type === PROCEDURE_ONLY || !(a.procedures || []).some((l) => l.replaces_fee && !l.removed_at)) return a
+  const fee = Number(a.fee || 0), paid = Number(a.patient_fee ?? fee)
+  return { ...a, visit_type: PROCEDURE_ONLY, fee: 0, patient_fee: 0, fee_swap: { paid: a.status === 'waiting' ? 0 : paid },
+    total: Number(a.total ?? fee) - fee, ...(a.patient_total != null ? { patient_total: Number(a.patient_total) - paid } : {}),
+    ...(a.referral_discount != null ? { referral_discount: Number(a.referral_discount) - (fee - paid) } : {}) }
+}
+export const feeAlreadyPaid = (a) => Number(a.fee_swap?.paid || 0)
+// «خدي 50» أو «رُدّي 30» — الفرق بين سعر البديل والكشفية المقبوضة
+export const diffText = (diff) => (diff > 0 ? `خذي ${fmtMoney(diff)}` : diff < 0 ? `رُدّي ${fmtMoney(-diff)}` : 'لا شيء زيادة')
 export const VISIT_TYPES = { ...REGULAR_VISIT_TYPES, [PROCEDURE_ONLY]: 'إجراء فقط' }
 
 // الأولوية — كل ما عدا 'normal' يتقدّم الطابور ويزيح مواعيد من بعده

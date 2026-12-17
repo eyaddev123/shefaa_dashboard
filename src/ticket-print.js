@@ -97,6 +97,8 @@ export function ticketHtml(data, width = 80, heightMm = null, origin = '', copy 
   const fee = Number(data.fee || 0)
   const procsTotal = procs.reduce((s, p) => s + Number(p.price || 0), 0)
   const total = fee + procsTotal
+  // «بدل الكشفية»: كشفيته مدفوعة عند الحضور ⇒ المجموع، والمدفوع، والباقي
+  const feePaid = Number(data.fee_paid || 0)
 
   const rows = procs.map((p) => `
       <tr><td class="k">${esc(p.name)}</td><td class="v">${esc(money(p.price))}</td></tr>`).join('')
@@ -108,7 +110,9 @@ export function ticketHtml(data, width = 80, heightMm = null, origin = '', copy 
       ${procedureOnly ? '' : `<tr><td class="k">${esc(visitLabel(data.visit_type))}</td>
           <td class="v">${esc(money(fee))}</td></tr>`}
       ${rows}
-      <tr class="total"><td class="k">المجموع للدفع</td><td class="v">${esc(money(total))}</td></tr>
+      <tr class="total"><td class="k">${feePaid > 0 ? 'المجموع' : 'المجموع للدفع'}</td><td class="v">${esc(money(total))}</td></tr>
+      ${feePaid > 0 ? `<tr><td class="k">دُفع عند الحضور</td><td class="v">${esc(money(feePaid))}</td></tr>
+      <tr class="total"><td class="k">${total >= feePaid ? 'الباقي' : 'يُردّ للمريض'}</td><td class="v">${esc(money(Math.abs(total - feePaid)))}</td></tr>` : ''}
     </table>` : procedureOnly ? `
     <div class="pay"><span>بلا كشفية</span></div>` : fee === 0 && data.campaign_name ? `
     <div class="pay"><span>حملة ${esc(data.campaign_name)}</span><strong>مجاناً</strong></div>` : `
@@ -309,6 +313,7 @@ export const ticketFrom = (appt, session) => ({
   birth_year: appt.birth_year,
   visit_type: appt.visit_type,
   fee: appt.patient_fee ?? appt.fee,
+  ...(Number(appt.fee_swap?.paid) > 0 ? { fee_paid: Number(appt.fee_swap.paid) } : {}),
   // الحملة: «مجاناً» واسمها بدل «المبلغ للدفع 0» — وغيابها (ردٌّ قديم) يُطبع كما كان
   ...(appt.campaign_id && appt.campaign_name ? { campaign_name: appt.campaign_name } : {}),
   procedures: (appt.procedures || []).map((p) =>

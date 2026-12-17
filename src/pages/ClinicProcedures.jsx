@@ -189,6 +189,7 @@ function Catalog({ list, fee, role, reload, showToast }) {
                 <span className="pcx-foot">
                   <span>{usedText(p.times_used)}</span>
                   {seesConsumables && !feeMode && Number(p.consumables_cost) > 0 && <span>مستهلكات {fmtNum(p.consumables_cost)}</span>}
+                  {p.replaces_fee && <span>بدل الكشفية</span>}
                   {seesConsumables && p.doctor_split_kind && <span>الدكتور {splitText(p).replace(' من الأجرة', '')}</span>}
                   {seesConsumables && !feeMode && p.draft_price != null && <span>الأجرة الجديدة {fmtNum(p.draft_price)}</span>}
                   {/* المعتاد (2026-11-23): كلمةٌ تقول أيّ الإجراءات جُهّز — والتفصيل في النافذة */}

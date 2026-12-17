@@ -211,9 +211,14 @@ export async function renderTicketPng(data, width = 80, doc = document, { copy =
       if (!procedureOnly) row(visitLabel, money(fee))
       procs.forEach((p) => row(p.name, money(p.price)))
       rule(false)
-      row('المجموع للدفع',
-        money(fee + procs.reduce((s, p) => s + Number(p.price || 0), 0)),
-        { size: 'total', weight: 700 })
+      const total = fee + procs.reduce((s, p) => s + Number(p.price || 0), 0)
+      const feePaid = Number(data.fee_paid || 0)      // «بدل الكشفية»: كشفيته مدفوعة عند الحضور
+      row(feePaid > 0 ? 'المجموع' : 'المجموع للدفع', money(total), { size: 'total', weight: 700 })
+      if (feePaid > 0) {
+        row('دُفع عند الحضور', money(feePaid))
+        rule(false)
+        row(total >= feePaid ? 'الباقي' : 'يُردّ للمريض', money(Math.abs(total - feePaid)), { size: 'total', weight: 700 })
+      }
     } else if (procedureOnly) {
       rule(false)
       line('بلا كشفية', { size: 'type', gap: 8 })

@@ -45,7 +45,7 @@ export default function UnpaidBell({ role }) {
   }, [open])
 
   const lines = (data?.lines || []).filter((l) => !paying.includes(String(l.id)))
-  const total = lines.reduce((s, l) => s + Number(l.price), 0)
+  const total = lines.reduce((s, l) => s + Number(l.price) - Number(l.fee_credit || 0), 0)
 
   const pay = async (l) => {
     setErr(null)
@@ -94,7 +94,8 @@ export default function UnpaidBell({ role }) {
                     </div>
                     <div className="unpaid-proc">
                       <span>{l.name}</span>
-                      <strong>{fmtMoney(l.price)}</strong>
+                      <strong>{fmtMoney(Number(l.price) - Number(l.fee_credit || 0))}</strong>
+                      {Number(l.fee_credit) > 0 && <small className="unpaid-swap">من {fmtMoney(l.price)}، دافع {fmtMoney(l.fee_credit)} كشفية</small>}
                     </div>
                     <button type="button" className="unpaid-pay" onClick={() => pay(l)}>تمت المحاسبة</button>
                   </li>

@@ -9,7 +9,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useDialogs } from '../dialogs.jsx'
 import { loadPrinter, printTicket, ticketFrom, ticketNotReady, MAX_COPIES } from '../ticket-print.js'
 import { printViaHelper } from '../print-helper.js'
-import { api, APPOINTMENT_STATUSES, BOOKING_TYPES, VISIT_TYPES, PROCEDURE_ONLY, PRIORITIES, fmtMoney, toLatinDigits, cleanMobile, mobileError } from '../api.js'
+import { api, APPOINTMENT_STATUSES, BOOKING_TYPES, VISIT_TYPES, PROCEDURE_ONLY, feeSwapView, feeAlreadyPaid, diffText, PRIORITIES, fmtMoney, toLatinDigits, cleanMobile, mobileError } from '../api.js'
 import MobileInput from '../components/MobileInput.jsx'
 import { SameNameConfirm, blockedName, usePatientSearch, PatientDropdown } from '../components/PatientPicker.jsx'
 import { isAttendanceSession, usePolling, fmtClock, turnLabel, fmtTimeOfDay } from '../attendance-ui.jsx'
@@ -160,7 +160,8 @@ function VisitHeader({ appt, data, actions, onBack, onDone, onError, onChanged, 
 // ═══ المطلوب من المريض — أهمّ رقمٍ للاستقبال ═══
 // كلّه من الخادم (patient_total بعد خصم الإحالات) — لا حساب في الواجهة.
 // للعرض وحده: لا شيء يُكتب في الخزينة.
-function PaymentCard({ appt, session, onToast }) {
+function PaymentCard({ appt: raw, session, onToast }) {
+  const appt = feeSwapView(raw), paidFee = feeAlreadyPaid(appt)
   const { clinicRole: role } = useRole()
   const live = (appt.procedures || []).filter((l) => !l.removed_at)
   const refs = appt.referrals || []
@@ -179,7 +180,7 @@ function PaymentCard({ appt, session, onToast }) {
       <table>
         <tbody>
           {isProcedureOnly(appt)
-            ? <tr><td>رسم الكشف</td><td className="num"><span className="muted">بلا كشفية — إجراء فقط</span></td></tr>
+            ? <tr><td>رسم الكشف</td><td className="num"><span className="muted">{appt.fee_swap ? 'صارت من ضمن الإجراء' : 'بلا كشفية — إجراء فقط'}</span></td></tr>
             : appt.campaign_id
               // الحملة: الكشفية بعدها، والعادية مشطوبة، واسمها تحتها
               ? <tr><td>رسم الكشف ({VISIT_TYPES[appt.visit_type] || 'زيارة'})
@@ -202,6 +203,12 @@ function PaymentCard({ appt, session, onToast }) {
         <span>المبلغ النهائي</span>
         <strong>{fmtMoney(final)}</strong>
       </div>
+      {paidFee > 0 && (
+        <dl className="visit-pay-rest">
+          <div><dt>دُفع عند الحضور (كشفية)</dt><dd>{fmtMoney(paidFee)}</dd></div>
+          <div className="is-rest"><dt>{final >= paidFee ? 'يُدفع زيادة' : 'يُردّ للمريض'}</dt><dd>{fmtMoney(Math.abs(final - paidFee))}</dd></div>
+        </dl>
+      )}
       {refs.length > 0 && appt.referral_discount > 0 && (
         <p className="visit-pay-was">قبل الخصم <s>{fmtMoney(appt.total ?? appt.fee)}</s></p>
       )}
@@ -835,6 +842,9 @@ function SplitSummary({ s, onClose }) {
   )
 }
 
+// «دافع 150 كشفية، خذي 50»
+const swapText = (r) => `دافع ${fmtMoney(r.fee_swapped.paid)} كشفية، ${diffText(Number(r.price_snapshot) - r.fee_swapped.paid)}`
+
 function AppointmentProcedures({ appt, session, onChanged, onToast }) {
   const { clinicRole: role, user } = useRole()
   const { since: feeMode } = useFeeMode()
@@ -872,8 +882,8 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
   const markPaid = async (line) => {
     setPaying(line.id)
     try {
-      await api.clinic.markProcedurePaid(appt.id, line.id)
-      onToast(`تمت محاسبة «${line.name}»`, 'success'); onChanged()
+      const r = await api.clinic.markProcedurePaid(appt.id, line.id)
+      onToast(`تمت محاسبة «${line.name}»${r.fee_swapped ? ` — ${swapText(r)}` : ''}`, 'success'); onChanged()
     } catch (ex) { onToast(ex.message) }
     finally { setPaying(null) }
   }
@@ -912,7 +922,8 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
       setSplit(r.doctor_share !== undefined ? { ...r, name: chosen.name, price: chosen.price } : null)
       const withMats = newMats.length ? ` + ${newMats.length} ${newMats.length === 1 ? 'مادة' : 'مواد'}` : ''
       const label = `«${chosen.name}${chosenQty > 1 ? ` (${timesText(chosenQty)})` : ''}»`
-      onToast(beforeArrival ? `أُضيف ${label} — ${fmtMoney(r.price_snapshot)}، يُطبع ويُقبض مع الكشفية عند «حضر»`
+      onToast(r.fee_swapped?.paid ? `أُضيف ${label} بدل الكشفية — ${swapText(r)}`
+        : beforeArrival ? `أُضيف ${label} — ${fmtMoney(r.price_snapshot)}، يُطبع ويُقبض مع الكشفية عند «حضر»`
         : r.fee_snapshot != null
         ? `أُضيف ${label} — على المريض ${fmtMoney(r.price_snapshot)}`
         : `أُضيف «${chosen.name}» — ${fmtMoney(chosen.price)}${withMats}`, 'success')
@@ -924,8 +935,8 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
     if (!reason.trim()) return
     setBusy(true)
     try {
-      await api.clinic.removeAppointmentProcedure(appt.id, line.id, reason.trim())
-      onToast(`أُزيل «${line.name}»`, 'success'); setRemoving(null); setReason(''); onChanged()
+      const r = await api.clinic.removeAppointmentProcedure(appt.id, line.id, reason.trim())
+      onToast(`أُزيل «${line.name}»${r.fee_restored ? ` — رجعت الكشفية ${fmtMoney(r.fee_restored.fee)}` : ''}`, 'success'); setRemoving(null); setReason(''); onChanged()
     } catch (ex) { onToast(ex.message) }
     finally { setBusy(false) }
   }
@@ -1125,6 +1136,10 @@ function AppointmentProcedures({ appt, session, onChanged, onToast }) {
                       <small> — أجرة {fmtMoney(chosenFee)}{chosenCons > 0 && ` + مستهلكات ${fmtMoney(chosenCons)}`}{newMatsValue > 0 && ` + مواد ${fmtMoney(newMatsValue)}`}</small>
                     )}</span>
                   <button disabled={busy || !qtyValid(newMats)} onClick={add}>إضافة الإجراء</button>
+                  {chosen.replaces_fee && !isProcedureOnly(appt) && (
+                    <p className="proc-swap-note">بدل الكشفية — {beforeArrival ? 'تنلغى الكشفية ويدفع سعر الإجراء وحده'
+                      : `دافع ${fmtMoney(appt.patient_fee ?? appt.fee)} كشفية، ${diffText(chosenTotal - Number(appt.patient_fee ?? appt.fee))}`}</p>
+                  )}
                 </div>
               </div>
             )}

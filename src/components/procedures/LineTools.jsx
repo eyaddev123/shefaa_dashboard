@@ -54,7 +54,8 @@ export function UnpaidPanel({ data, canEdit, showToast, onChanged }) {
               {l.session_date !== data.today && <span className="pay-badge is-unpaid">من يومٍ سابق</span>}</span>
             <span className="pex-pmeta" dir="ltr">{fmtDateTime(l.added_at)}</span>
           </div>
-          <span className="pex-pamt">{fmtMoney(l.price)}</span>
+          <span className="pex-pamt">{fmtMoney(Number(l.price) - Number(l.fee_credit || 0))}
+            {Number(l.fee_credit) > 0 && <small className="unpaid-swap">من {fmtMoney(l.price)}، دافع {fmtMoney(l.fee_credit)} كشفية</small>}</span>
           {canEdit && (removing === l.id ? (
             <span className="proc-remove-form pex-pact">
               <input value={reason} autoFocus placeholder="سبب الإزالة (إلزامي)" aria-label="سبب الإزالة"

@@ -75,6 +75,7 @@ export default function ProcedureDialog({ proc, feeMode, canEdit, canHistory, se
         specialtyIds: proc.is_general ? [] : (proc.specialties || []).map((x) => String(x.id)) }
     : { isGeneral: true, specialtyIds: [] }
   const [spec, setSpec] = useState(initialSpec)
+  const [replacesFee, setReplacesFee] = useState(!!proc?.replaces_fee)   // «بدل الكشفية» (استشارة قلبية)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   // ═══ المواد المعتادة (2026-11-23): تُعبّأ وحدها عند إضافة الإجراء (× العدد)، ويعدّلها الدكتور أو الاستقبال ═══
@@ -111,7 +112,7 @@ export default function ProcedureDialog({ proc, feeMode, canEdit, canHistory, se
     if (isNew) {
       setBusy(true)
       try {
-        const created = await api.clinic.addProcedure({ name, price, consumables_cost: cons, ...feeBody })
+        const created = await api.clinic.addProcedure({ name, price, consumables_cost: cons, replaces_fee: replacesFee, ...feeBody })
         let warn = created?.warnings || []
         if (!spec.isGeneral && created?.id) {
           try {
@@ -130,6 +131,7 @@ export default function ProcedureDialog({ proc, feeMode, canEdit, canHistory, se
     if (name.trim() !== proc.name) body.name = name
     if (Number(price) !== Number(proc.price)) body.price = price
     if (Number(cons || 0) !== Number(proc.consumables_cost || 0)) body.consumables_cost = cons || '0'
+    if (replacesFee !== !!proc.replaces_fee) body.replaces_fee = replacesFee
     Object.assign(body, feeBody)
     const specChanged = specKey(spec) !== specKey(initialSpec)
     if (Object.keys(body).length === 0 && !specChanged && !usualChanged) return onClose()
@@ -172,6 +174,7 @@ export default function ProcedureDialog({ proc, feeMode, canEdit, canHistory, se
           {seesConsumables && <div><dt>حصّة الدكتور</dt><dd>{splitText(proc)}</dd></div>}
           {seesConsumables && !feeMode && proc.draft_price != null && <div><dt>الأجرة الجديدة</dt><dd>{fmtMoney(proc.draft_price)}</dd></div>}
           {feeMode && <div><dt>المواد المعتادة</dt><dd>{usualText(proc) || 'لا شيء'}</dd></div>}
+          {proc.replaces_fee && <div><dt>الكشفية</dt><dd>بدل الكشفية</dd></div>}
           <div><dt>الاختصاصات</dt><dd>{specialtiesText(proc)}</dd></div>
         </dl>
         <div className="bf-actions inv-actions">
@@ -230,6 +233,11 @@ export default function ProcedureDialog({ proc, feeMode, canEdit, canHistory, se
               onKind={(k) => { setKind(k); setSplitVal('') }} onValue={setSplitVal} />
           </div>
         )}
+        <label className="pcx-swap">
+          <input type="checkbox" checked={replacesFee} disabled={busy} onChange={(e) => setReplacesFee(e.target.checked)} />
+          <span><strong>بدل الكشفية</strong>
+            <small>عند إضافته تصير كشفية الزيارة صفراً، ويدفع المريض الفرق فقط. مثال: استشارة قلبية.</small></span>
+        </label>
         {withUsual && (
           <fieldset className="pcx-usual">
             <legend>المواد المعتادة</legend>

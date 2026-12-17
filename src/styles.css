@@ -8928,3 +8928,14 @@ tr.ar-body:hover { background: none; }
 .dr-inc-table .is-net td { font-size: 16px; font-weight: 800; color: var(--status-good); border-top: 2px solid var(--border); }
 .dr-inc-table .is-net.is-loss td { color: var(--status-bad); }
 .dr-inc-note { margin: 10px 0 0; font-size: 13px; color: var(--text-secondary); line-height: 1.7; }
+
+/* ═══ إجراء «بدل الكشفية» (12-17) ═══ */
+.visit-pay-rest { margin: 10px 0 0; display: grid; gap: 6px; font-size: 14px; }
+.visit-pay-rest > div { display: flex; justify-content: space-between; gap: 12px; color: var(--text-secondary); }
+.visit-pay-rest dd { margin: 0; font-weight: 700; }
+.visit-pay-rest .is-rest { color: var(--text); font-size: 16px; font-weight: 700; }
+.proc-swap-note { flex: 1 0 100%; margin: 0; font-size: 13px; font-weight: 700; color: var(--status-good); }
+.unpaid-swap { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.pcx-swap { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--grid); border-radius: 10px; cursor: pointer; }
+.pcx-swap input { width: 18px; height: 18px; margin: 3px 0 0; flex: none; }
+.pcx-swap small { display: block; font-size: 12px; line-height: 1.7; color: var(--muted); }
