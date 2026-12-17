@@ -1,7 +1,8 @@
 import FamilyDocuments from '../family/FamilyDocuments.jsx'
+import { ArchiveDecisions, PaidTotal, decisionsCount } from './ArchiveResult.jsx'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AID_TYPES, DECISION_TYPES, MARITAL_STATUS, PARTY_KINDS, RELATIONS, SERVICE_UNITS, isArchiveResult, statusLabel, fmtDate, fmtDateTime, fmtMoney, NUM_LOCALE, todayLocal } from '../../api.js'
+import { AID_TYPES, ARCHIVE_TONES, DECISION_TYPES, MARITAL_STATUS, PARTY_KINDS, RELATIONS, SERVICE_UNITS, isArchiveResult, paidUnknown, statusLabel, fmtDate, fmtDateTime, fmtMoney, NUM_LOCALE, todayLocal } from '../../api.js'
 import { CONDITIONS, FURNITURE, HOUSING_OWNERSHIP, familyNumbers, fmtYmd, isFemale, isStudying, educationText, fatherText, sortMembers, byFamilyOrder, memberRank, isWife, CHILD_RELATIONS, firstName } from '../../family-file.js'
 import { normalizeAr } from '../../arabic-search.js'
 import { relationLabel } from '../family/WhoBadge.jsx'
@@ -85,7 +86,7 @@ export function CaseGlance({ r, fam, study }) {
       <div className="rx-tile">
         <span>ساعدناهم قبل</span>
         <b>{!others.length ? 'أول طلب' : helped.length ? `${helped.length} من ${others.length} ${others.length === 1 ? 'طلب' : 'طلبات'}` : `لا — ${others.length} ${others.length === 1 ? 'طلب' : 'طلبات'}`}</b>
-        <small>{last ? `انصرف ${amt(disbursedBefore)} · آخره ${fmtYmd(last.requested_ymd)}` : 'ما في طلبات قبل'}</small>
+        <small>{last ? `${!disbursedBefore && others.some(paidUnknown) ? 'المبالغ غير مسجّلة' : `انصرف ${amt(disbursedBefore)}`} · آخره ${fmtYmd(last.requested_ymd)}` : 'ما في طلبات قبل'}</small>
       </div>
     </div>
   )
@@ -521,6 +522,12 @@ export function AssetsPane({ fam, study }) {
   )
 }
 
+// طلب أرشيف مو مربوط بفرد: الاسم أوّل الوصف «الاسم — الحالة — المطلوب»
+const archiveWho = (q) => {
+  const p = q.source_ref ? (q.description || '').split(' — ') : []
+  return p.length === 3 ? p[0].trim() : ''
+}
+
 // ═══ تبويب مساعداتنا السابقة ═══
 export function HistoryPane({ r, fam }) {
   const others = r.family_requests.filter((q) => String(q.id) !== String(r.id))
@@ -532,23 +539,26 @@ export function HistoryPane({ r, fam }) {
     : `${DECISION_TYPES[q.decision_type]}${q.decision_type === 'percentage' && q.decision_value != null ? ` ${Number(q.decision_value)}%` : q.decision_type === 'fixed_amount' ? ` ${amt(q.decision_value)}` : ''}`
   return (
     <>
-      <table className="rx-table">
+      <table className="rx-table rx-hist">
         <thead><tr><th>الطلب</th><th>التاريخ</th><th>النوع</th><th>لمين</th><th>القرار</th><th>انصرف</th><th>الحالة</th></tr></thead>
         <tbody>
           {others.map((q) => (
-            <tr key={q.id}>
-              <td><Link className="plain" to={`/requests/${q.id}`}>طلب {q.id}</Link></td>
+            <Fragment key={q.id}>
+            <tr className={q.decisions?.length ? 'ar-head' : undefined}>
+              <td className="rx-nw"><Link className="plain" to={`/requests/${q.id}`}>طلب {q.id}</Link></td>
               <td>{fmtYmd(q.requested_ymd)}</td>
-              <td>{AID_TYPES[q.aid_type]}<div className="rx-sub2">{q.description?.slice(0, 60)}{q.description?.length > 60 ? '…' : ''}</div></td>
-              <td>{(q.beneficiary_ids || []).map((x) => byId.get(String(x))).filter(Boolean).join('، ') || '—'}</td>
-              <td>{dec(q)}</td>
-              <td className="num">{amt(q.disbursed_total)}</td>
-              <td><span className="badge">{statusLabel(q)}</span></td>
+              <td className="rx-type">{AID_TYPES[q.aid_type]}<div className="rx-sub2">{q.description?.slice(0, 60)}{q.description?.length > 60 ? '…' : ''}</div></td>
+              <td>{(q.beneficiary_ids || []).map((x) => byId.get(String(x))).filter(Boolean).join('، ') || archiveWho(q) || '—'}</td>
+              <td className="rx-nw">{q.decisions?.length ? decisionsCount(q) : dec(q)}</td>
+              {paidUnknown(q) ? <td className="rx-unknown">غير مسجّل</td> : <td className="num">{amt(q.disbursed_total)}</td>}
+              <td><span className={`badge ${ARCHIVE_TONES[q.status_key] || ''}`}>{statusLabel(q)}</span></td>
             </tr>
+            {q.decisions?.length > 0 && <tr className="ar-body"><td colSpan={7}><ArchiveDecisions r={q} /></td></tr>}
+            </Fragment>
           ))}
         </tbody>
       </table>
-      <div className="rx-sum"><span>كل اللي انصرف لهالعيلة <b>{fmtMoney(r.family_disbursed_total)}</b></span></div>
+      <div className="rx-sum"><PaidTotal total={r.family_disbursed_total} requests={others} /></div>
     </>
   )
 }

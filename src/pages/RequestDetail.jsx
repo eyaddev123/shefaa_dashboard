@@ -8,7 +8,7 @@ import { canReferRequest } from '../permissions.js'
 import Combobox, { byNameAr } from '../components/Combobox.jsx'
 import PartyDialog from '../components/PartyDialog.jsx'
 import { PriceCompare, PriceLink, usePriceOffers } from '../components/prices/offers.jsx'
-import ArchiveResult, { ArchiveSet } from '../components/request/ArchiveResult.jsx'
+import ArchiveResult, { ArchiveDecisions, ArchiveSet } from '../components/request/ArchiveResult.jsx'
 import ReferralLetter, { printLetter } from '../components/ReferralLetter.jsx'
 import { AssetsPane, CaseFlags, CaseGlance, CaseTabs, caseSections, HistoryPane, PeoplePane, FilesPane, SnapshotBar, StudyPane, asOfYmd } from '../components/request/CaseFile.jsx'
 import { aidDecisionMessage } from '../aid-messages.js'
@@ -704,7 +704,7 @@ export default function RequestDetail() {
             <> — {r.decision_type === 'percentage' ? `${Number(r.decision_value)}%` : fmtMoney(r.decision_value)}</>
           )}
           <CostSplit r={r} />
-          {r.decision_text && <p className={isArchiveResult(r) ? 'ar-text' : undefined} style={{ fontSize: 13, marginTop: 6 }}>{r.decision_text}</p>}
+          {isArchiveResult(r) ? <ArchiveDecisions r={r} /> : r.decision_text && <p style={{ fontSize: 13, marginTop: 6 }}>{r.decision_text}</p>}
           {(r.status_key === 'archive_unclear' || r.archive_result) && <ArchiveSet r={r} canSet={role === 'officer'} onSaved={load} />}
           <DecisionMeta r={r} />
           <button className="whatsapp" style={{ marginTop: 12 }} onClick={notifyWhatsApp}>

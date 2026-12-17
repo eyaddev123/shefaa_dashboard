@@ -799,7 +799,16 @@ export const STATUSES = {
   archive_unclear: 'غير واضح',
 }
 export const ARCHIVE_TONES = { archive_approved: 'good', archive_refused: 'bad', archive_mixed: 'warn', archive_unclear: '' }
-export const statusLabel = (r) => STATUSES[r.status_key] || STATUSES[r.status] || r.status
+// «موافقة ورفض» لحالها ما بتنفهم (المستخدم 12-17) ⇒ كم موافقة وكم رفض، من قرارات الطلب نفسها
+export const statusLabel = (r) => {
+  if (r.status_key === 'archive_mixed' && r.decisions) {
+    const n = (k) => r.decisions.filter((d) => d.result === k).length
+    if (n('approved') && n('refused')) return `موافقة ${n('approved')} · رفض ${n('refused')}`
+  }
+  return STATUSES[r.status_key] || STATUSES[r.status] || r.status
+}
+// طلبات الأرشيف ما إلها سندات صرف ⇒ «0» بتضلّل: المبلغ غير مسجّل، مو إنه ما انصرف شي
+export const paidUnknown = (r) => !!r.source_ref && !(Number(r.disbursed_total) > 0)
 export const isArchiveResult = (r) => !!r.status_key?.startsWith('archive_')
 
 export const DECISION_TYPES = {

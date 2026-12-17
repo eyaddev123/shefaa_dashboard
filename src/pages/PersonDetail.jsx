@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, AID_TYPES, DECISION_TYPES, RELATIONS, ARCHIVE_TONES, isArchiveResult, statusLabel, MARITAL_STATUS, maritalLabel, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
+import { api, AID_TYPES, DECISION_TYPES, RELATIONS, ARCHIVE_TONES, isArchiveResult, paidUnknown, statusLabel, MARITAL_STATUS, maritalLabel, fmtDate, fmtDateTime, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
+import { ArchiveDecisions, decisionsCount } from '../components/request/ArchiveResult.jsx'
 import { isReadOnly } from '../permissions.js'
 import { workText, fmtAmount, EDUCATION_LEVELS, educationText } from '../family-file.js'
 
@@ -87,7 +88,7 @@ export default function PersonDetail() {
         </div>
         <div className="tile">
           <div className="label">إجمالي المصروف على طلباته</div>
-          <div className="value" style={{ fontSize: 22 }}>{fmtMoney(p.total_disbursed)}</div>
+          <div className="value" style={{ fontSize: 22 }}>{!(Number(p.total_disbursed) > 0) && p.requests.some(paidUnknown) ? 'غير مسجّل' : fmtMoney(p.total_disbursed)}</div>
           <div className="hint">مجموع سندات الصرف على طلبات هو مستفيد منها</div>
         </div>
       </div>
@@ -103,7 +104,8 @@ export default function PersonDetail() {
           </thead>
           <tbody>
             {p.requests.map((r) => (
-              <tr key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
+              <Fragment key={r.id}>
+              <tr className={`clickable${r.decisions?.length ? ' ar-head' : ''}`} onClick={() => navigate(`/requests/${r.id}`)}>
                 <td className="num">
                   طلب {r.id}
                   {r.beneficiaries_count > 1 && (
@@ -115,13 +117,15 @@ export default function PersonDetail() {
                 <td>{fmtDate(r.requested_at)}</td>
                 <td className="num">{r.session_no ? `جلسة ${r.session_no}` : '—'}</td>
                 <td>
-                  {r.decision_type && r.status_key !== 'archive_mixed'
+                  {r.decisions?.length ? decisionsCount(r) : r.decision_type && r.status_key !== 'archive_mixed'
                     ? <>{DECISION_TYPES[r.decision_type]}{r.decision_value != null && ` — ${r.decision_type === 'percentage' ? Number(r.decision_value) + '%' : fmtMoney(r.decision_value)}`}</>
                     : '—'}
                 </td>
                 <td>{statusBadge(r)}</td>
-                <td className="num">{fmtMoney(r.disbursed_total)}</td>
+                {paidUnknown(r) ? <td className="rx-unknown">غير مسجّل</td> : <td className="num">{fmtMoney(r.disbursed_total)}</td>}
               </tr>
+              {r.decisions?.length > 0 && <tr className="ar-body"><td colSpan={8}><ArchiveDecisions r={r} /></td></tr>}
+              </Fragment>
             ))}
             {p.requests.length === 0 && <tr><td colSpan={8} className="empty">لا طلبات لهذا الفرد بعد</td></tr>}
           </tbody>

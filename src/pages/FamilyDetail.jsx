@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useDialogs } from '../dialogs.jsx'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, AID_TYPES, DECISION_TYPES, RELATIONS, ARCHIVE_TONES, isArchiveResult, statusLabel, MARITAL_STATUS, fmtDate, fmtDateTime, fmtMoney, todayLocal, cleanMobile } from '../api.js'
+import { api, AID_TYPES, DECISION_TYPES, RELATIONS, ARCHIVE_TONES, isArchiveResult, paidUnknown, statusLabel, MARITAL_STATUS, fmtDate, fmtDateTime, fmtMoney, todayLocal, cleanMobile } from '../api.js'
 import { memberPayload } from '../components/family/MemberFields.jsx'
 import MemberDrawer, { MemberCard, relationChoices, WIFE_ORDERS } from '../components/family/MemberDrawer.jsx'
 import { AssetsTables } from '../components/family/StudyAssets.jsx'
@@ -9,6 +9,7 @@ import ArchiveIssues from '../components/family/ArchiveIssues.jsx'
 import FamilyDocuments from '../components/family/FamilyDocuments.jsx'
 import { CHILD_RELATIONS, HOUSING_OWNERSHIP, RESOURCE_KINDS, PROPERTY_OWNERSHIP, CONDITIONS, EMPLOYMENT,
   firstName, fmtAmount, fmtYmd, isFemale, isWife, nextWife, workText, FATHER_STATUS, EDUCATION_LEVELS, educationText, splitHeadName, sortMembers } from '../family-file.js'
+import { ArchiveDecisions, PaidTotal } from '../components/request/ArchiveResult.jsx'
 import Combobox from '../components/Combobox.jsx'
 import { useRole } from '../RoleContext.jsx'
 
@@ -644,7 +645,8 @@ export default function FamilyDetail() {
           </thead>
           <tbody>
             {h.requests.map((r) => (
-              <tr key={r.id} className={`clickable${r.source_ref ? ' rq-archive' : ''}`} onClick={() => navigate(`/requests/${r.id}`)}>
+              <Fragment key={r.id}>
+              <tr className={`clickable${r.source_ref ? ' rq-archive' : ''}${r.decisions?.length ? ' ar-head' : ''}`} onClick={() => navigate(`/requests/${r.id}`)}>
                 <td className="num">طلب {r.id}{r.source_ref && <span className="rq-arch-chip">أرشيف</span>}</td>
                 <td>{AID_TYPES[r.aid_type]}</td>
                 <td>
@@ -657,13 +659,15 @@ export default function FamilyDetail() {
                 </td>
                 <td>{fmtDate(r.requested_at)}</td>
                 <td>{statusBadge(r)}</td>
-                <td className="num">{fmtMoney(r.disbursed_total)}</td>
+                {paidUnknown(r) ? <td className="rx-unknown">غير مسجّل</td> : <td className="num">{fmtMoney(r.disbursed_total)}</td>}
               </tr>
+              {r.decisions?.length > 0 && <tr className="ar-body"><td colSpan={6}><ArchiveDecisions r={r} /></td></tr>}
+              </Fragment>
             ))}
             {h.requests.length === 0 && <tr><td colSpan={6} className="empty">لا طلبات على هذا الملف</td></tr>}
           </tbody>
         </table>
-        {Number(h.disbursed_total) > 0 && <div className="rx-sum"><span>كل اللي انصرف لهالعيلة <b>{fmtMoney(h.disbursed_total)}</b></span></div>}
+        {(Number(h.disbursed_total) > 0 || h.requests.some(paidUnknown)) && <div className="rx-sum"><PaidTotal total={h.disbursed_total} requests={h.requests} /></div>}
       </>}
       </div>
       </section>

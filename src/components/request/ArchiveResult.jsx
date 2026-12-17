@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, ARCHIVE_TONES, fmtDate, statusLabel } from '../../api.js'
+import { api, ARCHIVE_TONES, fmtDate, fmtMoney, paidUnknown, statusLabel } from '../../api.js'
 
 // ═══ نتيجة طلب الأرشيف ═══ من نصّ القرار نفسه (الخادم: archive-result.js)، و«غير واضح» بتحدّده الموظفة
 
@@ -22,6 +22,26 @@ export function ArchiveButtons({ id, value, onSaved, compact }) {
   )
 }
 
+export const decisionsCount = ({ decisions: { length: n } }) => (n === 1 ? 'قرار واحد' : n === 2 ? 'قراران' : n <= 10 ? `${n} قرارات` : `${n} قراراً`)
+
+const RESULT = { approved: ['good', 'موافقة'], refused: ['bad', 'عدم الموافقة'], mixed: ['warn', 'موافقة ورفض'], stopped: ['bad', 'إيقاف'], note: ['', 'ملاحظة'] }
+
+/** قرارات المجلس على طلب الأرشيف: كل قرار بسطر — تاريخه، نتيجته، ونصّه. الأحدث أوّلاً */
+export function ArchiveDecisions({ r }) {
+  if (!r.decisions?.length) return null
+  return (
+    <ul className="ar-list">
+      {[...r.decisions].reverse().map((d, i) => (
+        <li key={i}>
+          <span className="ar-when">{d.date ? fmtDate(d.date) : 'بلا تاريخ'}</span>
+          <span className={`ar-res ${RESULT[d.result][0]}`}>{RESULT[d.result][1]}</span>
+          {d.text !== RESULT[d.result][1] && <span className="ar-what">{d.text}</span>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function ArchiveSet({ r, canSet, onSaved }) {
   return (
     <div className="ar-set">
@@ -34,11 +54,18 @@ export function ArchiveSet({ r, canSet, onSaved }) {
   )
 }
 
+/** مجموع المصروف للعيلة — وطلبات الأرشيف ما إلها مبالغ مسجّلة، فما منكتب «0» */
+export function PaidTotal({ total, requests }) {
+  const unknown = requests.some(paidUnknown)
+  if (!(Number(total) > 0) && unknown) return <span>مبالغ طلبات الأرشيف غير مسجّلة في النظام</span>
+  return <span>كل اللي انصرف لهالعيلة <b>{fmtMoney(total)}</b>{unknown && ' · عدا طلبات الأرشيف (غير مسجّلة)'}</span>
+}
+
 export default function ArchiveResult({ r, canSet, onSaved }) {
   return (
     <>
       <span className={`badge ${ARCHIVE_TONES[r.status_key]}`}>{statusLabel(r)}</span>
-      {r.decision_text?.trim() ? <p className="ar-text">{r.decision_text.trim()}</p> : <p className="rx-hint">لا يوجد نصّ قرار في الأرشيف.</p>}
+      {r.decisions?.length ? <ArchiveDecisions r={r} /> : <p className="rx-hint">لا يوجد نصّ قرار في الأرشيف.</p>}
       {(r.status_key === 'archive_unclear' || r.archive_result) && <ArchiveSet r={r} canSet={canSet} onSaved={onSaved} />}
     </>
   )
