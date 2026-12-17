@@ -6,6 +6,7 @@ import { useDialogs } from '../dialogs.jsx'
 import { canWriteParties } from '../permissions.js'
 import PartyDialog from '../components/PartyDialog.jsx'
 import { servicesAr } from '../components/prices/offers.jsx'
+import { KindIcon } from '../components/prices/bits.jsx'
 import { peopleAr, requestsAr, yearAr, yearsBack } from './Parties.jsx'
 
 // ═══ جهة خارجية واحدة — بياناتها، وما عملته معنا في السنة طلباً طلباً ═══
@@ -38,15 +39,16 @@ function RequestRow({ r }) {
   )
 }
 
-// أسعارها إلها ورقة لحالها (/catalog/:id) — هون بس ملخّص وكبسة
-function PartyPrices({ party }) {
-  const [n, setN] = useState(null)
+// خدماتها وأسعارها إلها ورقة لحالها (/catalog/:id) — زرّ بارز براس الصفحة، مو كرت عريض (المستخدم 2026-12-17)
+const SERVICES_OF = { hospital: 'خدمات المشفى', pharmacy: 'خدمات الصيدلية', lab: 'خدمات المخبر', doctor: 'خدمات العيادة', other: 'خدمات الجهة' }
+function ServicesButton({ party }) {
+  const [n, setN] = useState(0)
   useEffect(() => { api.prices.list().then((d) => setN(d.prices.filter((p) => String(p.party_id) === String(party.id)).length)).catch(() => {}) }, [party.id])
-  if (n == null) return null
   return (
-    <Link className="card pli-link" to={`/catalog/${party.id}`}>
-      <span><b>الأسعار</b><small>{n ? servicesAr(n) : 'بلا أسعار'}{party.discount_percent && ` · حسم الجمعية ${Number(party.discount_percent)}%`}</small></span>
-      <i aria-hidden="true">←</i>
+    <Link className="ap-svc" to={`/catalog/${party.id}`} state={{ fromParty: true }}>
+      <KindIcon kind={party.kind} />
+      {SERVICES_OF[party.kind] || 'خدمات المركز'}
+      {n > 0 && <em aria-label={servicesAr(n)}>{n}</em>}
     </Link>
   )
 }
@@ -102,13 +104,14 @@ export default function PartyDetail() {
           </p>
           {p.notes && <p className="ap-notes">{p.notes}</p>}
         </div>
-        {canWrite && (
-          <div className="ap-head-actions">
+        <div className="ap-head-actions">
+          {canWrite && <>
             <button type="button" className="ghost" onClick={() => setEditing(true)}>تعديل</button>
             <button type="button" className="ghost" onClick={toggle}>{p.is_active ? 'إيقاف' : 'تفعيل'}</button>
             {p.total_requests === 0 && <button type="button" className="ghost ap-danger" onClick={remove}>حذف</button>}
-          </div>
-        )}
+          </>}
+          <ServicesButton party={p} />
+        </div>
       </div>
 
       <div className="card ap-sum">
@@ -128,8 +131,6 @@ export default function PartyDetail() {
           </select>
         </div>
       </div>
-
-      <PartyPrices party={p} />
 
       {waiting.length > 0 && (
         <div className="card">

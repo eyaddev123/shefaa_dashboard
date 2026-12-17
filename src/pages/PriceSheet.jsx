@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useLocation, Link, useParams } from 'react-router-dom'
 import { api, PARTY_KINDS, fmtMoney } from '../api.js'
 import { useRole } from '../RoleContext.jsx'
 import { canWriteParties } from '../permissions.js'
@@ -191,6 +191,7 @@ function AddRow({ party, data, mine, section, setSection, onAdded, onImport }) {
 
 export default function PriceSheet() {
   const { id } = useParams()
+  const fromParty = useLocation().state?.fromParty   // من زرّ «خدمات المركز» بصفحة الجهة ⇐ الرجوع إلها
   const { role } = useRole()
   const canWrite = canWriteParties(role)
   const [data, setData] = useState(null)
@@ -237,7 +238,7 @@ export default function PriceSheet() {
   return (
     <div className="pgs-page">
       <div className="pgs-top">
-        <Link className="pgs-back" to="/catalog">{IC.back}كل الجهات</Link>
+        {fromParty ? <Link className="pgs-back" to={`/parties/${party.id}`}>{IC.back}رجوع</Link> : <Link className="pgs-back" to="/catalog">{IC.back}كل الجهات</Link>}
         {canWrite && <button type="button" className="ghost pgs-xl" onClick={() => setImporting({})}>{IC.sheet}استيراد Excel</button>}
       </div>
 
